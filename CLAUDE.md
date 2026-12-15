@@ -14,15 +14,19 @@ in `pmcl.db` (OS app-data folder, `pm-central-lite/`). `store.js` maps them to t
 Shipping = merge to `main`, tag, update the live folder, migrate live data, install the app. **Never ship unless the user has said "ship" (or "go ahead and ship") in a message sent after the dev build was ready.** "Looks good", a test pass, or a previous ship approval do not count. If the user is still testing or changing things, keep working on the branch and do not merge or install. A ship closes the installed app, so tell the user before starting one.
 
 ## Operating the data
-1. From the live folder: `cd ../PM-Central-live && node cli.js get > <scratchpad>/state.json` (always read first; the user may have edited in the app).
-2. Edit the JSON (small script or by hand).
-3. `node cli.js set < <scratchpad>/state.json` (validates first; the running app reloads automatically).
+1. From the live folder: `cd ../PM-Central-live && node cli.js get > <scratchpad>/state.json` (always read first; the user may have edited in the app). The output ends with a `_base` fingerprint of the data at get time. Keep it.
+2. Edit the JSON (small script or by hand). Leave `_base` as it is.
+3. `node cli.js set < <scratchpad>/state.json`. It refuses, and writes nothing, if `_base` is missing or the data changed after the get (run get again and redo the edit). Otherwise it validates, backs up, strips `_base` and writes. The running app reloads automatically.
 Do not run `cli.js` from the code folder against live data. Its code can be on a different schema.
+- **Migrations on live data:** `PMCL_ALLOW_MIGRATE=1 node cli.js get`, run from the live folder. It migrates an older db, backing up first. Without the flag, cli.js refuses an older db and writes nothing. A dev copy (`PMCL_DATA` set) migrates on open, so never point `PMCL_DATA` at the live folder.
+- The installed app also migrates an older db when it opens it; no flag guards that yet (ERROR_LOG #36). Do not start the app on live data older than the code.
+- Note: `_base` and `PMCL_ALLOW_MIGRATE` come from fix/review-bugs. Until that ships, `get` has no `_base` and `set` checks nothing.
 
 ## State shape
-`{milestones:[{id,name}], systems:[{id,name,nodes:[Node],baselines:[{rev,date,note,nodes:[Node]}]}], panes, tab}` — leave `panes`/`tab` alone.
-Milestones are global (Milestones tab). One WBS per system; all deliverables are in it. A deliverable has one milestone: `ms: milestoneId` (omit when none). Milestone ids must exist in `milestones`.
+`{milestones:[{id,name}], systems:[{id,name,nodes:[Node],baselines:[{rev,date,note,nodes:[Node]}]}], panes, tab}` — leave `panes`/`tab` alone. `cli.js get` adds `_base` (see above); `set` removes it.
+Milestones are global (Milestones tab). One WBS per system; all deliverables are in it. A deliverable has one milestone: `ms: milestoneId` (omit when none). Milestone ids must exist in `milestones` (validate() does not check this yet; ERROR_LOG #30).
 Node = `{id, p, t, name, note?, ms?, ...extra}`: `p` = parent id (`''` = system root), `t` = `'w'` WBS element or `'d'` deliverable. Deliverables may also carry `manager`, `preparer`, `reviewer`, `approver`, `evmStart`, `evmFinish`, `plannedStart`, `plannedFinish` (`YYYY-MM-DD`) and `status` (Not started, In progress, Complete, On hold); omit when empty.
+Storage (schema 5, `store.js`): tables `meta` (schema, milestones, panes, tab), `systems`, `nodes`, `baselines`, `baseline_nodes`. Any node key other than `id, p, t, name, note, ms` is kept as JSON in the node's `props` column, so a new field needs no schema change and no migration.
 - Array order = sibling order. Codes (1, 1.1, ...) and levels are derived, never stored.
 - Rules: WBS max 6 levels deep; deliverables (`t:'d'`, always L7) can hang off any WBS node or the root and have no children; WBS nodes can't be children of deliverables.
 - ids: unique 7-char alphanumeric strings.
@@ -34,7 +38,7 @@ Software tasks live in `BACKLOG.md` (checkbox list). Add/tick items there when a
 ## Layout
 - `index.html` UI (vanilla JS, no framework) · `logic.js` pure rules (levels, cycles, diff, validate; shared by app, cli, tests)
 - `main.js` Electron main (backup, outside-edit watcher) · `preload.js` · `cli.js` · `store.js` (tables <-> state object, migration; node:sqlite) · `backup.js` · `test.js`
-- Run `npm test` after changing `logic.js` or `store.js`. Node lives in `~/.local/node/bin` (on PATH via `~/.zprofile`).
+- Run `npm test` after changing `logic.js`, `store.js` or `cli.js`. Node lives in `~/.local/node/bin` (on PATH via `~/.zprofile`).
 - Data: see "Folders and data" above; backups in `backups/` beside each db.
 - Electron has no `prompt()`; use `ask()`. Keep it simple: one file UI, no new dependencies without asking.
 
@@ -56,9 +60,9 @@ Software tasks live in `BACKLOG.md` (checkbox list). Add/tick items there when a
    b. Back up live data: `cp` the live `pmcl.db` to the scratchpad.
    c. Merge the branch into `main`. Bump `version` in `package.json`. Tag `vX.Y.Z`.
    d. Update the live folder: `cd ../PM-Central-live && git checkout --detach main`.
-   e. If the schema changed: run `node cli.js get` from the live folder. This runs the migration, which backs up first. Check the schema and node count.
+   e. If the schema changed: from the live folder run `PMCL_ALLOW_MIGRATE=1 node cli.js get`. This runs the migration, which backs up first. Check the schema and node count.
    f. Install: `npm run install:mac` (from the code folder). Open the app and check the version and data.
-7. Docs: tick the item in `BACKLOG.md`, add any bugs to `ERROR_LOG.md`, update `CLAUDE.md` if the data shape changed.
+7. Docs: move the item in `BACKLOG.md` to Done with the version or branch that built it. Add new bugs to the Open table of `ERROR_LOG.md`; when a bug is fixed, move it to Fixed with the fix commit and branch. Update `FUTURE_IMPROVEMENTS.md` if it touches the item. Update `CLAUDE.md` if the data shape changed (schema number, state shape, storage).
 8. Summary, in this format:
     - **Changed:** what was built or fixed
     - **Tests:** `npm test` result and what was checked in the app
