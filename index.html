@@ -102,7 +102,7 @@ const applyState = j => { const J = JSON.parse(j); S.systems = J.systems; S.mile
 const save = () => {
   const json = JSON.stringify(S), base = synced;
   return api.save({ json, base }).then(r => {
-    if (r.ok) { synced = json; return; }
+    if (r.ok) { synced = r.json; return; } // adopt the stored form, not our own key order
     synced = r.json; applyState(r.json); resetHist(); render(); // changed outside the app meanwhile: take theirs, don't overwrite
     alert('The data was changed outside the app, so your last edit was not saved. The view is refreshed; please redo it.');
   }, e => alert('Save failed: ' + e));
