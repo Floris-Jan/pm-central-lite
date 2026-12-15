@@ -24,7 +24,7 @@ function mainLike(db) {
       const S = JSON.parse(json), disk = read();
       if (disk !== base) { last = disk; return { ok: false, json: disk }; }
       store.save(db, S); last = read();
-      return { ok: true };
+      return { ok: true, json: last }; // as main.js does now (#21 fix)
     },
   };
 }
