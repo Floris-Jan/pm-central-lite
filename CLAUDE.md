@@ -1,6 +1,6 @@
 # PM-Central Lite
 
-Electron app (index.html + main.js + preload.js). Single-user, local. Data = normalized SQLite tables (schema 2)
+Electron app (index.html + main.js + preload.js). Single-user, local. Data = normalized SQLite tables (schema 3)
 in `pmcl.db` (OS app-data folder, `pm-central-lite/`). `store.js` maps them to the state object below. Do not touch the db directly; use `cli.js`.
 For a dev run on a copy of the data, set `PMCL_DATA=<folder>` (both the app and `cli.js` honor it).
 
@@ -10,7 +10,8 @@ For a dev run on a copy of the data, set `PMCL_DATA=<folder>` (both the app and 
 3. `node cli.js set < /tmp/state.json`  (the running app reloads automatically)
 
 ## State shape
-`{systems:[{id,name,nodes:[Node],baselines:[{rev,date,note,nodes:[Node]}]}], panes, tab}` — leave `panes`/`tab` alone.
+`{milestones:[{id,name}], cur, systems:[{id,name,lists:{[milestoneId]:{nodes:[Node],baselines:[{rev,date,note,nodes:[Node]}]}}}], panes, tab}` — leave `panes`/`tab` alone.
+`cur` is the milestone the app shows. Every system has a full WBS + deliverables list and its own baselines for every milestone; edit the list for the milestone you mean (`cur` by default).
 Node = `{id, p, t, name, note?}`: `p` = parent id (`''` = system root), `t` = `'w'` WBS element or `'d'` deliverable.
 - Array order = sibling order. Codes (1, 1.1, ...) and levels are derived, never stored.
 - Rules: WBS max 6 levels deep; deliverables (`t:'d'`, always L7) can hang off any WBS node or the root and have no children; WBS nodes can't be children of deliverables.

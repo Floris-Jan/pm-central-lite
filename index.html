@@ -48,13 +48,22 @@ table{border-collapse:collapse;width:100%}
 th,td{text-align:left;padding:3px 6px;border-bottom:1px solid #eceef3}
 td input,td select{width:100%}
 .empty{padding:20px;color:#889}
+.rootrow{background:#1f2a44;color:#fff;cursor:default}
+.sysrow{background:#eef1f7;font-weight:600;cursor:pointer}
+.band{border:1px solid #cfd4de;border-radius:6px;background:#fff;margin-bottom:10px;overflow:hidden}
+.bh{background:#eef1f7;padding:5px 10px;font-weight:600;cursor:pointer;display:flex;gap:10px}
+.bh span{font-weight:400;color:#667}
+.bb{padding:8px;overflow:auto}
 </style>
 <header>
   <b>PM-Central Lite</b>
   <button data-act="tab" data-v="wbs">WBS</button>
   <button data-act="tab" data-v="base">Baseline control</button>
   <button data-act="tab" data-v="del">Deliverables</button>
+  <label>Milestone <select id="ms" data-act="ms"></select></label>
+  <button data-act="newms">+ Milestone</button><button data-act="renms">Rename milestone</button><button data-act="delms">Delete milestone</button>
   <span class="sp"></span>
+  <button data-act="undo" title="Ctrl/Cmd+Z">Undo</button><button data-act="redo" title="Ctrl/Cmd+Shift+Z">Redo</button>
   <button data-act="split">Side by side</button>
 </header>
 <main id="main"></main>
@@ -66,16 +75,39 @@ let S; // loaded from SQLite via Electron (main.js) at startup, see init at bott
 let synced; // raw json string we believe is on disk; sent with each save as its conflict-check base
 const uid = () => Math.random().toString(36).slice(2, 9);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const newSys = name => ({ id: uid(), name, nodes: [], baselines: [] });
+// Each system holds one WBS + deliverables list and one baseline history per milestone (system.lists[milestoneId]).
+// s.nodes and s.baselines are the current milestone's lists, so the views work on the milestone the dropdown shows.
+// They are not enumerable, so they are not saved twice.
+const attach = s => {
+  Object.defineProperty(s, 'nodes', { get: () => s.lists[S.cur].nodes, set: v => { s.lists[S.cur].nodes = v; }, enumerable: false, configurable: true });
+  Object.defineProperty(s, 'baselines', { get: () => s.lists[S.cur].baselines, set: v => { s.lists[S.cur].baselines = v; }, enumerable: false, configurable: true });
+  return s;
+};
+const setSystems = arr => { S.systems = arr.map(attach); };
+const newSys = name => attach({ id: uid(), name, lists: Object.fromEntries(S.milestones.map(m => [m.id, { nodes: [], baselines: [] }])) });
 const save = () => {
   const json = JSON.stringify(S), base = synced;
   return api.save({ json, base }).then(r => {
     if (r.ok) { synced = json; return; }
-    synced = r.json; S.systems = JSON.parse(r.json).systems; render(); // changed outside the app meanwhile: take theirs, don't overwrite
+    synced = r.json; setSystems(JSON.parse(r.json).systems); resetHist(); render(); // changed outside the app meanwhile: take theirs, don't overwrite
     alert('The data was changed outside the app, so your last edit was not saved. The view is refreshed; please redo it.');
   }, e => alert('Save failed: ' + e));
 };
-const commit = () => { save(); render(); };
+// ---- undo / redo: in memory. One step per commit that changes the systems (selection and view are not tracked) ----
+const hist = { undo: [], redo: [], last: null };
+const resetHist = () => Object.assign(hist, { undo: [], redo: [], last: null }); // after outside changes, old steps no longer apply
+function track() {
+  const j = JSON.stringify(S.systems);
+  if (hist.last !== null && j !== hist.last) { hist.undo.push(hist.last); if (hist.undo.length > 100) hist.undo.shift(); hist.redo = []; }
+  hist.last = j;
+}
+const commit = () => { track(); save(); render(); };
+function step(from, to) {
+  const prev = from.pop();
+  if (prev === undefined) return;
+  to.push(JSON.stringify(S.systems)); setSystems(JSON.parse(prev)); hist.last = prev; save(); render();
+}
+const undo = () => step(hist.undo, hist.redo), redo = () => step(hist.redo, hist.undo);
 const sysOf = p => S.systems.find(s => s.id === p.sys) || S.systems[0];
 
 // Node: {id, p: parent id ('' = system root), t: 'w' WBS element | 'd' deliverable, name, note?}
@@ -84,13 +116,14 @@ const visible = (p, I) => { const o = [], w = (pid, d) => (I.kids[pid] || []).fo
 
 const NO = 'Not allowed: WBS is max 6 levels (use a deliverable for L7), and deliverables cannot have children.';
 
-function add(p, parent, t, after) {
+function add(p, parent, t, after, keep) {
   const s = sysOf(p), I = info(s.nodes), n = { id: uid(), p: parent, t, name: t === 'w' ? 'New element' : 'New deliverable' };
   if (t === 'd') n.note = '';
   if (!ok([...s.nodes, n], n, parent)) return alert(NO);
   s.nodes.splice(after ? s.nodes.findIndex(x => x.id === after) + 1 : s.nodes.length, 0, n);
   if (parent) delete p.collapsed[parent];
-  p.sel = p.edit = p.fresh = n.id; commit();
+  if (!keep) p.sel = p.edit = p.fresh = n.id; // adding a child keeps the current selection
+  commit();
 }
 function move(p, id, np, before) {
   const s = sysOf(p), n = s.nodes.find(x => x.id === id);
@@ -109,7 +142,7 @@ function remove(p, id, always) {
   s.nodes = s.nodes.filter(n => !gone.has(n.id)); p.sel = null; commit();
 }
 const cur = p => sysOf(p).nodes.find(n => n.id === p.sel);
-const addChild = p => { const c = cur(p); c ? add(p, c.id, 'w') : add(p, '', 'w'); };
+const addChild = p => { const c = cur(p); add(p, c ? c.id : '', 'w', null, true); };
 const addSib = p => { const c = cur(p); c ? add(p, c.p, c.t, c.id) : add(p, '', 'w'); };
 const addDel = p => { const c = cur(p); add(p, c ? (c.t === 'd' ? c.p : c.id) : '', 'd'); };
 function rename(p, v) {
@@ -146,18 +179,22 @@ const badge = (m, id) => m[id] ? `<span class="bd ${m[id][1]}">${m[id][0]}</span
 const editor = n => `<input class="ed" data-id="${n.id}" value="${esc(n.name)}">`;
 
 function treeHTML(p, s, I, B) {
-  const V = visible(p, I);
-  if (!V.length) return '<div class="empty">Empty. Use “+ Child” to add a Level 1 element, or “+ Deliverable” to define a deliverable directly.</div>';
-  return V.map(([n, d]) => {
+  if (p.shared) return '<div class="row rootrow"><b>One root for all systems</b><span class="lv">display only, not an element</span></div>' +
+    S.systems.map(x => `<div class="row sysrow" data-act="setsys" data-id="${x.id}" style="padding-left:26px"><b>${esc(x.name)}</b><span class="lv">${x.nodes.length} nodes</span></div>` + rowsHTML(p, x, info(x.nodes), badges(x), 46)).join('');
+  if (!visible(p, I).length) return '<div class="empty">Empty. Use “+ Child” to add a Level 1 element, or “+ Deliverable” to define a deliverable directly.</div>';
+  return rowsHTML(p, s, I, B, 6);
+}
+function rowsHTML(p, s, I, B, base) {
+  return visible(p, I).map(([n, d]) => {
     const k = (I.kids[n.id] || []).length;
-    return `<div class="row ${n.t === 'd' ? 'del' : ''} ${p.sel === n.id ? 'sel' : ''}" draggable="true" data-act="sel" data-id="${n.id}" style="padding-left:${d * 20 + 6}px">
+    return `<div class="row ${n.t === 'd' ? 'del' : ''} ${p.sel === n.id ? 'sel' : ''}" draggable="true" data-act="sel" data-sys="${s.id}" data-id="${n.id}" style="padding-left:${d * 20 + base}px">
       <span class="chev" ${k ? `data-act="tog" data-id="${n.id}"` : ''}>${k ? (p.collapsed[n.id] ? '▸' : '▾') : ''}</span>
       <b class="code">${I.code[n.id]}</b>${p.edit === n.id ? editor(n) : `<span>${esc(n.name)}</span>`}${badge(B, n.id)}
       <span class="lv">L${I.lvl[n.id]}${n.t === 'd' ? ' deliverable' : ''}</span></div>`;
   }).join('');
 }
 
-function mapHTML(p, s, I, B) {
+function mapBox(p, s, I, B) {
   const COLW = 250, ROWH = 38, pos = {}, kidsOf = id => p.collapsed[id] ? [] : I.kids[id] || [];
   let row = 0, maxd = 0;
   const lay = (id, d) => {
@@ -173,12 +210,22 @@ function mapHTML(p, s, I, B) {
   for (const n of all) {
     const [x, y] = xy(n.id), k = (I.kids[n.id] || []).length;
     if (n.id) { const [px, py] = xy(n.p); edges += `<path d="M${px + 200} ${py + 15}C${px + 225} ${py + 15} ${x - 25} ${y + 15} ${x} ${y + 15}" fill="none" stroke="#b9c3da"/>`; }
-    nodes += `<div class="nd ${n.root ? 'root' : ''} ${n.t === 'd' ? 'del' : ''} ${p.sel === n.id ? 'sel' : ''}" ${n.root ? '' : 'draggable="true"'} data-act="sel" data-id="${n.id}" style="left:${x}px;top:${y}px">
+    nodes += `<div class="nd ${n.root ? 'root' : ''} ${n.t === 'd' ? 'del' : ''} ${p.sel === n.id ? 'sel' : ''}" ${n.root ? '' : 'draggable="true"'} data-act="sel" data-sys="${s.id}" data-id="${n.id}" style="left:${x}px;top:${y}px">
       ${n.root ? '' : `<b class="code">${I.code[n.id]}</b>`}${p.edit === n.id ? editor(n) : `<span class="nm" title="${esc(n.name)}">${esc(n.name)}</span>`}${n.root ? '' : badge(B, n.id)}
       ${k ? `<i data-act="tog" data-id="${n.id}">${p.collapsed[n.id] ? '+' + k : '−'}</i>` : ''}</div>`;
   }
   const W = (maxd + 1) * COLW + 20, H = Math.max(row, 1) * ROWH + 20;
-  return `<div class="map" style="width:${W}px;height:${H}px"><svg width="${W}" height="${H}">${edges}</svg>${nodes}</div>`;
+  return { W, H, html: `<div class="map" style="width:${W}px;height:${H}px"><svg width="${W}" height="${H}">${edges}</svg>${nodes}</div>` };
+}
+// Diagram view: one system, or (Stack all systems) every system as a band, levels in the same columns
+function mapHTML(p, s, I, B) {
+  if (!p.stack) return mapBox(p, s, I, B).html;
+  p.bands ||= {};
+  return S.systems.map(x => {
+    const open = !p.bands[x.id], e = x.nodes.filter(n => n.t === 'w').length, d = x.nodes.length - e;
+    return `<div class="band"><div class="bh" data-act="band" data-band="${x.id}">${open ? '▾' : '▸'} ${esc(x.name)}<span>${e} elements, ${d} deliverables</span></div>
+      ${open ? `<div class="bb">${mapBox(p, x, info(x.nodes), badges(x)).html}</div>` : ''}</div>`;
+  }).join('');
 }
 
 function wbsHTML(p, s) {
@@ -187,7 +234,7 @@ function wbsHTML(p, s) {
     <button data-act="view" data-v="tree" ${p.view === 'tree' ? 'style="background:#dbe7ff"' : ''}>Tree</button>
     <button data-act="view" data-v="map" ${p.view === 'map' ? 'style="background:#dbe7ff"' : ''}>Diagram</button>
     <span>|</span><button data-act="addc">+ Child</button><button data-act="adds">+ Sibling</button><button data-act="addd">+ Deliverable</button><button data-act="rm">Delete</button>
-    <button data-act="exp">Expand all</button></div>
+    <button data-act="exp">Expand all</button>${p.view === 'tree' ? `<button data-act="shared" style="${p.shared ? 'background:#dbe7ff' : ''}">One root for all systems</button>` : `<button data-act="stack" style="${p.stack ? 'background:#dbe7ff' : ''}">Stack all systems</button>`}</div>
     <div class="wrap" tabindex="0">${p.view === 'tree' ? treeHTML(p, s, I, B) : mapHTML(p, s, I, B)}</div>
     <div class="hint">↑↓←→ move · F2/Enter rename · Tab add child · Shift+Enter add sibling · Del delete · drag onto a row/node to re-parent · L1–L6 WBS, L7 deliverables (can hang off any level)</div>`;
 }
@@ -224,6 +271,7 @@ let lastTab;
 function render() {
   const sc = lastTab === S.tab ? [...document.querySelectorAll('.wrap')].map(w => [w.scrollTop, w.scrollLeft]) : [];
   lastTab = S.tab;
+  $('#ms').innerHTML = S.milestones.map(m => `<option value="${m.id}" ${m.id === S.cur ? 'selected' : ''}>${esc(m.name)}</option>`).join('');
   main.innerHTML = S.panes.map((p, i) => `<section class="pane" data-pane="${i}">${paneHTML(p)}</section>`).join('');
   document.querySelectorAll('.wrap').forEach((w, i) => sc[i] && (w.scrollTop = sc[i][0], w.scrollLeft = sc[i][1]));
   document.querySelectorAll('header [data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === S.tab));
@@ -241,10 +289,37 @@ async function run(act, a) {
   const pe = a.closest('[data-pane]'), p = pe && S.panes[+pe.dataset.pane], id = a.dataset.id, s = p && sysOf(p);
   if (p) S.fp = +pe.dataset.pane;
   switch (act) {
+    case 'newms': {
+      const nm = await ask('Milestone name?', `Milestone ${S.milestones.length + 1}`);
+      if (!nm) return;
+      const id = uid(), from = S.cur; // starts as a copy of the current WBS and deliverables, with no baselines
+      S.milestones.push({ id, name: nm });
+      S.systems.forEach(x => x.lists[id] = { nodes: JSON.parse(JSON.stringify(x.lists[from].nodes)), baselines: [] });
+      S.cur = id; break;
+    }
+    case 'renms': {
+      const m = S.milestones.find(x => x.id === S.cur), nm = await ask('Rename milestone', m.name);
+      if (!nm) return;
+      m.name = nm; break;
+    }
+    case 'delms': {
+      const m = S.milestones.find(x => x.id === S.cur);
+      if (S.milestones.length < 2) return alert('Keep at least one milestone.');
+      if (!confirm(`Delete milestone “${m.name}” from every system, with its WBS, deliverables and baselines?`)) return;
+      S.milestones = S.milestones.filter(x => x !== m);
+      S.systems.forEach(x => delete x.lists[m.id]);
+      S.cur = S.milestones[0].id; break;
+    }
+    case 'undo': return undo();
+    case 'redo': return redo();
     case 'tab': S.tab = a.dataset.v; break;
     case 'split': S.panes.length > 1 ? S.panes.pop() : S.panes.push({ sys: (S.systems.find(x => x.id !== S.panes[0].sys) || S.systems[0]).id, view: S.panes[0].view, collapsed: {} }); break;
     case 'view': p.view = a.dataset.v; break;
-    case 'sel': p.sel = id; break;
+    case 'sel': if (a.dataset.sys) p.sys = a.dataset.sys; p.sel = id; break;
+    case 'setsys': p.sys = id; p.sel = null; break;
+    case 'shared': p.shared = !p.shared; break;
+    case 'stack': p.stack = !p.stack; break;
+    case 'band': p.bands ||= {}; p.bands[a.dataset.band] ? delete p.bands[a.dataset.band] : p.bands[a.dataset.band] = 1; break;
     case 'tog': p.collapsed[id] ? delete p.collapsed[id] : p.collapsed[id] = 1; break;
     case 'exp': p.collapsed = {}; break;
     case 'addc': return addChild(p);
@@ -279,10 +354,11 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('dblclick', e => {
   const el = e.target.closest('[data-id]'), pe = el?.closest('[data-pane]');
-  if (el?.dataset.id && pe && S.tab === 'wbs') { const p = S.panes[+pe.dataset.pane]; p.edit = p.sel = el.dataset.id; render(); }
+  if (el?.dataset.id && pe && S.tab === 'wbs') { const p = S.panes[+pe.dataset.pane]; if (el.dataset.sys) p.sys = el.dataset.sys; p.edit = p.sel = el.dataset.id; render(); }
 });
 document.addEventListener('change', e => {
   const t = e.target, pe = t.closest('[data-pane]'), p = pe && S.panes[+pe.dataset.pane];
+  if (t.dataset.act === 'ms') { S.cur = t.value; return commit(); }
   if (t.dataset.act === 'sys') { p.sys = t.value; p.sel = null; return commit(); }
   const f = t.dataset.f, n = f && sysOf(p).nodes.find(x => x.id === t.dataset.id);
   if (!n) return;
@@ -295,7 +371,7 @@ document.addEventListener('mousedown', e => { // commit an open rename first, so
   if (!ed || !p.edit || e.target === ed || !a) return;
   const n = sysOf(p).nodes.find(x => x.id === p.edit);
   if (n && ed.value.trim()) n.name = ed.value.trim();
-  p.edit = p.fresh = null; p.sel = a.dataset.id; commit();
+  p.edit = p.fresh = null; p.sel = a.dataset.id; if (a.dataset.sys) p.sys = a.dataset.sys; commit();
 });
 document.addEventListener('focusout', e => {
   const pe = e.target.closest?.('[data-pane]'), p = pe && S.panes[+pe.dataset.pane];
@@ -330,6 +406,13 @@ document.addEventListener('keydown', e => {
   commit();
 });
 
+// Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y redo. Text fields keep their own undo.
+document.addEventListener('keydown', e => {
+  if (!(e.metaKey || e.ctrlKey) || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+  const k = e.key.toLowerCase();
+  if (k === 'z' || k === 'y') { e.preventDefault(); (k === 'y' || e.shiftKey) ? redo() : undo(); }
+});
+
 // drag & drop: middle of a WBS row/node = last child; top/bottom quarter (tree) = before/after
 let drag = null;
 const clearMarks = () => document.querySelectorAll('.d-in,.d-before,.d-after').forEach(x => x.classList.remove('d-in', 'd-before', 'd-after'));
@@ -342,12 +425,16 @@ document.addEventListener('dragstart', e => {
   const el = e.target.closest?.('[data-id][draggable]'), pe = el?.closest('[data-pane]');
   if (!pe) return;
   drag = { id: el.dataset.id, pane: +pe.dataset.pane };
+  if (el.dataset.sys) S.panes[drag.pane].sys = el.dataset.sys; // a node drags within its own system only
   e.dataTransfer.setData('text', 'x'); e.dataTransfer.effectAllowed = 'move';
 });
 function target(e) {
   const el = e.target.closest?.('[data-id]') || e.target.closest?.('.wrap'), pe = el?.closest('[data-pane]');
   if (!drag || !pe || +pe.dataset.pane !== drag.pane) return null;
-  const p = S.panes[drag.pane], T = sysOf(p).nodes.find(n => n.id === el.dataset.id);
+  const p = S.panes[drag.pane];
+  if (el.dataset.sys && el.dataset.sys !== p.sys) return null; // other systems' nodes are not drop targets
+  const T = sysOf(p).nodes.find(n => n.id === el.dataset.id);
+  if (el.dataset.id && !T && el.dataset.id !== '') return null;
   return { el, p, T, z: zone(e, el, T?.t === 'd') };
 }
 document.addEventListener('dragover', e => {
@@ -370,12 +457,14 @@ document.addEventListener('drop', e => {
   const loaded = await api.load(); // raw json string on disk, or null if nothing saved yet
   synced = loaded;
   S = JSON.parse(loaded || 'null') || { systems: [], panes: [{}], tab: 'wbs' };
+  S.milestones ||= [{ id: 'm1', name: 'Milestone 1' }]; S.cur ||= S.milestones[0].id;
+  setSystems(S.systems);
   if (!S.systems.length) S.systems.push(newSys('System 1'));
   S.panes.forEach(p => { p.edit = null; p.collapsed ||= {}; p.view ||= 'tree'; p.sys ||= S.systems[0].id; });
   const bad = validate(S);
   if (bad.length) alert('Problems in the saved data (nothing was changed):\n' + bad.slice(0, 8).join('\n'));
   S.panes.forEach(p => p._seen = null);
   commit();
-  api.onReload(j => { synced = j; S.systems = JSON.parse(j).systems; if (!/^(INPUT|SELECT)$/.test(document.activeElement.tagName)) render(); }); // don't re-render under a field being typed in // outside edit (Claude/cli.js): refresh data, keep UI state
+  api.onReload(j => { synced = j; setSystems(JSON.parse(j).systems); resetHist(); if (!/^(INPUT|SELECT)$/.test(document.activeElement.tagName)) render(); }); // don't re-render under a field being typed in // outside edit (Claude/cli.js): refresh data, keep UI state
 })();
 </script>
