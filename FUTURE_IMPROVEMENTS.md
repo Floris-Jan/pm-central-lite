@@ -1,6 +1,6 @@
 # Future Improvements
 
-Ordered roughly by value for a one-person tool. Items already in `BACKLOG.md` are marked (backlog).
+Ordered roughly by value for a one-person tool. Items already in `BACKLOG.md` are marked (backlog). Struck-through items are done; the note says where and whether shipped.
 
 ## Safety (do first)
 - ~~Auto-backup~~ done (see ERROR_LOG #4).
@@ -15,28 +15,28 @@ Ordered roughly by value for a one-person tool. Items already in `BACKLOG.md` ar
 - Make `cli.js` do operations (`cli.js add ...`) so common edits need no JSON handling.
 
 ## Scope features
-- Export/import a system as JSON, CSV or Excel (backlog); copy a system as a template.
-- Diagram zoom/pan, fit-to-screen, and print/PDF export of the tree and diagram (backlog for zoom).
+- Export/import: ~~CSV of the Deliverables tab~~ done on feature/csv-export (backlog Done, not shipped). Still open: JSON export/import of the state (backlog), Excel (backlog, reporting), and a system as JSON or a template.
+- Diagram zoom/pan, fit-to-screen, and print/PDF export of the tree and diagram (zoom is in backlog; the rest is not).
 - Compare two baselines (not only against the previous one), and compare the two side-by-side systems.
-- Show reordering in baseline diffs; per-element history (#8).
-- Optional fields on elements (owner, status, description, notes on WBS elements, not just deliverables).
-- Search/filter box and a "leaf WBS with no deliverables" check.
-- Drag to the top level via empty space; multi-select move/delete.
+- ~~Show reordering in baseline diffs~~ done (ERROR_LOG #8). Per-element history still open.
+- Optional fields on elements: deliverable fields done in v0.5.0 (`props`, schema 5). The WBS element card (CAM, notes) is on feature/wbs-card-and-deliverable-views, not shipped. Other fields on WBS elements still open.
+- Search/filter box: the Deliverables search box is on feature/deliverables-sheet, not shipped. The "leaf WBS with no deliverables" check is still open.
+- ~~Drag to the top level via empty space~~ done (ERROR_LOG #13). Multi-select move/delete still open.
 - Show deliverable counts and roll-ups on parent elements.
 
 ## Data model
-- ~~Move from one JSON blob to real tables~~ done: schema 2 (systems, nodes, baselines, baseline_nodes; see `store.js`). Still open: a save rewrites all rows; writing only what changed needs a later change. Needed before baselines get large.
-- Store baselines as diffs rather than full copies.
+- ~~Move from one JSON blob to real tables~~ done: schema 2, now schema 5 (see `store.js` and CLAUDE.md). Still open: a save rewrites all rows (backlog: save only changed rows; ERROR_LOG #31). Needed before baselines get large.
+- Store baselines as diffs rather than full copies (backlog, Priority 1).
 - Per-system files, or a project picker, if you ever want to share or archive one system.
 
 ## Desktop app and distribution
 - Windows installer: `npm run dist:win` built on a Windows machine or GitHub Actions; check `node:sqlite` works in that build.
-- Apple Silicon (arm64) and universal Mac builds; code signing and notarization to remove the first-launch warning.
+- Apple Silicon (arm64) and universal Mac builds; code signing and notarization to remove the first-launch warning (signing and arm64 are won't-fix for now, ERROR_LOG #17).
 - Real app icon (current one is a generated placeholder), About/menu entries, remembered window size and position.
 - Auto-update (electron-updater) if it's ever distributed beyond your machine.
-- Pin Electron and Node versions; add `.gitignore` and put the project in git.
+- ~~Pin Electron and Node versions~~ done (ERROR_LOG #16). ~~Add `.gitignore` and put the project in git~~ done (ERROR_LOG #19).
 
 ## Quality
-- A few automated tests for `info()`, `ok()` (level rules), `diff()` and the reparent logic; these are the parts with real logic.
-- Move the single `index.html` into separate JS/CSS files once it passes about 600 lines.
+- ~~A few automated tests~~ partly done (ERROR_LOG #18): `npm test` covers level rules (`info()`, `ok()`), cycles, `diff()` and `validate()`. The move/reparent logic in `index.html` is not covered, and it is not in `logic.js`.
+- Move the single `index.html` into separate JS/CSS files once it passes about 600 lines (565 on main now).
 - Keyboard accessibility and ARIA roles for tree rows and diagram nodes.

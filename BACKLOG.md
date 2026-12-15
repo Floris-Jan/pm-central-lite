@@ -3,13 +3,13 @@
 ## Next (by priority)
 
 ### Priority 1: baseline change tracking
-1. [ ] Baseline change tracking: a change log of everything changed since the last baseline (added, removed, moved, date and owner changes, reordering); the sole approver approves to create the next baseline
+1. [ ] Baseline change tracking: a change log of everything changed since the last baseline (added, removed, moved, date and owner changes, reordering); the sole approver approves to create the next baseline (in progress on feature/baseline-changes, not shipped)
 2. [ ] Performance: store baselines as changes from the previous baseline, not full copies
 
 ### Priority 2: planning
 3. [ ] Data model: one migration for budget per deliverable, dependencies (their own table), and the calendar setting
 4. [ ] Planning: dependencies (at least one per deliverable), durations, working calendar (weekends and holidays), Gantt view, Level 1 and Level 2 schedule view with milestones laid out against it
-5. [ ] Milestone definition and passing criteria, readable by the MCP
+5. [ ] Milestone definition and passing criteria, readable by the MCP (description and goal are on feature/milestone-details, not shipped; passing criteria not started)
 
 ### Priority 3: reporting
 6. [ ] Reporting: dashboard in the app, PDF status report (Electron printToPDF), Excel (.xlsx) export (needs a library; ask first), monthly snapshot so past reports can be reproduced
@@ -36,7 +36,7 @@
 3. [x] Show multiple systems stacked on top of each other in one diagram view (v0.3.0)
 4. [x] Design milestones: top-bar dropdown, per-milestone WBS, deliverables and baselines (v0.3.0)
 5. [x] Diagram view: a collapsed node gets a + button to expand it again (v0.5.0)
-6. [x] Double-click on an element starts a rename (v0.5.0)
+6. [x] Double-click on a WBS element starts a rename; double-click on a deliverable opens its card (v0.5.0)
 7. [x] Export CSV of the Deliverables tab, with the Show filter and search applied (built on feature/csv-export, not yet shipped)
 8. [x] Performance: skip the save when only the selection or view changed (built on feature/last-updated, not yet shipped)
 
