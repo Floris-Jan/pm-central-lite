@@ -113,7 +113,7 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const newSys = name => ({ id: uid(), name, nodes: [], baselines: [] });
 // Whole state is saved: systems (WBS, deliverables with milestone tags, baselines) and milestones.
-const applyState = j => { const J = JSON.parse(j); S.systems = J.systems; S.milestones = J.milestones || []; };
+const applyState = j => { const J = JSON.parse(j); S.systems = J.systems; S.milestones = J.milestones || []; refreshChanges(); };
 const save = () => {
   const json = JSON.stringify(S), base = synced;
   return api.save({ json, base }).then(r => {
@@ -129,10 +129,18 @@ const resetHist = () => Object.assign(hist, { undo: [], redo: [], last: snap() }
 const snap = () => JSON.stringify([S.systems, S.milestones]);
 // "Last updated" on a deliverable: set when its content changes. Selection and view changes do not count.
 // "Last updated" uses stampChanged() from logic.js (shared with cli.js)
+// Pending change log (systems[].changes): the changes since each system's last baseline. Worked out from the data,
+// so it is recomputed after every data change, outside edit or reload (never by hand). Timestamps are kept while a change stays the same.
+function refreshChanges() {
+  const now = new Date().toISOString();
+  S.systems.forEach(s => { s.changes = pendingOf(s, now); });
+}
+// Returns true when the data (systems or milestones) changed.
 function track() {
   let j = snap(), changed = false;
   if (hist.last !== null && j !== hist.last) {
     stampChanged(JSON.parse(hist.last)[0], S.systems, new Date().toISOString());
+    refreshChanges();
     j = snap(); changed = true;
     hist.undo.push(hist.last); if (hist.undo.length > 100) hist.undo.shift(); hist.redo = [];
   }
@@ -196,19 +204,19 @@ function rename(p, v) {
   commit();
 }
 
-// ---- baseline diff: see logic.js ----
-const sum = d => `+${d.added.length} −${d.removed.length} ~${d.ren.length} ↦${d.mov.length} ⇅${d.reo.length}`;
-function dlist(d) {
-  const lab = (I, M, id) => id ? `${I.code[id]} ${esc(M[id].name)}` : 'system root';
-  const L = [
-    ...d.added.map(n => `+ ${lab(d.IB, d.B, n.id)}`),
-    ...d.removed.map(n => `− ${lab(d.IA, d.A, n.id)}`),
-    ...d.ren.map(n => `~ ${esc(d.A[n.id].name)} → ${esc(n.name)}`),
-    ...d.mov.map(n => `↦ ${esc(n.name)}: from ${lab(d.IA, d.A, d.A[n.id].p)} to ${lab(d.IB, d.B, n.p)}`),
-    ...d.reo.map(n => `⇅ reordered: ${esc(n.name)}`),
-    ...d.note.map(n => `✎ notes edited: ${esc(n.name)}`),
-  ];
-  return L.length ? `<ul>${L.map(l => `<li>${l}</li>`).join('')}</ul>` : '<p class="empty">No changes.</p>';
+// ---- baseline changes: the change log (logic.js changesOf / pendingOf) ----
+const sum = L => { const c = k => L.filter(e => e.kind === k).length; return `+${c('added')} −${c('removed')} ~${c('changed')} ↦${c('moved')} ⇅${c('reordered')}`; };
+const KIND_LABEL = { added: 'Added', removed: 'Removed', moved: 'Moved', reordered: 'Reordered' };
+const FIELD_NAME = k => ({ name: 'Name', note: 'Notes', ms: 'Milestone', t: 'Type', cam: 'CAM', status: 'Status', ...Object.fromEntries([...CARD_TEXT, ...CARD_DATES]) })[k] ?? k;
+const chgVal = (e, v) => (v === null ? '<i>(empty)</i>' : e.field === 'ms' ? esc(msName(v)) : esc(v));
+// One row per change: when, item (code and name), what changed, old and new value
+function changeTable(L) {
+  if (!L.length) return '<p class="empty">No changes.</p>';
+  const row = e => {
+    const plain = e.kind === 'added' || e.kind === 'removed';
+    return `<tr><td>${esc(fmtStamp(e.at))}</td><td>${esc(e.code)} ${esc(e.name)}</td><td>${e.kind === 'changed' ? 'Changed ' + esc(FIELD_NAME(e.field)) : KIND_LABEL[e.kind]}</td><td>${plain ? '' : chgVal(e, e.old)}</td><td>${plain ? '' : chgVal(e, e.new)}</td></tr>`;
+  };
+  return `<table><tr><th>When</th><th>Item</th><th>Change</th><th>From</th><th>To</th></tr>${L.map(row).join('')}</table>`;
 }
 
 // ---- rendering ----
@@ -307,14 +315,14 @@ function wbsHTML(p, s) {
 }
 
 function baseHTML(p, s) {
-  const last = s.baselines.at(-1), d = last && diff(last.nodes, s.nodes), nb = s.baselines.length;
+  const last = s.baselines.at(-1), nb = s.baselines.length, L = s.changes || [];
   const hist = [...s.baselines].reverse().map(b => {
-    const k = b.rev - 1, dd = k ? diff(s.baselines[k - 1].nodes, b.nodes) : null;
-    return `<details><summary><b>Baseline ${b.rev}</b> · ${new Date(b.date).toLocaleString()} · ${b.nodes.filter(n => n.t === 'w').length} elements, ${b.nodes.filter(n => n.t === 'd').length} deliverables · ${dd ? sum(dd) : 'initial'}${b.note ? ' · ' + esc(b.note) : ''}</summary>${dd ? dlist(dd) : '<p class="empty">First baseline, nothing to compare.</p>'}</details>`;
+    const k = b.rev - 1, ch = b.changes || [];
+    return `<details><summary><b>Baseline ${b.rev}</b> · ${new Date(b.date).toLocaleString()} · ${b.nodes.filter(n => n.t === 'w').length} elements, ${b.nodes.filter(n => n.t === 'd').length} deliverables · ${k ? sum(ch) : 'initial'}${b.note ? ' · ' + esc(b.note) : ''}</summary>${k ? changeTable(ch) : '<p class="empty">First baseline, nothing to compare.</p>'}</details>`;
   }).join('');
   return `<div class="pb"><h3>Working revision ${nb + 1}</h3>
-    <p>${last ? `Changes since baseline ${last.rev}: ${sum(d)}` : 'No baseline yet.'}</p>${d ? dlist(d) : ''}
-    <input class="note" placeholder="Note (optional)" size="30"> <button data-act="snap">Snap baseline ${nb + 1}</button>
+    <p>${last ? `Pending changes since baseline ${last.rev}: ${sum(L)}` : 'No baseline yet.'}</p>${last ? changeTable(L) : ''}
+    <input class="note" placeholder="Note (optional)" size="30"> <button data-act="snap">Approve as baseline ${nb + 1}</button> <button data-act="reject" ${last && L.length ? '' : 'disabled'} title="Puts the data back to the last baseline">Reject all changes</button>
     <h3>History</h3>${hist || '<p class="empty">No baselines snapped.</p>'}</div>`;
 }
 
@@ -540,8 +548,15 @@ async function run(act, a) {
       if (S.systems.length < 2) return alert('Keep at least one system.');
       if (!confirm(`Delete system “${s.name}” and all its baselines?`)) return;
       S.systems = S.systems.filter(x => x !== s); break;
-    case 'snap':
-      s.baselines.push({ rev: s.baselines.length + 1, date: new Date().toISOString(), note: pe.querySelector('.note').value.trim(), nodes: JSON.parse(JSON.stringify(s.nodes)) }); break;
+    case 'snap': // approve: the pending changes become this baseline's changes, and the pending list is cleared
+      s.baselines.push({ rev: s.baselines.length + 1, date: new Date().toISOString(), note: pe.querySelector('.note').value.trim(), nodes: JSON.parse(JSON.stringify(s.nodes)), changes: s.changes || [] });
+      s.changes = []; break;
+    case 'reject': { // back to the last baseline (undo brings the changes back)
+      const last = s.baselines.at(-1), n = (s.changes || []).length;
+      if (!last || !n) return;
+      if (!confirm(`Reject ${n} pending change${n === 1 ? '' : 's'} in “${s.name}”? The data goes back to baseline ${last.rev}.`)) return;
+      s.nodes = JSON.parse(JSON.stringify(last.nodes)); break;
+    }
     default: return;
   }
   commit();
@@ -698,8 +713,12 @@ document.addEventListener('drop', e => {
   const bad = validate(S);
   if (bad.length) alert('Problems in the saved data (nothing was changed):\n' + bad.slice(0, 8).join('\n'));
   S.panes.forEach(p => p._seen = null);
-  track(); save(); render();
-  api.onReload(j => { synced = j; applyState(j); resetHist(); if (!/^(INPUT|SELECT)$/.test(document.activeElement.tagName)) render(); }); // don't re-render under a field being typed in // outside edit (Claude/cli.js): refresh data, keep UI state
+  refreshChanges(); track(); save(); render();
+  api.onReload(j => { // outside edit (Claude/cli.js): refresh data, keep UI state
+    synced = j; applyState(j); resetHist();
+    if (JSON.stringify(S.systems) !== JSON.stringify(JSON.parse(j).systems)) save(); // the change log was re-worked from the new data: store it
+    if (!/^(INPUT|SELECT)$/.test(document.activeElement.tagName)) render(); // don't re-render under a field being typed in
+  });
 })();
 </script>
 </content>

@@ -7,9 +7,12 @@
 //   schema 3 = one WBS list per milestone (kept as `v3_*`); the current milestone's list becomes the WBS,
 //              refused if other milestones hold WBS rows or baselines
 //   schema 4 = no props column; migration adds it
+//   schema 5 = no change log; migration adds table `changes` and fills it (see migrateV5)
+// Change log (schema 6): one row per change. rev 0 = the pending changes of a system (since its last baseline);
+// rev n = the changes that baseline n approved. Each entry: at, item (node id), code, name, kind, field, old, new.
 const { DatabaseSync } = require('node:sqlite');
-const { validate } = require('./logic.js'), backup = require('./backup.js');
-const SCHEMA = '5', TABLES = ['meta', 'systems', 'nodes', 'baselines', 'baseline_nodes'];
+const { validate, changesOf, pendingOf } = require('./logic.js'), backup = require('./backup.js');
+const SCHEMA = '6', TABLES = ['meta', 'systems', 'nodes', 'baselines', 'baseline_nodes', 'changes'];
 
 // schema 4 layout (no props column), used by the migrations
 const DDL = `
@@ -22,9 +25,14 @@ create table if not exists baselines(system_id text not null, rev integer not nu
 create table if not exists baseline_nodes(system_id text not null, rev integer not null, pos integer not null,
   id text not null, parent_id text not null, type text not null, name text not null, note text, ms text,
   primary key(system_id, rev, pos));`;
-// current layout
+// schema 5 layout (props column), used by the migrations
 const DDL5 = DDL.replace('ms text, primary key(system_id, id));', 'ms text, props text, primary key(system_id, id));')
   .replace('ms text,\n  primary key(system_id, rev, pos));', 'ms text, props text,\n  primary key(system_id, rev, pos));');
+const DDL_CHANGES = `create table if not exists changes(system_id text not null, rev integer not null, pos integer not null,
+  at text not null, item text not null, code text, name text not null, kind text not null, field text, old_val text, new_val text,
+  primary key(system_id, rev, pos));`;
+// current layout
+const DDL6 = DDL5 + DDL_CHANGES;
 // schema 3 layout, used only by the migrations
 const DDL3 = `
 create table if not exists nodes(system_id text not null, ms_id text not null, id text not null, pos integer not null,
@@ -44,14 +52,31 @@ function open(file) {
   db.exec('create table if not exists meta(key text primary key, value text not null)');
   let schema = db.prepare("select value from meta where key='schema'").get()?.value ?? null;
   if (schema === SCHEMA) return db;
-  if (schema === null && !hasTable(db, 'state')) { db.exec(DDL5); return db; } // new database
+  if (schema === null && !hasTable(db, 'state')) { db.exec(DDL6); return db; } // new database
   backup(file, 'migrate');
   if (schema === '2') { migrateV2(db); schema = '3'; }
   if (schema === '3') { migrateV3(db); schema = '4'; }
   else if (schema === null) { migrateV1(db, file); return db; }
-  if (schema === '4') migrateV4(db);
+  if (schema === '4') { migrateV4(db); schema = '5'; }
+  if (schema === '5') migrateV5(db);
   else throw new Error(`Unknown database schema ${schema}`);
   return db;
+}
+
+// Schema 5 -> 6: adds the change log. Each baseline gets the changes it approved (against the baseline before it;
+// the first baseline has none), and the pending log is worked out from the current data.
+function migrateV5(db) {
+  db.exec('begin');
+  try {
+    db.exec(DDL_CHANGES + "update meta set value='6' where key='schema';");
+    const S = load(db), now = new Date().toISOString();
+    for (const s of S.systems) {
+      s.baselines.forEach((b, i) => { b.changes = i ? changesOf(s.baselines[i - 1].nodes, b.nodes, [], b.date) : []; });
+      s.changes = pendingOf(s, now);
+    }
+    writeChanges(db, S);
+    db.exec('commit');
+  } catch (e) { db.exec('rollback'); throw e; }
 }
 
 // Schema 4 -> 5: adds the props column for extra deliverable fields. Existing rows get no props.
@@ -100,7 +125,7 @@ function migrateV3(db) {
 // Schema 1 -> 4: the blob's systems are kept as they are (no milestones yet).
 function migrateV1(db, file) {
   const row = db.prepare('select json from state where id=1').get();
-  db.exec(DDL5);
+  db.exec(DDL6);
   if (row) {
     const S = JSON.parse(row.json), bad = validate(S);
     if (bad.length) throw new Error('Migration refused, database unchanged:\n' + bad.join('\n'));
@@ -119,10 +144,13 @@ function load(db) {
   const nodesQ = db.prepare('select id, parent_id, type, name, note, ms, props from nodes where system_id=? order by pos');
   const bnodesQ = db.prepare('select id, parent_id, type, name, note, ms, props from baseline_nodes where system_id=? and rev=? order by pos');
   const basesQ = db.prepare('select rev, date, note from baselines where system_id=? order by pos');
+  const chgQ = db.prepare('select at, item, code, name, kind, field, old_val, new_val from changes where system_id=? and rev=? order by pos');
+  const chgOf = (sid, rev) => chgQ.all(sid, rev).map(r => ({ at: r.at, item: r.item, code: r.code, name: r.name, kind: r.kind, field: r.field, old: r.old_val, new: r.new_val }));
   S.systems = db.prepare('select id, name from systems order by pos').all().map(s => ({
     id: s.id, name: s.name,
     nodes: nodesQ.all(s.id).map(nodeOf),
-    baselines: basesQ.all(s.id).map(b => optNote({ rev: b.rev, date: b.date, nodes: bnodesQ.all(s.id, b.rev).map(nodeOf) }, b)),
+    changes: chgOf(s.id, 0),
+    baselines: basesQ.all(s.id).map(b => optNote({ rev: b.rev, date: b.date, nodes: bnodesQ.all(s.id, b.rev).map(nodeOf), changes: chgOf(s.id, b.rev) }, b)),
   }));
   return S;
 }
@@ -153,6 +181,13 @@ function writeAll(db, S) {
       b.nodes.forEach((n, i) => insBN.run(s.id, b.rev, i, n.id, n.p, n.t, n.name, n.note ?? null, tags(n), props(n)));
     });
   });
+  writeChanges(db, S);
+}
+// Change rows (see the header): the pending log is rev 0, a baseline's approved changes are under its rev
+function writeChanges(db, S) {
+  const ins = db.prepare('insert into changes values(?,?,?,?,?,?,?,?,?,?,?)');
+  const put = (sid, rev, list = []) => list.forEach((c, i) => ins.run(sid, rev, i, c.at, c.item, c.code ?? null, c.name, c.kind, c.field ?? null, c.old ?? null, c.new ?? null));
+  for (const s of S.systems) { put(s.id, 0, s.changes); for (const b of s.baselines) put(s.id, b.rev, b.changes); }
 }
 
 module.exports = { open, load, save };
