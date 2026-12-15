@@ -4,7 +4,7 @@ Ordered roughly by value for a one-person tool. Items already in `BACKLOG.md` ar
 
 ## Safety (do first)
 - ~~Auto-backup~~ done (see ERROR_LOG #4).
-- **Undo / redo** for edits (backlog). A simple in-memory stack of state snapshots is enough.
+- ~~Undo / redo~~ done in v0.3.0: in-memory, 100 steps, not kept across restarts.
 - ~~Validation on load and `set`~~ done (see ERROR_LOG #6).
 - Soft-delete (confirm is done); add a "restore" from the last baseline.
 

@@ -4,9 +4,10 @@
 - [ ] MCP server so Claude calls app tools (add_element, move, snap_baseline, ...) instead of editing JSON
 - [ ] Export/import state as JSON from inside the app
 - [ ] Diagram zoom
-- [ ] Undo
-- [ ] Adding a child keeps the current selection instead of selecting the new child
-- [ ] Show multiple systems stacked on top of each other in one diagram view
+- [x] Undo (v0.3.0)
+- [x] Adding a child keeps the current selection instead of selecting the new child (v0.3.0)
+- [x] Show multiple systems stacked on top of each other in one diagram view (v0.3.0)
+- [x] Design milestones: top-bar dropdown, per-milestone WBS, deliverables and baselines (v0.3.0)
 
 ## Future / open
 - [ ] In-app chat panel (app calls the Claude API; needs an API key, billed per token)
