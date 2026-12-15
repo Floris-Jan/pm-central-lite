@@ -84,13 +84,14 @@ const visible = (p, I) => { const o = [], w = (pid, d) => (I.kids[pid] || []).fo
 
 const NO = 'Not allowed: WBS is max 6 levels (use a deliverable for L7), and deliverables cannot have children.';
 
-function add(p, parent, t, after) {
+function add(p, parent, t, after, keep) {
   const s = sysOf(p), I = info(s.nodes), n = { id: uid(), p: parent, t, name: t === 'w' ? 'New element' : 'New deliverable' };
   if (t === 'd') n.note = '';
   if (!ok([...s.nodes, n], n, parent)) return alert(NO);
   s.nodes.splice(after ? s.nodes.findIndex(x => x.id === after) + 1 : s.nodes.length, 0, n);
   if (parent) delete p.collapsed[parent];
-  p.sel = p.edit = p.fresh = n.id; commit();
+  if (!keep) p.sel = p.edit = p.fresh = n.id; // adding a child keeps the current selection
+  commit();
 }
 function move(p, id, np, before) {
   const s = sysOf(p), n = s.nodes.find(x => x.id === id);
@@ -109,7 +110,7 @@ function remove(p, id, always) {
   s.nodes = s.nodes.filter(n => !gone.has(n.id)); p.sel = null; commit();
 }
 const cur = p => sysOf(p).nodes.find(n => n.id === p.sel);
-const addChild = p => { const c = cur(p); c ? add(p, c.id, 'w') : add(p, '', 'w'); };
+const addChild = p => { const c = cur(p); add(p, c ? c.id : '', 'w', null, true); };
 const addSib = p => { const c = cur(p); c ? add(p, c.p, c.t, c.id) : add(p, '', 'w'); };
 const addDel = p => { const c = cur(p); add(p, c ? (c.t === 'd' ? c.p : c.id) : '', 'd'); };
 function rename(p, v) {
