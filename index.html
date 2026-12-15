@@ -56,6 +56,12 @@ td input,td select{width:100%}
 .bh{background:#eef1f7;padding:5px 10px;font-weight:600;cursor:pointer;display:flex;gap:10px}
 .bh span{font-weight:400;color:#667}
 .bb{padding:8px;overflow:auto}
+.sheetwrap{overflow:auto}
+.sheet input,.sheet select{min-width:86px;font-size:12px}
+.dcards{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0}
+.dcard{width:250px;border:1px solid #d5d8e0;border-radius:6px;padding:8px 10px;background:#fff;font-size:12px}
+.dcard:hover{border-color:#2f6df6}
+.dmeta{color:#556;margin-top:3px}
 .bodyrow{flex:1;display:flex;min-height:0}
 .bodyrow .wrap{flex:1;min-width:0}
 .side{width:260px;flex:none;border-left:1px solid #e3e6ec;overflow:auto;padding:8px 10px;font-size:12px}
@@ -288,15 +294,43 @@ function baseHTML(p, s) {
     <h3>History</h3>${hist || '<p class="empty">No baselines snapped.</p>'}</div>`;
 }
 
+const STATUS_LIST = ["Not started", "In progress", "Complete", "On hold"];
 function delHTML(p, s) {
-  const I = info(s.nodes), W = dfs(I).filter(n => n.t === 'w'), ds = dfs(I).filter(n => n.t === 'd' && showN(p, n));
-  const opts = sel => `<option value="">(system root)</option>` + W.map(w => `<option value="${w.id}" ${w.id === sel ? 'selected' : ''}>${I.code[w.id]} ${esc(w.name)}</option>`).join('');
-  const tagNames = n => n.ms ? esc(msName(n.ms)) : '';
-  return `<div class="pb"><div class="tb" style="border:0;padding:0 0 8px">${showSelect(p)}</div><table><tr><th>Code<th>Deliverable<th>Scope (WBS parent)<th>Milestones<th>Notes<th></tr>
-    ${ds.map(n => `<tr><td>${I.code[n.id]}<td><input data-f="name" data-id="${n.id}" value="${esc(n.name)}"><td><select data-f="p" data-id="${n.id}">${opts(n.p)}</select><td>${tagNames(n)}<td><input data-f="note" data-id="${n.id}" value="${esc(n.note)}"><td><button data-act="rmd" data-id="${n.id}">✕</button></tr>`).join('')}
-    <tr><td>new<td><input class="newname" placeholder="Deliverable name"><td><select class="newp">${opts('')}</select><td><td><td><button data-act="addd2">Add</button></tr></table></div>`;
+  const I = info(s.nodes), W = dfs(I).filter(n => n.t === "w"), ds = dfs(I).filter(n => n.t === "d" && showN(p, n));
+  const view = p.dview || "sheet";
+  const bar = `<div class="tb" style="border:0;padding:0 0 8px">${showSelect(p)}<span>|</span><button data-act="dview" data-v="sheet" style="${view === "sheet" ? "background:#dbe7ff" : ""}">Spreadsheet</button><button data-act="dview" data-v="list" style="${view === "list" ? "background:#dbe7ff" : ""}">Cards by level 2</button></div>`;
+  return `<div class="pb">${bar}${view === "list" ? listHTML(s, I, ds) : sheetHTML(I, W, ds)}</div>`;
 }
-
+function sheetHTML(I, W, ds) {
+  const parents = sel => `<option value="">(system root)</option>` + W.map(w => `<option value="${w.id}" ${w.id === sel ? "selected" : ""}>${I.code[w.id]} ${esc(w.name)}</option>`).join("");
+  const msOpts = sel => `<option value="">(none)</option>` + S.milestones.map(m => `<option value="${m.id}" ${m.id === sel ? "selected" : ""}>${esc(m.name)}</option>`).join("");
+  const stOpts = sel => `<option value="">(not set)</option>` + STATUS_LIST.map(x => `<option ${x === sel ? "selected" : ""}>${x}</option>`).join("");
+  const txt = (n, k, type = "text") => `<input type="${type}" data-k="${k}" data-id="${n.id}" value="${esc(n[k])}">`;
+  return `<div class="sheetwrap"><table class="sheet"><tr><th>Code<th>Deliverable<th>WBS parent<th>Milestone<th>Manager<th>Preparer<th>Reviewer<th>Approver<th>EVM start<th>EVM finish<th>Planned start<th>Planned finish<th>Status<th>Notes<th></tr>
+    ${ds.map(n => `<tr><td>${I.code[n.id]}<td><input data-f="name" data-id="${n.id}" value="${esc(n.name)}"><td><select data-f="p" data-id="${n.id}">${parents(n.p)}</select><td><select data-k="ms" data-id="${n.id}">${msOpts(n.ms)}</select><td>${txt(n, "manager")}<td>${txt(n, "preparer")}<td>${txt(n, "reviewer")}<td>${txt(n, "approver")}<td>${txt(n, "evmStart", "date")}<td>${txt(n, "evmFinish", "date")}<td>${txt(n, "plannedStart", "date")}<td>${txt(n, "plannedFinish", "date")}<td><select data-k="status" data-id="${n.id}">${stOpts(n.status)}</select><td><input data-f="note" data-id="${n.id}" value="${esc(n.note)}"><td><button data-act="rmd" data-id="${n.id}">✕</button></tr>`).join("")}
+    <tr><td>new<td><input class="newname" placeholder="Deliverable name"><td><select class="newp">${parents("")}</select>${"<td>".repeat(11)}<td><button data-act="addd2">Add</button></tr></table></div>`;
+}
+// Cards grouped under each level-2 element. Deliverables above level 2 group under their L1 element (or the system root).
+function listHTML(s, I, ds) {
+  if (!ds.length) return '<div class="empty">No deliverables match the Show filter.</div>';
+  const byId = Object.fromEntries(s.nodes.map(n => [n.id, n]));
+  const keyOf = n => { let q = n.p, top = ""; while (q) { if (I.lvl[q] === 2) return q; top = q; q = byId[q].p; } return top; };
+  const groups = new Map();
+  for (const n of ds) { const k = keyOf(n); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(n); }
+  const order = dfs(I).map(n => n.id);
+  const rank = k => (k === "" ? -1 : order.indexOf(k));
+  return [...groups.keys()].sort((a, b) => rank(a) - rank(b)).map(k => {
+    const g = groups.get(k), head = k ? `${I.code[k]} ${esc(byId[k].name)}` : `${esc(s.name)} (system root)`;
+    return `<h3 style="margin:12px 0 4px">${head} <span class="lv">${g.length} deliverable${g.length === 1 ? "" : "s"}</span></h3><div class="dcards">${g.map(n => dcard(n, I)).join("")}</div>`;
+  }).join("");
+}
+function dcard(n, I) {
+  return `<div class="dcard" data-act="card" data-id="${n.id}" title="Double-click to open the card">
+    <div><b class="code">${I.code[n.id]}</b> ${esc(n.name)}</div>
+    <div class="dmeta">${n.ms ? `<span class="bd ms">${esc(msName(n.ms))}</span>` : '<span class="bd r">Untagged</span>'} ${n.status ? `<span class="bd">${esc(n.status)}</span>` : ""}</div>
+    <div class="dmeta">Manager: ${esc(n.manager || "—")} · Preparer: ${esc(n.preparer || "—")}</div>
+    <div class="dmeta">Planned: ${esc(n.plannedStart || "—")} → ${esc(n.plannedFinish || "—")}</div></div>`;
+}
 function msHTML() {
   const count = m => S.systems.reduce((c, s) => c + s.nodes.filter(n => n.t === 'd' && n.ms === m.id).length, 0);
   return `<div class="pb"><h3>Milestones</h3>
@@ -338,18 +372,16 @@ const CARD_DATES = [["evmStart", "EVM start date"], ["evmFinish", "EVM finish da
 const STATUSES = ["Not started", "In progress", "Complete", "On hold"];
 const setOpt = (o, k, v) => { if (v) o[k] = v; else delete o[k]; };
 function openCard(p, n) {
-  const s = sysOf(p), I = info(s.nodes), W = dfs(I).filter(x => x.t === "w");
-  const parents = `<option value="">(system root)</option>` + W.map(w => `<option value="${w.id}" ${w.id === n.p ? "selected" : ""}>${I.code[w.id]} ${esc(w.name)}</option>`).join("");
-  $("#cardbody").innerHTML = `<h3 style="margin:0 0 8px">Deliverable ${I.code[n.id]} <span class="lv">L7 · ${esc(s.name)}</span></h3>
-    <div class="cgrid">
-      <label>Name<input id="cname" value="${esc(n.name)}"></label>
-      <label>WBS parent<select id="cpar">${parents}</select></label>
-      ${CARD_TEXT.map(([k, l]) => `<label>${l}<input id="c_${k}" value="${esc(n[k])}"></label>`).join("")}
-      ${CARD_DATES.map(([k, l]) => `<label>${l}<input type="date" id="c_${k}" value="${esc(n[k])}"></label>`).join("")}
-      <label>Status<select id="c_status"><option value="">(not set)</option>${STATUSES.map(x => `<option ${n.status === x ? "selected" : ""}>${x}</option>`).join("")}</select></label>
-    </div>
-    <label>Milestone<select id="cms"><option value="">(none)</option>${S.milestones.map(m => `<option value="${m.id}" ${n.ms === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>
-    <label>Notes<textarea id="cnote" rows="3">${esc(n.note)}</textarea></label>`;
+  const s = sysOf(p), I = info(s.nodes), W = dfs(I).filter(x => x.t === "w" && x.id !== n.id);
+  const parents = `<option value="" ${!n.p ? "selected" : ""}>(system root)</option>` + W.map(w => `<option value="${w.id}" ${w.id === n.p ? "selected" : ""}>${I.code[w.id]} ${esc(w.name)}</option>`).join("");
+  const head = `<h3 style="margin:0 0 8px">${n.t === "w" ? "WBS element" : "Deliverable"} ${I.code[n.id]} <span class="lv">L${I.lvl[n.id]} · ${esc(s.name)}</span></h3>`;
+  const name = `<label>Name<input id="cname" value="${esc(n.name)}"></label><label>WBS parent<select id="cpar">${parents}</select></label>`;
+  const notes = `<label>Notes<textarea id="cnote" rows="3">${esc(n.note)}</textarea></label>`;
+  $("#cardbody").innerHTML = n.t === "w"
+    ? head + `<div class="cgrid">${name}<label>Control Account Manager (CAM)<input id="c_cam" value="${esc(n.cam)}"></label></div>` + notes
+    : head + `<div class="cgrid">${name}${CARD_TEXT.map(([k, l]) => `<label>${l}<input id="c_${k}" value="${esc(n[k])}"></label>`).join("")}${CARD_DATES.map(([k, l]) => `<label>${l}<input type="date" id="c_${k}" value="${esc(n[k])}"></label>`).join("")}
+      <label>Status<select id="c_status"><option value="">(not set)</option>${STATUSES.map(x => `<option ${n.status === x ? "selected" : ""}>${x}</option>`).join("")}</select></label></div>
+      <label>Milestone<select id="cms"><option value="">(none)</option>${S.milestones.map(m => `<option value="${m.id}" ${n.ms === m.id ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></label>` + notes;
   card.dataset.sys = s.id; card.dataset.node = n.id;
   card.showModal(); $("#cname").select();
 }
@@ -360,13 +392,16 @@ function saveCard() {
   const np = $("#cpar").value;
   if (np !== (n.p || "") && !ok(s.nodes, n, np)) return alert(NO); // e.g. the parent cannot be a deliverable
   const val = id => $("#" + id).value.trim();
-  const name = val("cname"), ms = val("cms");
+  const name = val("cname");
   if (name) n.name = name;
   n.p = np;
   n.note = $("#cnote").value.trim();
-  for (const [k] of CARD_TEXT.concat(CARD_DATES)) setOpt(n, k, val("c_" + k));
-  setOpt(n, "status", val("c_status"));
-  if (ms) n.ms = ms; else delete n.ms;
+  if (n.t === "w") setOpt(n, "cam", val("c_cam"));
+  else {
+    for (const [k] of CARD_TEXT.concat(CARD_DATES)) setOpt(n, k, val("c_" + k));
+    setOpt(n, "status", val("c_status"));
+    setOpt(n, "ms", val("cms"));
+  }
   commit();
 }
 const ask = (msg, val) => new Promise(r => { $('#dl').textContent = msg; $('#di').value = val; dlg.returnValue = ''; dlg.onclose = () => r(dlg.returnValue === 'ok' ? $('#di').value.trim() : null); dlg.showModal(); $('#di').select(); });
@@ -397,6 +432,7 @@ async function run(act, a) {
       if (!nm) return;
       s.nodes.push({ id: uid(), p: pe.querySelector('.newp').value, t: 'd', name: nm, note: '' }); break;
     }
+    case 'dview': p.dview = a.dataset.v; break;
     case 'addms': {
       const nm = pe.querySelector('.newms').value.trim();
       if (!nm) return;
@@ -432,12 +468,17 @@ document.addEventListener('click', e => {
   if (!a || /^(SELECT|INPUT)$/.test(a.tagName) || e.target.tagName === 'INPUT') return;
   // Double-click on an element starts a rename. The first click already re-rendered the pane (so the browser
   // no longer sees a dblclick on the row); the second click arrives with detail 2.
-  if (e.detail === 2 && a.dataset.act === 'sel' && a.dataset.id && S.tab === 'wbs') {
+  if (e.detail === 2 && a.dataset.act === 'card' && a.dataset.id) { // card in the Deliverables list view
+    const pe = a.closest('[data-pane]'), p = S.panes[+pe.dataset.pane], n = sysOf(p).nodes.find(x => x.id === a.dataset.id);
+    if (n) openCard(p, n);
+    return;
+  }
+  if (e.detail === 2 && a.dataset.act === 'sel' && a.dataset.id && S.tab === 'wbs') { // double-click: open the card
     const pe = a.closest('[data-pane]'), p = S.panes[+pe.dataset.pane];
     if (a.dataset.sys) p.sys = a.dataset.sys;
     const n = sysOf(p).nodes.find(x => x.id === a.dataset.id);
-    if (n?.t === 'd') { p.sel = n.id; render(); return openCard(p, n); } // deliverables open a metadata card
-    p.sel = p.edit = a.dataset.id; return render();
+    if (n) { p.sel = n.id; render(); return openCard(p, n); }
+    return;
   }
   run(a.dataset.act, a);
 });
@@ -453,6 +494,11 @@ document.addEventListener('change', e => {
   if (t.dataset.msName !== undefined) { // rename a milestone
     const m = S.milestones.find(x => x.id === t.dataset.msName);
     if (m && t.value.trim()) m.name = t.value.trim();
+    return commit();
+  }
+  if (t.dataset.k !== undefined) { // spreadsheet cell
+    const n = sysOf(p).nodes.find(x => x.id === t.dataset.id), v = t.value.trim();
+    if (n) { if (v) n[t.dataset.k] = v; else delete n[t.dataset.k]; }
     return commit();
   }
   const f = t.dataset.f, n = f && sysOf(p).nodes.find(x => x.id === t.dataset.id);
