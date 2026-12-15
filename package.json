@@ -6,7 +6,7 @@
     "start": "electron .",
     "dist:mac": "electron-builder --mac",
     "dist:win": "electron-builder --win",
-    "test": "node test.js",
+    "test": "node test.js && node test-cli.js && node test-page.js",
     "install:mac": "sh install-mac.sh"
   },
   "build": {
