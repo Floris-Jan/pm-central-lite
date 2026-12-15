@@ -48,6 +48,12 @@ table{border-collapse:collapse;width:100%}
 th,td{text-align:left;padding:3px 6px;border-bottom:1px solid #eceef3}
 td input,td select{width:100%}
 .empty{padding:20px;color:#889}
+.rootrow{background:#1f2a44;color:#fff;cursor:default}
+.sysrow{background:#eef1f7;font-weight:600;cursor:pointer}
+.band{border:1px solid #cfd4de;border-radius:6px;background:#fff;margin-bottom:10px;overflow:hidden}
+.bh{background:#eef1f7;padding:5px 10px;font-weight:600;cursor:pointer;display:flex;gap:10px}
+.bh span{font-weight:400;color:#667}
+.bb{padding:8px;overflow:auto}
 </style>
 <header>
   <b>PM-Central Lite</b>
@@ -162,18 +168,22 @@ const badge = (m, id) => m[id] ? `<span class="bd ${m[id][1]}">${m[id][0]}</span
 const editor = n => `<input class="ed" data-id="${n.id}" value="${esc(n.name)}">`;
 
 function treeHTML(p, s, I, B) {
-  const V = visible(p, I);
-  if (!V.length) return '<div class="empty">Empty. Use “+ Child” to add a Level 1 element, or “+ Deliverable” to define a deliverable directly.</div>';
-  return V.map(([n, d]) => {
+  if (p.shared) return '<div class="row rootrow"><b>One root for all systems</b><span class="lv">display only, not an element</span></div>' +
+    S.systems.map(x => `<div class="row sysrow" data-act="setsys" data-id="${x.id}" style="padding-left:26px"><b>${esc(x.name)}</b><span class="lv">${x.nodes.length} nodes</span></div>` + rowsHTML(p, x, info(x.nodes), badges(x), 46)).join('');
+  if (!visible(p, I).length) return '<div class="empty">Empty. Use “+ Child” to add a Level 1 element, or “+ Deliverable” to define a deliverable directly.</div>';
+  return rowsHTML(p, s, I, B, 6);
+}
+function rowsHTML(p, s, I, B, base) {
+  return visible(p, I).map(([n, d]) => {
     const k = (I.kids[n.id] || []).length;
-    return `<div class="row ${n.t === 'd' ? 'del' : ''} ${p.sel === n.id ? 'sel' : ''}" draggable="true" data-act="sel" data-id="${n.id}" style="padding-left:${d * 20 + 6}px">
+    return `<div class="row ${n.t === 'd' ? 'del' : ''} ${p.sel === n.id ? 'sel' : ''}" draggable="true" data-act="sel" data-sys="${s.id}" data-id="${n.id}" style="padding-left:${d * 20 + base}px">
       <span class="chev" ${k ? `data-act="tog" data-id="${n.id}"` : ''}>${k ? (p.collapsed[n.id] ? '▸' : '▾') : ''}</span>
       <b class="code">${I.code[n.id]}</b>${p.edit === n.id ? editor(n) : `<span>${esc(n.name)}</span>`}${badge(B, n.id)}
       <span class="lv">L${I.lvl[n.id]}${n.t === 'd' ? ' deliverable' : ''}</span></div>`;
   }).join('');
 }
 
-function mapHTML(p, s, I, B) {
+function mapBox(p, s, I, B) {
   const COLW = 250, ROWH = 38, pos = {}, kidsOf = id => p.collapsed[id] ? [] : I.kids[id] || [];
   let row = 0, maxd = 0;
   const lay = (id, d) => {
@@ -189,12 +199,22 @@ function mapHTML(p, s, I, B) {
   for (const n of all) {
     const [x, y] = xy(n.id), k = (I.kids[n.id] || []).length;
     if (n.id) { const [px, py] = xy(n.p); edges += `<path d="M${px + 200} ${py + 15}C${px + 225} ${py + 15} ${x - 25} ${y + 15} ${x} ${y + 15}" fill="none" stroke="#b9c3da"/>`; }
-    nodes += `<div class="nd ${n.root ? 'root' : ''} ${n.t === 'd' ? 'del' : ''} ${p.sel === n.id ? 'sel' : ''}" ${n.root ? '' : 'draggable="true"'} data-act="sel" data-id="${n.id}" style="left:${x}px;top:${y}px">
+    nodes += `<div class="nd ${n.root ? 'root' : ''} ${n.t === 'd' ? 'del' : ''} ${p.sel === n.id ? 'sel' : ''}" ${n.root ? '' : 'draggable="true"'} data-act="sel" data-sys="${s.id}" data-id="${n.id}" style="left:${x}px;top:${y}px">
       ${n.root ? '' : `<b class="code">${I.code[n.id]}</b>`}${p.edit === n.id ? editor(n) : `<span class="nm" title="${esc(n.name)}">${esc(n.name)}</span>`}${n.root ? '' : badge(B, n.id)}
       ${k ? `<i data-act="tog" data-id="${n.id}">${p.collapsed[n.id] ? '+' + k : '−'}</i>` : ''}</div>`;
   }
   const W = (maxd + 1) * COLW + 20, H = Math.max(row, 1) * ROWH + 20;
-  return `<div class="map" style="width:${W}px;height:${H}px"><svg width="${W}" height="${H}">${edges}</svg>${nodes}</div>`;
+  return { W, H, html: `<div class="map" style="width:${W}px;height:${H}px"><svg width="${W}" height="${H}">${edges}</svg>${nodes}</div>` };
+}
+// Diagram view: one system, or (Stack all systems) every system as a band, levels in the same columns
+function mapHTML(p, s, I, B) {
+  if (!p.stack) return mapBox(p, s, I, B).html;
+  p.bands ||= {};
+  return S.systems.map(x => {
+    const open = !p.bands[x.id], e = x.nodes.filter(n => n.t === 'w').length, d = x.nodes.length - e;
+    return `<div class="band"><div class="bh" data-act="band" data-band="${x.id}">${open ? '▾' : '▸'} ${esc(x.name)}<span>${e} elements, ${d} deliverables</span></div>
+      ${open ? `<div class="bb">${mapBox(p, x, info(x.nodes), badges(x)).html}</div>` : ''}</div>`;
+  }).join('');
 }
 
 function wbsHTML(p, s) {
@@ -203,7 +223,7 @@ function wbsHTML(p, s) {
     <button data-act="view" data-v="tree" ${p.view === 'tree' ? 'style="background:#dbe7ff"' : ''}>Tree</button>
     <button data-act="view" data-v="map" ${p.view === 'map' ? 'style="background:#dbe7ff"' : ''}>Diagram</button>
     <span>|</span><button data-act="addc">+ Child</button><button data-act="adds">+ Sibling</button><button data-act="addd">+ Deliverable</button><button data-act="rm">Delete</button>
-    <button data-act="exp">Expand all</button></div>
+    <button data-act="exp">Expand all</button>${p.view === 'tree' ? `<button data-act="shared" style="${p.shared ? 'background:#dbe7ff' : ''}">One root for all systems</button>` : `<button data-act="stack" style="${p.stack ? 'background:#dbe7ff' : ''}">Stack all systems</button>`}</div>
     <div class="wrap" tabindex="0">${p.view === 'tree' ? treeHTML(p, s, I, B) : mapHTML(p, s, I, B)}</div>
     <div class="hint">↑↓←→ move · F2/Enter rename · Tab add child · Shift+Enter add sibling · Del delete · drag onto a row/node to re-parent · L1–L6 WBS, L7 deliverables (can hang off any level)</div>`;
 }
@@ -262,7 +282,11 @@ async function run(act, a) {
     case 'tab': S.tab = a.dataset.v; break;
     case 'split': S.panes.length > 1 ? S.panes.pop() : S.panes.push({ sys: (S.systems.find(x => x.id !== S.panes[0].sys) || S.systems[0]).id, view: S.panes[0].view, collapsed: {} }); break;
     case 'view': p.view = a.dataset.v; break;
-    case 'sel': p.sel = id; break;
+    case 'sel': if (a.dataset.sys) p.sys = a.dataset.sys; p.sel = id; break;
+    case 'setsys': p.sys = id; p.sel = null; break;
+    case 'shared': p.shared = !p.shared; break;
+    case 'stack': p.stack = !p.stack; break;
+    case 'band': p.bands ||= {}; p.bands[a.dataset.band] ? delete p.bands[a.dataset.band] : p.bands[a.dataset.band] = 1; break;
     case 'tog': p.collapsed[id] ? delete p.collapsed[id] : p.collapsed[id] = 1; break;
     case 'exp': p.collapsed = {}; break;
     case 'addc': return addChild(p);
@@ -297,7 +321,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('dblclick', e => {
   const el = e.target.closest('[data-id]'), pe = el?.closest('[data-pane]');
-  if (el?.dataset.id && pe && S.tab === 'wbs') { const p = S.panes[+pe.dataset.pane]; p.edit = p.sel = el.dataset.id; render(); }
+  if (el?.dataset.id && pe && S.tab === 'wbs') { const p = S.panes[+pe.dataset.pane]; if (el.dataset.sys) p.sys = el.dataset.sys; p.edit = p.sel = el.dataset.id; render(); }
 });
 document.addEventListener('change', e => {
   const t = e.target, pe = t.closest('[data-pane]'), p = pe && S.panes[+pe.dataset.pane];
@@ -313,7 +337,7 @@ document.addEventListener('mousedown', e => { // commit an open rename first, so
   if (!ed || !p.edit || e.target === ed || !a) return;
   const n = sysOf(p).nodes.find(x => x.id === p.edit);
   if (n && ed.value.trim()) n.name = ed.value.trim();
-  p.edit = p.fresh = null; p.sel = a.dataset.id; commit();
+  p.edit = p.fresh = null; p.sel = a.dataset.id; if (a.dataset.sys) p.sys = a.dataset.sys; commit();
 });
 document.addEventListener('focusout', e => {
   const pe = e.target.closest?.('[data-pane]'), p = pe && S.panes[+pe.dataset.pane];
@@ -367,12 +391,16 @@ document.addEventListener('dragstart', e => {
   const el = e.target.closest?.('[data-id][draggable]'), pe = el?.closest('[data-pane]');
   if (!pe) return;
   drag = { id: el.dataset.id, pane: +pe.dataset.pane };
+  if (el.dataset.sys) S.panes[drag.pane].sys = el.dataset.sys; // a node drags within its own system only
   e.dataTransfer.setData('text', 'x'); e.dataTransfer.effectAllowed = 'move';
 });
 function target(e) {
   const el = e.target.closest?.('[data-id]') || e.target.closest?.('.wrap'), pe = el?.closest('[data-pane]');
   if (!drag || !pe || +pe.dataset.pane !== drag.pane) return null;
-  const p = S.panes[drag.pane], T = sysOf(p).nodes.find(n => n.id === el.dataset.id);
+  const p = S.panes[drag.pane];
+  if (el.dataset.sys && el.dataset.sys !== p.sys) return null; // other systems' nodes are not drop targets
+  const T = sysOf(p).nodes.find(n => n.id === el.dataset.id);
+  if (el.dataset.id && !T && el.dataset.id !== '') return null;
   return { el, p, T, z: zone(e, el, T?.t === 'd') };
 }
 document.addEventListener('dragover', e => {
