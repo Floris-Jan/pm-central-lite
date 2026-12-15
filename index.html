@@ -56,6 +56,14 @@ td input,td select{width:100%}
 .bh{background:#eef1f7;padding:5px 10px;font-weight:600;cursor:pointer;display:flex;gap:10px}
 .bh span{font-weight:400;color:#667}
 .bb{padding:8px;overflow:auto}
+.bodyrow{flex:1;display:flex;min-height:0}
+.bodyrow .wrap{flex:1;min-width:0}
+.side{width:260px;flex:none;border-left:1px solid #e3e6ec;overflow:auto;padding:8px 10px;font-size:12px}
+.side h5{margin:2px 0 6px;font-size:13px}
+.side .grp{margin:6px 0}
+.side .grp.warn>b{color:#8a6100}
+.side ul{margin:2px 0 0;padding-left:16px}
+.side a{cursor:pointer;color:#2f6df6}
 </style>
 <header>
   <b>PM-Central Lite</b>
@@ -178,6 +186,19 @@ function badges(s) {
 const badge = (m, id) => m[id] ? `<span class="bd ${m[id][1]}">${m[id][0]}</span>` : '';
 const editor = n => `<input class="ed" data-id="${n.id}" value="${esc(n.name)}">`;
 
+// Summary panel (tree view): the selected WBS element's deliverables grouped by milestone (all deliverables under it,
+// ignoring the Show filter). A selected deliverable uses its parent; nothing selected = the whole system.
+function summaryHTML(p, s, I) {
+  const sel = cur(p), target = !sel ? '' : sel.t === 'w' ? sel.id : (sel.p || '');
+  const tn = target ? s.nodes.find(n => n.id === target) : null, ds = [];
+  const walk = id => (I.kids[id] || []).forEach(k => { if (k.t === 'd') ds.push(k); else walk(k.id); });
+  walk(target);
+  const groups = [{ label: 'Untagged', items: ds.filter(n => !(n.ms && n.ms.length)) }, ...S.milestones.map(m => ({ label: m.name, items: ds.filter(n => (n.ms || []).includes(m.id)) }))];
+  const item = n => `<li><a data-act="sel" data-sys="${s.id}" data-id="${n.id}">${I.code[n.id]} ${esc(n.name)}</a></li>`;
+  return `<div class="side"><h5>${tn ? `${I.code[target]} ${esc(tn.name)}` : esc(s.name) + ' (system root)'}: ${ds.length} deliverable${ds.length === 1 ? '' : 's'}</h5>
+    ${groups.map((g, i) => `<div class="grp ${i === 0 && g.items.length ? 'warn' : ''}"><b>${esc(g.label)}</b> ${g.items.length}${g.items.length ? `<ul>${g.items.map(item).join('')}</ul>` : ''}</div>`).join('')}</div>`;
+}
+
 function treeHTML(p, s, I, B) {
   if (p.shared) return '<div class="row rootrow"><b>One root for all systems</b><span class="lv">display only, not an element</span></div>' +
     S.systems.map(x => `<div class="row sysrow" data-act="setsys" data-id="${x.id}" style="padding-left:26px"><b>${esc(x.name)}</b><span class="lv">${x.nodes.length} nodes</span></div>` + rowsHTML(p, x, info(x.nodes), badges(x), 46)).join('');
@@ -243,9 +264,9 @@ function wbsHTML(p, s) {
     <button data-act="view" data-v="tree" ${p.view === 'tree' ? 'style="background:#dbe7ff"' : ''}>Tree</button>
     <button data-act="view" data-v="map" ${p.view === 'map' ? 'style="background:#dbe7ff"' : ''}>Diagram</button>
     <span>|</span><button data-act="addc">+ Child</button><button data-act="adds">+ Sibling</button><button data-act="addd">+ Deliverable</button><button data-act="rm">Delete</button>
-    <button data-act="exp">Expand all</button>${p.view === 'tree' ? `<button data-act="shared" style="${p.shared ? 'background:#dbe7ff' : ''}">One root for all systems</button>` : `<button data-act="stack" style="${p.stack ? 'background:#dbe7ff' : ''}">Stack all systems</button>`}
+    <button data-act="exp">Expand all</button>${p.view === 'tree' ? `<button data-act="sum" style="${p.nosum ? '' : 'background:#dbe7ff'}">Summary</button><button data-act="shared" style="${p.shared ? 'background:#dbe7ff' : ''}">One root for all systems</button>` : `<button data-act="stack" style="${p.stack ? 'background:#dbe7ff' : ''}">Stack all systems</button>`}
     <span>|</span>${showSelect(p)}${tagBox(p)}</div>
-    <div class="wrap" tabindex="0">${p.view === 'tree' ? treeHTML(p, s, I, B) : mapHTML(p, s, I, B)}</div>
+    <div class="bodyrow"><div class="wrap" tabindex="0">${p.view === 'tree' ? treeHTML(p, s, I, B) : mapHTML(p, s, I, B)}</div>${p.view === 'tree' && !p.shared && !p.nosum ? summaryHTML(p, s, I) : ''}</div>
     <div class="hint">↑↓←→ move · F2/Enter rename · Tab add child · Shift+Enter add sibling · Del delete · drag onto a row/node to re-parent · L1–L6 WBS, L7 deliverables (can hang off any level) · select a deliverable to tag milestones</div>`;
 }
 
@@ -317,6 +338,7 @@ async function run(act, a) {
     case 'setsys': p.sys = id; p.sel = null; break;
     case 'shared': p.shared = !p.shared; break;
     case 'stack': p.stack = !p.stack; break;
+    case 'sum': p.nosum = !p.nosum; break;
     case 'band': p.bands ||= {}; p.bands[a.dataset.band] ? delete p.bands[a.dataset.band] : p.bands[a.dataset.band] = 1; break;
     case 'tog': p.collapsed[id] ? delete p.collapsed[id] : p.collapsed[id] = 1; break;
     case 'exp': p.collapsed = {}; break;
