@@ -82,8 +82,11 @@ function mainLike(db) {
     assert(h.includes('3 deliverables'));
     assert.equal((h.match(/<li>/g) || []).length, 3);
   });
-  await known(36, 'cli.js get refuses an older db without PMCL_ALLOW_MIGRATE and writes nothing', async () => {
-    const dir = tmp(), file = path.join(dir, 'pmcl.db'), o = new DatabaseSync(file);
+  await known(36, 'cli.js get refuses to migrate the live folder (PMCL_DATA pointing at it) without PMCL_ALLOW_MIGRATE', async () => {
+    // A fake HOME, so the live folder is a temp path. (A dev copy in another folder still migrates, by design.)
+    const home = tmp(), dir = path.join(home, 'Library', 'Application Support', 'pm-central-lite'), file = path.join(dir, 'pmcl.db');
+    fs.mkdirSync(dir, { recursive: true });
+    const o = new DatabaseSync(file);
     o.exec(`create table meta(key text primary key, value text not null);
       create table systems(id text primary key, pos integer not null, name text not null);
       create table nodes(system_id text not null, id text not null, pos integer not null, parent_id text not null, type text not null, name text not null, note text, ms text, primary key(system_id, id));
@@ -91,11 +94,13 @@ function mainLike(db) {
       create table baseline_nodes(system_id text not null, rev integer not null, pos integer not null, id text not null, parent_id text not null, type text not null, name text not null, note text, ms text, primary key(system_id, rev, pos));
       insert into meta values('schema','4'), ('panes','[]'), ('tab','"wbs"'), ('fp','0');`);
     o.close();
-    const r = spawnSync(process.execPath, [path.join(ROOT, 'cli.js'), 'get'], { env: { ...process.env, PMCL_DATA: dir }, encoding: 'utf8' });
+    const env = { ...process.env, HOME: home, PMCL_DATA: dir };
+    delete env.PMCL_ALLOW_MIGRATE;
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'cli.js'), 'get'], { env, encoding: 'utf8' });
     const check = new DatabaseSync(file), schema = check.prepare("select value from meta where key='schema'").get().value; check.close();
     assert.notEqual(r.status, 0, 'cli.js exits with an error');
     assert.equal(schema, '4', 'the db was not migrated');
-    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(home, { recursive: true, force: true });
   });
   await known(40, 'changing the Show filter clears a selection the filter now hides', async () => {
     const page = await loadPage({ loaded: sample() });

@@ -47,22 +47,37 @@ const hasTable = (db, name) => !!db.prepare("select 1 from sqlite_master where t
 // A deliverable has one milestone (node.ms = id). Rows saved before that stored a list: the first entry is kept.
 const msOf = r => { if (r.ms === null) return {}; const v = JSON.parse(r.ms), id = Array.isArray(v) ? v[0] : v; return id ? { ms: id } : {}; };
 
-// opts.allowMigrate: false refuses to migrate an older database (cli.js uses this on the live data unless told otherwise; #20).
+// opts.allowMigrate: false refuses to migrate an older database (cli.js and the packaged app use this on live data; #20, #36).
+// Nothing is written before the schema is known, and a backup is taken only when a migration is about to run (#32).
+const MIGRATABLE = ['2', '3', '4', '5'];
 function open(file, opts = {}) {
   const db = new DatabaseSync(file);
-  db.exec('create table if not exists meta(key text primary key, value text not null)');
-  let schema = db.prepare("select value from meta where key='schema'").get()?.value ?? null;
-  if (schema === SCHEMA) return db;
-  if (schema === null && !hasTable(db, 'state')) { db.exec(DDL6); return db; } // new database
-  if (opts.allowMigrate === false) { db.close(); throw new Error(`This database is schema ${schema ?? 'the old blob'}; the code expects ${SCHEMA}. Migrations run from the live folder: PMCL_ALLOW_MIGRATE=1 node cli.js get`); }
-  backup(file, 'migrate');
-  if (schema === '2') { migrateV2(db); schema = '3'; }
-  if (schema === '3') { migrateV3(db); schema = '4'; }
-  else if (schema === null) { migrateV1(db, file); return db; }
-  if (schema === '4') { migrateV4(db); schema = '5'; }
-  if (schema === '5') migrateV5(db);
-  else throw new Error(`Unknown database schema ${schema}`);
-  return db;
+  try {
+    const hasMeta = hasTable(db, 'meta');
+    let schema = hasMeta ? db.prepare("select value from meta where key='schema'").get()?.value ?? null : null;
+    if (schema === SCHEMA) return db;
+    if (schema === null && !hasTable(db, 'state')) { db.exec(DDL6); return db; } // new database
+    if (schema === null) { // schema 1: the old blob. It is checked first, so a refused blob changes nothing and takes no backup (#56)
+      refuseIf(opts, 'the old blob');
+      const row = db.prepare('select json from state where id=1').get();
+      const S = row ? JSON.parse(row.json) : null;
+      if (S) { const bad = validate({ milestones: [], ...S }); if (bad.length) throw new Error('Migration refused, database unchanged:\n' + bad.join('\n')); }
+      backup(file, 'migrate');
+      migrateV1(db, S);
+      return db;
+    }
+    if (!MIGRATABLE.includes(schema)) throw new Error(`Unknown database schema ${schema}`);
+    refuseIf(opts, schema);
+    backup(file, 'migrate');
+    if (schema === '2') { migrateV2(db); schema = '3'; }
+    if (schema === '3') { migrateV3(db); schema = '4'; }
+    if (schema === '4') { migrateV4(db); schema = '5'; }
+    migrateV5(db);
+    return db;
+  } catch (e) { db.close(); throw e; }
+}
+function refuseIf(opts, schema) {
+  if (opts.allowMigrate === false) throw new Error(`This database is schema ${schema}; the code expects ${SCHEMA}. Migrations run from the live folder: PMCL_ALLOW_MIGRATE=1 node cli.js get`);
 }
 
 // Schema 5 -> 6: adds the change log. Each baseline gets the changes it approved (against the baseline before it;
@@ -124,16 +139,15 @@ function migrateV3(db) {
   } catch (e) { db.exec('rollback'); throw e; }
 }
 
-// Schema 1 -> 4: the blob's systems are kept as they are (no milestones yet).
-function migrateV1(db, file) {
-  const row = db.prepare('select json from state where id=1').get();
-  db.exec(DDL6);
-  if (row) {
-    const S = JSON.parse(row.json), bad = validate(S);
-    if (bad.length) throw new Error('Migration refused, database unchanged:\n' + bad.join('\n'));
-    save(db, { milestones: [], ...S });
-  }
-  db.exec('alter table state rename to legacy_state');
+// Schema 1 -> 6: the blob's systems are kept as they are (no milestones yet). open() has checked the blob already.
+function migrateV1(db, S) {
+  db.exec('begin');
+  try {
+    db.exec(DDL6);
+    if (S) writeAll(db, { milestones: [], ...S });
+    db.exec('alter table state rename to legacy_state');
+    db.exec('commit');
+  } catch (e) { db.exec('rollback'); throw e; }
 }
 
 // Returns the state object, or null if nothing has been saved yet.
@@ -192,11 +206,23 @@ function writeChanges(db, S) {
   for (const s of S.systems) { put(s.id, 0, s.changes); for (const b of s.baselines) put(s.id, b.rev, b.changes); }
 }
 
-// Fingerprint of the stored state (the same canonical form load() gives). cli.js get records it; set checks it.
-function revision(db) {
-  const S = load(db);
-  // an empty database has a fingerprint too (#37): a get on it gives a base that a set can check
-  return createHash('sha256').update(JSON.stringify(S ?? null)).digest('hex');
+// Fingerprint of a state (the same canonical form load() gives; null for an empty database, which has one too (#37)).
+// cli.js get records it as _base; set checks it.
+const fingerprint = S => createHash('sha256').update(JSON.stringify(S ?? null)).digest('hex');
+const revision = db => fingerprint(load(db));
+
+// Checks and writes in one immediate transaction (#38, #55): isCurrent(stored) is evaluated while no other writer can
+// commit. If it is true, build(stored) returns the state to write (it may also do side work, such as a backup, and it
+// sees the same stored state the check saw). Returns false, writing nothing, when the check fails.
+function saveIf(db, isCurrent, build) {
+  db.exec('begin immediate');
+  try {
+    const stored = load(db);
+    if (!isCurrent(stored)) { db.exec('rollback'); return false; }
+    writeAll(db, build(stored));
+    db.exec('commit');
+    return true;
+  } catch (e) { db.exec('rollback'); throw e; }
 }
 
-module.exports = { open, load, save, revision };
+module.exports = { open, load, save, saveIf, revision, fingerprint };
