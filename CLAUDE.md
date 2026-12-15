@@ -20,7 +20,7 @@ Shipping = merge to `main`, tag, update the live folder, migrate live data, inst
 Do not run `cli.js` from the code folder against live data. Its code can be on a different schema.
 
 ## State shape
-`{milestones:[{id,name}], systems:[{id,name,nodes:[Node],baselines:[{rev,date,note,nodes:[Node]}]}], panes, tab}` — leave `panes`/`tab` alone.
+`{milestones:[{id,name,description?,goal?}], systems:[{id,name,nodes:[Node],baselines:[{rev,date,note,nodes:[Node]}]}], panes, tab}` — leave `panes`/`tab` alone.
 Milestones are global (Milestones tab). One WBS per system; all deliverables are in it. A deliverable has one milestone: `ms: milestoneId` (omit when none). Milestone ids must exist in `milestones`.
 Node = `{id, p, t, name, note?, ms?, ...extra}`: `p` = parent id (`''` = system root), `t` = `'w'` WBS element or `'d'` deliverable. Deliverables may also carry `manager`, `preparer`, `reviewer`, `approver`, `evmStart`, `evmFinish`, `plannedStart`, `plannedFinish` (`YYYY-MM-DD`) and `status` (Not started, In progress, Complete, On hold); omit when empty.
 - Array order = sibling order. Codes (1, 1.1, ...) and levels are derived, never stored.
