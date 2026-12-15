@@ -23,7 +23,7 @@ Do not run `cli.js` from the code folder against live data. Its code can be on a
 - Note: `_base` and `PMCL_ALLOW_MIGRATE` come from fix/review-bugs. Until that ships, `get` has no `_base` and `set` checks nothing.
 
 ## State shape
-`{milestones:[{id,name}], systems:[{id,name,nodes:[Node],baselines:[{rev,date,note,nodes:[Node]}]}], panes, tab}` — leave `panes`/`tab` alone. `cli.js get` adds `_base` (see above); `set` removes it.
+`{milestones:[{id,name,description?,goal?}], systems:[{id,name,nodes:[Node],baselines:[{rev,date,note,nodes:[Node]}]}], panes, tab}` — leave `panes`/`tab` alone. `cli.js get` adds `_base` (see above); `set` removes it.
 Milestones are global (Milestones tab). One WBS per system; all deliverables are in it. A deliverable has one milestone: `ms: milestoneId` (omit when none). Milestone ids must exist in `milestones` (validate() does not check this yet; ERROR_LOG #30).
 Node = `{id, p, t, name, note?, ms?, ...extra}`: `p` = parent id (`''` = system root), `t` = `'w'` WBS element or `'d'` deliverable. Deliverables may also carry `manager`, `preparer`, `reviewer`, `approver`, `evmStart`, `evmFinish`, `plannedStart`, `plannedFinish` (`YYYY-MM-DD`) and `status` (Not started, In progress, Complete, On hold); omit when empty.
 Storage (schema 5, `store.js`): tables `meta` (schema, milestones, panes, tab), `systems`, `nodes`, `baselines`, `baseline_nodes`. Any node key other than `id, p, t, name, note, ms` is kept as JSON in the node's `props` column, so a new field needs no schema change and no migration.

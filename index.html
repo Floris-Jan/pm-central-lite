@@ -56,6 +56,7 @@ td input,td select{width:100%}
 .bh{background:#eef1f7;padding:5px 10px;font-weight:600;cursor:pointer;display:flex;gap:10px}
 .bh span{font-weight:400;color:#667}
 .bb{padding:8px;overflow:auto}
+.mstable textarea{width:100%;min-width:220px;font:inherit;font-size:12px}
 .bodyrow{flex:1;display:flex;min-height:0}
 .bodyrow .wrap{flex:1;min-width:0}
 .side{width:260px;flex:none;border-left:1px solid #e3e6ec;overflow:auto;padding:8px 10px;font-size:12px}
@@ -299,11 +300,12 @@ function delHTML(p, s) {
 
 function msHTML() {
   const count = m => S.systems.reduce((c, s) => c + s.nodes.filter(n => n.t === 'd' && n.ms === m.id).length, 0);
+  const field = (m, k) => `<textarea rows="2" data-ms-field="${k}" data-ms-id="${m.id}" placeholder="${k === 'goal' ? 'What success looks like' : 'What this milestone covers'}">${esc(m[k])}</textarea>`;
   return `<div class="pb"><h3>Milestones</h3>
-    <table><tr><th>Milestone<th>Deliverables tagged<th></tr>
-    ${S.milestones.map(m => `<tr><td><input data-ms-name="${m.id}" value="${esc(m.name)}"><td>${count(m)}<td><button data-act="delms" data-id="${m.id}">Delete</button></tr>`).join('')}
-    <tr><td><input class="newms" placeholder="New milestone name"><td><td><button data-act="addms">Add milestone</button></tr></table>
-    <p class="empty">Tag deliverables in the WBS tab: select a deliverable, then tick its milestones. Use “Show” on the WBS or Deliverables tab to filter by milestone. Tags are not part of baseline diffs.</p></div>`;
+    <table class="mstable"><tr><th>Milestone<th>Description<th>Goal<th>Deliverables tagged<th></tr>
+    ${S.milestones.map(m => `<tr><td><input data-ms-name="${m.id}" value="${esc(m.name)}"><td>${field(m, 'description')}<td>${field(m, 'goal')}<td>${count(m)}<td><button data-act="delms" data-id="${m.id}">Delete</button></tr>`).join('')}
+    <tr><td><input class="newms" placeholder="New milestone name"><td><textarea class="newmsdesc" rows="2" placeholder="Description"></textarea><td><textarea class="newmsgoal" rows="2" placeholder="Goal"></textarea><td><td><button data-act="addms">Add milestone</button></tr></table>
+    <p class="empty">Tag deliverables in the WBS tab: select a deliverable, then pick its milestone. Use “Show” on the WBS or Deliverables tab to filter by milestone. Tags are not part of baseline diffs.</p></div>`;
 }
 
 function paneHTML(p) {
@@ -400,7 +402,10 @@ async function run(act, a) {
     case 'addms': {
       const nm = pe.querySelector('.newms').value.trim();
       if (!nm) return;
-      S.milestones.push({ id: uid(), name: nm }); break;
+      const m = { id: uid(), name: nm }, d = pe.querySelector('.newmsdesc').value.trim(), g = pe.querySelector('.newmsgoal').value.trim();
+      if (d) m.description = d;
+      if (g) m.goal = g;
+      S.milestones.push(m); break;
     }
     case 'delms': {
       const m = S.milestones.find(x => x.id === id);
@@ -448,6 +453,11 @@ document.addEventListener('change', e => {
   if (t.dataset.tagsel !== undefined) { // pick the milestone of the selected deliverable
     const n = cur(p);
     if (n) { if (t.value) n.ms = t.value; else delete n.ms; }
+    return commit();
+  }
+  if (t.dataset.msField !== undefined) { // milestone description or goal (empty clears it)
+    const m = S.milestones.find(x => x.id === t.dataset.msId), v = t.value.trim();
+    if (m) { if (v) m[t.dataset.msField] = v; else delete m[t.dataset.msField]; }
     return commit();
   }
   if (t.dataset.msName !== undefined) { // rename a milestone
@@ -499,6 +509,11 @@ document.addEventListener('keydown', e => {
   else if ((k === 'Delete' || k === 'Backspace') && c) return remove(p, c.id, true);
   else return;
   commit();
+});
+
+// Enter in the new-milestone name box adds the milestone (same as the Add milestone button)
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.classList?.contains('newms')) { e.preventDefault(); run('addms', e.target); }
 });
 
 // Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y redo. Text fields keep their own undo.

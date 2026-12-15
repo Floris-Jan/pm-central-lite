@@ -135,5 +135,13 @@ old.exec('create table state(id integer primary key, json text)');
 old.prepare('insert into state values(1,?)').run(JSON.stringify({ systems: [{ id: 's', name: 'S', nodes: [N('o', 'missing', 'w')], baselines: [] }] }));
 old.close();
 assert.throws(() => store.open(bad), /Migration refused/, 'invalid blob is refused, not migrated');
+// milestone description and goal are kept with the milestone
+{
+  const mdb = store.open(path.join(dir, "milestones.db"));
+  const mstate = { milestones: [{ id: "q1", name: "Design freeze", description: "Design locked", goal: "No open design changes" }, { id: "q2", name: "Test" }], systems: [], panes: [], tab: "ms", fp: 0 };
+  store.save(mdb, mstate);
+  assert.deepEqual(store.load(mdb).milestones, mstate.milestones, "description and goal round trip");
+  mdb.close();
+}
 fs.rmSync(dir, { recursive: true, force: true });
 console.log('all tests passed');
