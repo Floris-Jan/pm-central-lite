@@ -24,10 +24,11 @@
 9. [ ] Contracts tab: active contracts, deliverable dates and budgets, the WBS each attaches to, and linking contracts to existing deliverables
 10. [ ] MCP server so Claude calls app tools (add_element, move, snap_baseline, ...) and reads milestone criteria and the not-updated query (build after the data model)
 11. [ ] Show/hide deliverables button on the WBS page
-12. [ ] Performance: save only the rows that changed, not the whole database
-13. [ ] Performance: redraw only the changed row in the spreadsheet and tree
-14. [ ] Export/import state as JSON from inside the app
-15. [ ] Diagram zoom
+12. [ ] Allow hiding columns in the deliverable table
+13. [ ] Performance: save only the rows that changed, not the whole database
+14. [ ] Performance: redraw only the changed row in the spreadsheet and tree
+15. [ ] Export/import state as JSON from inside the app
+16. [ ] Diagram zoom
 
 ## Done
 1. [x] Undo (v0.3.0)
