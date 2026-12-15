@@ -362,11 +362,15 @@ async function run(act, a) {
 }
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-act]');
-  if (a && !/^(SELECT|INPUT)$/.test(a.tagName) && e.target.tagName !== 'INPUT') run(a.dataset.act, a);
-});
-document.addEventListener('dblclick', e => {
-  const el = e.target.closest('[data-id]'), pe = el?.closest('[data-pane]');
-  if (el?.dataset.id && pe && S.tab === 'wbs') { const p = S.panes[+pe.dataset.pane]; if (el.dataset.sys) p.sys = el.dataset.sys; p.edit = p.sel = el.dataset.id; render(); }
+  if (!a || /^(SELECT|INPUT)$/.test(a.tagName) || e.target.tagName === 'INPUT') return;
+  // Double-click on an element starts a rename. The first click already re-rendered the pane (so the browser
+  // no longer sees a dblclick on the row); the second click arrives with detail 2.
+  if (e.detail === 2 && a.dataset.act === 'sel' && a.dataset.id && S.tab === 'wbs') {
+    const pe = a.closest('[data-pane]'), p = S.panes[+pe.dataset.pane];
+    if (a.dataset.sys) p.sys = a.dataset.sys;
+    p.sel = p.edit = a.dataset.id; return render();
+  }
+  run(a.dataset.act, a);
 });
 document.addEventListener('change', e => {
   const t = e.target, pe = t.closest('[data-pane]'), p = pe && S.panes[+pe.dataset.pane];
