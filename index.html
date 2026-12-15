@@ -123,7 +123,8 @@ const save = () => {
 };
 // ---- undo / redo: in memory. One step per commit that changes systems or milestones (selection and view are not tracked) ----
 const hist = { undo: [], redo: [], last: null };
-const resetHist = () => Object.assign(hist, { undo: [], redo: [], last: null }); // after outside changes, old steps no longer apply
+// After an outside change the page is in step with the data: keep the current state as the comparison point (so new items are still stamped) and drop the old undo steps
+const resetHist = () => Object.assign(hist, { undo: [], redo: [], last: snap() });
 const snap = () => JSON.stringify([S.systems, S.milestones]);
 // "Last updated" on a deliverable: set when its content changes. Selection and view changes do not count.
 const sameContent = (a, b) => { const x = { ...a }, y = { ...b }; delete x.updated; delete y.updated; return JSON.stringify(x) === JSON.stringify(y); };
