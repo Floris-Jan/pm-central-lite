@@ -38,5 +38,5 @@ Ordered roughly by value for a one-person tool. Items already in `BACKLOG.md` ar
 
 ## Quality
 - ~~A few automated tests~~ partly done (ERROR_LOG #18): `npm test` covers level rules (`info()`, `ok()`), cycles, `diff()` and `validate()`. The move/reparent logic in `index.html` is not covered, and it is not in `logic.js`.
-- Move the single `index.html` into separate JS/CSS files once it passes about 600 lines (565 on main now).
+- Move the single `index.html` into separate JS/CSS files once it passes about 600 lines (about 580 lines on main now).
 - Keyboard accessibility and ARIA roles for tree rows and diagram nodes.

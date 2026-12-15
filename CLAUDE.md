@@ -11,16 +11,17 @@ in `pmcl.db` (OS app-data folder, `pm-central-lite/`). `store.js` maps them to t
 - `PMCL_DATA=<folder>` overrides either path (the app and `cli.js` both honour it).
 
 ## Shipping rule (read first)
-Shipping = merge to `main`, tag, update the live folder, migrate live data, install the app. **Never ship unless the user has said "ship" (or "go ahead and ship") in a message sent after the dev build was ready.** "Looks good", a test pass, or a previous ship approval do not count. If the user is still testing or changing things, keep working on the branch and do not merge or install. A ship closes the installed app, so tell the user before starting one.
+Two separate permissions. **Merge** (a branch into `main`) needs the user to say "merge" in a message sent after the dev build was ready. **Ship** (tag, update the live folder, migrate live data, install the app) needs the user to say "ship" (or "go ahead and ship") in a message sent after the dev build was ready. A merge is not a ship. Never ship without that explicit word. "Looks good", a test pass, or a previous ship approval do not count. If the user is still testing or changing things, keep working on the branch and do not merge or install. A ship closes the installed app, so tell the user before starting one.
 
 ## Operating the data
-1. From the live folder: `cd ../PM-Central-live && node cli.js get > <scratchpad>/state.json` (always read first; the user may have edited in the app). The output ends with a `_base` fingerprint of the data at get time. Keep it.
+0. Check the live folder first: `git -C ../PM-Central-live log --oneline -1` should show the last tag's commit. If it doesn't, stop and say so.
+1. From the live folder: `cd ../PM-Central-live && node cli.js get > <scratchpad>/state.json` (always read first; the user may have edited in the app). Planned, not yet on `main`: the output ends with a `_base` fingerprint of the data at get time. Keep it.
 2. Edit the JSON (small script or by hand). Leave `_base` as it is.
 3. `node cli.js set < <scratchpad>/state.json`. It refuses, and writes nothing, if `_base` is missing or the data changed after the get (run get again and redo the edit). Otherwise it validates, backs up, strips `_base` and writes. The running app reloads automatically.
 Do not run `cli.js` from the code folder against live data. Its code can be on a different schema.
 - **Migrations on live data:** `PMCL_ALLOW_MIGRATE=1 node cli.js get`, run from the live folder. It migrates an older db, backing up first. Without the flag, cli.js refuses an older db and writes nothing. A dev copy (`PMCL_DATA` set) migrates on open, so never point `PMCL_DATA` at the live folder.
 - The installed app also migrates an older db when it opens it; no flag guards that yet (ERROR_LOG #36). Do not start the app on live data older than the code.
-- Note: `_base` and `PMCL_ALLOW_MIGRATE` come from fix/review-bugs. Until that ships, `get` has no `_base` and `set` checks nothing.
+- Status: `_base` and `PMCL_ALLOW_MIGRATE` are on fix/review-bugs and are **not on `main` yet**. Until that ships, `get` adds no `_base`, `set` checks nothing, and `cli.js` will migrate whatever it opens. Treat the live data with extra care until then.
 
 ## State shape
 `{milestones:[{id,name,description?,goal?}], systems:[{id,name,nodes:[Node],baselines:[{rev,date,note,nodes:[Node]}]}], panes, tab}` — leave `panes`/`tab` alone. `cli.js get` adds `_base` (see above); `set` removes it.
@@ -57,8 +58,8 @@ Software tasks live in `BACKLOG.md` (checkbox list). Add/tick items there when a
 5. Iterate on the branch for as long as the user keeps asking for changes. Each round needs a new confirmation.
 6. Ship only after the user says "ship" (see the shipping rule). Then, in this order:
    a. Tell the user the ship is starting. Close the installed app.
-   b. Back up live data: `cp` the live `pmcl.db` to the scratchpad.
-   c. Merge the branch into `main`. Bump `version` in `package.json`. Tag `vX.Y.Z`.
+   b. Back up live data: `cp` the live `pmcl.db` to `~/Documents/PM-Central-backups/ship-vX.Y.Z/` (durable; the scratchpad can be cleared).
+   c. Merge the branch into `main` (needs "merge"). Bump `version` in `package.json`. Tag `vX.Y.Z` (needs "ship").
    d. Update the live folder: `cd ../PM-Central-live && git checkout --detach main`.
    e. If the schema changed: from the live folder run `PMCL_ALLOW_MIGRATE=1 node cli.js get`. This runs the migration, which backs up first. Check the schema and node count.
    f. Install: `npm run install:mac` (from the code folder). Open the app and check the version and data.
