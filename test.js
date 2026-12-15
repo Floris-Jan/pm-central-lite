@@ -1,5 +1,5 @@
 // Run: node test.js
-const assert = require('assert'), { info, ok, diff, validate } = require('./logic.js');
+const assert = require('assert'), { info, ok, diff, validate, stampChanged } = require('./logic.js');
 const N = (id, p, t, name = id) => ({ id, p, t, name });
 let nodes = [], par = '';
 for (let i = 1; i <= 6; i++) { nodes.push(N('w' + i, par, 'w')); par = 'w' + i; }
@@ -135,5 +135,28 @@ old.exec('create table state(id integer primary key, json text)');
 old.prepare('insert into state values(1,?)').run(JSON.stringify({ systems: [{ id: 's', name: 'S', nodes: [N('o', 'missing', 'w')], baselines: [] }] }));
 old.close();
 assert.throws(() => store.open(bad), /Migration refused/, 'invalid blob is refused, not migrated');
+// Last updated: stampChanged (shared by the page and cli.js set)
+{
+  const prev = [{ id: "s", name: "S", nodes: [{ id: "d1", p: "", t: "d", name: "A", updated: "old" }, { id: "d2", p: "", t: "d", name: "B" }, { id: "w", p: "", t: "w", name: "W" }] }];
+  const next = [{ id: "s", name: "S", nodes: [{ id: "d1", p: "", t: "d", name: "Renamed", updated: "old" }, { name: "B", t: "d", p: "", id: "d2" }, { id: "d3", p: "", t: "d", name: "New" }, { id: "w", p: "", t: "w", name: "W2" }] }];
+  assert.equal(stampChanged(prev, next, "NOW"), 2, "changed and new deliverables are stamped");
+  assert.equal(next[0].nodes[0].updated, "NOW", "renamed deliverable stamped");
+  assert.equal(next[0].nodes[1].updated, undefined, "same content with keys reordered is not a change");
+  assert.equal(next[0].nodes[2].updated, "NOW", "new deliverable stamped");
+  assert.equal(next[0].nodes[3].updated, undefined, "WBS elements are not stamped");
+}
+// cli.js set stamps the deliverable it changed
+{
+  const sdir = fs.mkdtempSync(path.join(os.tmpdir(), "pmcl-stamp-"));
+  const sdb = store.open(path.join(sdir, "pmcl.db")); store.save(sdb, state()); sdb.close();
+  const scli = (args, input) => require("child_process").spawnSync("node", [path.join(__dirname, "cli.js"), ...args], { env: { ...process.env, PMCL_DATA: sdir }, input, encoding: "utf8" });
+  const got = JSON.parse(scli(["get"]).stdout);
+  const d1 = got.systems[0].nodes.find(n => n.id === "d1"); d1.name = "Changed by Claude";
+  const res = scli(["set"], JSON.stringify(got)); assert.equal(res.status, 0, res.stderr);
+  const after = store.load(store.open(path.join(sdir, "pmcl.db"))).systems[0].nodes;
+  assert(after.find(n => n.id === "d1").updated, "the changed deliverable has a last updated time");
+  assert.equal(after.find(n => n.id === "w1").updated, undefined, "WBS elements are not stamped");
+  fs.rmSync(sdir, { recursive: true, force: true });
+}
 fs.rmSync(dir, { recursive: true, force: true });
 console.log('all tests passed');

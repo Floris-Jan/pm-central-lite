@@ -127,22 +127,11 @@ const hist = { undo: [], redo: [], last: null };
 const resetHist = () => Object.assign(hist, { undo: [], redo: [], last: snap() });
 const snap = () => JSON.stringify([S.systems, S.milestones]);
 // "Last updated" on a deliverable: set when its content changes. Selection and view changes do not count.
-const sameContent = (a, b) => { const x = { ...a }, y = { ...b }; delete x.updated; delete y.updated; return JSON.stringify(x) === JSON.stringify(y); };
-function stampChanged(prevSystems) {
-  const was = {};
-  for (const s of prevSystems) for (const n of s.nodes) was[s.id + "|" + n.id] = n;
-  const now = new Date().toISOString();
-  for (const s of S.systems) for (const n of s.nodes) {
-    if (n.t !== "d") continue;
-    const o = was[s.id + "|" + n.id];
-    if (!o || !sameContent(o, n)) n.updated = now;
-  }
-}
-// Returns true when the data (systems or milestones) changed.
+// "Last updated" uses stampChanged() from logic.js (shared with cli.js)
 function track() {
   let j = snap(), changed = false;
   if (hist.last !== null && j !== hist.last) {
-    stampChanged(JSON.parse(hist.last)[0]);
+    stampChanged(JSON.parse(hist.last)[0], S.systems, new Date().toISOString());
     j = snap(); changed = true;
     hist.undo.push(hist.last); if (hist.undo.length > 100) hist.undo.shift(); hist.redo = [];
   }
