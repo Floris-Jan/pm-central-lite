@@ -136,4 +136,18 @@ old.prepare('insert into state values(1,?)').run(JSON.stringify({ systems: [{ id
 old.close();
 assert.throws(() => store.open(bad), /Migration refused/, 'invalid blob is refused, not migrated');
 fs.rmSync(dir, { recursive: true, force: true });
+// cli.js get/set: a fresh file is accepted; a stale file (data changed after its get) or one without a base is refused (#23)
+{
+  const cdir = fs.mkdtempSync(path.join(os.tmpdir(), "pmcl-cli-"));
+  const cdb = store.open(path.join(cdir, "pmcl.db")); store.save(cdb, state()); cdb.close();
+  const cli = (args, input) => require("child_process").spawnSync("node", [path.join(__dirname, "cli.js"), ...args], { env: { ...process.env, PMCL_DATA: cdir }, input, encoding: "utf8" });
+  const fresh = cli(["get"]); assert.equal(fresh.status, 0, fresh.stderr);
+  const file1 = JSON.parse(fresh.stdout); assert(file1._base, "get records a base");
+  const ok1 = cli(["set"], JSON.stringify(file1)); assert.equal(ok1.status, 0, "fresh file accepted: " + ok1.stderr);
+  const old = JSON.parse(cli(["get"]).stdout);
+  const adb = store.open(path.join(cdir, "pmcl.db")); const cur = store.load(adb); cur.systems[0].nodes.push({ id: "zz9", p: "", t: "w", name: "Changed in the app" }); store.save(adb, cur); adb.close();
+  const stale = cli(["set"], JSON.stringify(old)); assert.equal(stale.status, 1, "stale file refused"); assert(/changed after your get/.test(stale.stderr), stale.stderr);
+  assert.equal(cli(["set"], JSON.stringify({ ...old, _base: undefined })).status, 1, "file without a base refused");
+  fs.rmSync(cdir, { recursive: true, force: true });
+}
 console.log('all tests passed');

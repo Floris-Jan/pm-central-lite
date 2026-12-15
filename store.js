@@ -7,7 +7,7 @@
 //   schema 3 = one WBS list per milestone (kept as `v3_*`); the current milestone's list becomes the WBS,
 //              refused if other milestones hold WBS rows or baselines
 //   schema 4 = no props column; migration adds it
-const { DatabaseSync } = require('node:sqlite');
+const { DatabaseSync } = require('node:sqlite'), { createHash } = require('node:crypto');
 const { validate } = require('./logic.js'), backup = require('./backup.js');
 const SCHEMA = '5', TABLES = ['meta', 'systems', 'nodes', 'baselines', 'baseline_nodes'];
 
@@ -155,4 +155,10 @@ function writeAll(db, S) {
   });
 }
 
-module.exports = { open, load, save };
+// Fingerprint of the stored state (the same canonical form load() gives). cli.js get records it; set checks it.
+function revision(db) {
+  const S = load(db);
+  return S ? createHash('sha256').update(JSON.stringify(S)).digest('hex') : null;
+}
+
+module.exports = { open, load, save, revision };
