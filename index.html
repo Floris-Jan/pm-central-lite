@@ -93,7 +93,14 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const newSys = name => ({ id: uid(), name, nodes: [], baselines: [] });
 // Whole state is saved: systems (WBS, deliverables with milestone tags, baselines) and milestones.
 const applyState = j => { const J = JSON.parse(j); S.systems = J.systems; S.milestones = J.milestones || []; };
+// One save in flight at a time. A save requested meanwhile runs after it, from the latest state and the base the last reply gave.
+let saving = null, again = false;
 const save = () => {
+  if (saving) { again = true; return saving; }
+  saving = doSave().finally(() => { saving = null; if (again) { again = false; save(); } });
+  return saving;
+};
+const doSave = () => {
   const json = JSON.stringify(S), base = synced;
   return api.save({ json, base }).then(r => {
     if (r.ok) { synced = r.json; return; } // adopt the stored form, not our own key order
