@@ -32,6 +32,7 @@
 10. [ ] Diagram zoom
 11. [ ] WBS page: button to collapse all items to a chosen WBS level
 12. [ ] Add new projects at the top level, and log out and log into a different project
+13. [ ] Automated tests for baseline approve, reject, undo and history in the Baseline control tab (the page tests cover the change log logic only)
 
 ## Done
 1. [x] Undo (v0.3.0)
