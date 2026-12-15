@@ -517,4 +517,99 @@ fs.rmSync(dir, { recursive: true, force: true });
   full.close(); conn.close();
   fs.rmSync(sdir, { recursive: true, force: true });
 }
+// MCP tool layer (mcp-tools.js): every tool, the refusals, and the guarded write path. Temp copies only, never live data.
+{
+  const fs = require('fs'), os = require('os'), path = require('path'), store = require('./store.js'), mcp = require('./mcp-tools.js');
+  const call = (name, args, ctx) => mcp.callTool(name, args, ctx);
+  const okR = r => { assert(r.ok, r.error); return r.result; };
+  const dirs = [];
+  const fixture = () => ({ milestones: [{ id: 'm1', name: 'Design freeze' }], panes: [], tab: 'wbs', systems: [{ id: 's1', name: 'Sys', baselines: [], nodes: [
+    { id: 'w1', p: '', t: 'w', name: 'Root' }, { id: 'w2', p: 'w1', t: 'w', name: 'Two' }, { id: 'w3', p: 'w2', t: 'w', name: 'Three' },
+    { id: 'w4', p: 'w3', t: 'w', name: 'Four' }, { id: 'w5', p: 'w4', t: 'w', name: 'Five' }, { id: 'w6', p: 'w5', t: 'w', name: 'Six' },
+    { id: 'd1', p: 'w2', t: 'd', name: 'Deliv', ms: 'm1', status: 'Complete', manager: 'Ann' }] }] });
+  const setup = () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pmcl-mcp-')); dirs.push(dir);
+    const file = path.join(dir, 'pmcl.db'), db = store.open(file); store.save(db, fixture()); db.close();
+    return { file };
+  };
+  const readS = ctx => { const db = store.open(ctx.file); try { return store.load(db); } finally { db.close(); } };
+  const nodesOf = ctx => readS(ctx).systems[0].nodes;
+
+  // tool list: no delete tool, and each tool has a schema and run()
+  assert(!mcp.tools.some(t => /delete|remove/i.test(t.name)), 'no delete tool');
+  assert(mcp.tools.every(t => t.name && t.description && t.inputSchema && typeof t.run === 'function'), 'every tool has name, description, schema, run');
+  assert(!mcp.DEV_FILE.startsWith(path.join(os.homedir(), 'Library/Application Support/pm-central-lite') + path.sep), 'default data is the dev copy');
+
+  {
+    const ctx = setup();
+    assert.deepEqual(okR(call('list_systems', {}, ctx)), [{ id: 's1', name: 'Sys', wbsElements: 6, deliverables: 1, baselines: 0, pendingChanges: 0 }], 'list_systems');
+    const gs = okR(call('get_system', { system: 'Sys' }, ctx));
+    const d1 = gs.tree[0].children[0].children.find(n => n.id === 'd1');
+    assert.equal(gs.tree[0].code, '1', 'root code');
+    assert.equal(d1.code, '1.1.2', 'deliverable code');
+    assert.equal(d1.level, 7, 'deliverable is level 7');
+    assert.deepEqual([d1.ms, d1.status, d1.manager, d1.children], ['m1', 'Complete', 'Ann', []], 'deliverable fields');
+    assert.equal(okR(call('get_system', { system: 's1' }, ctx)).name, 'Sys', 'get_system by id');
+    assert(!call('get_system', { system: 'nope' }, ctx).ok, 'unknown system refused');
+    assert(/Missing argument/.test(call('rename', { system: 'Sys' }, ctx).error), 'missing argument refused');
+  }
+  {
+    const ctx = setup();
+    const a = okR(call('add_element', { system: 'Sys', parent: 'w1', type: 'WBS', name: 'New' }, ctx));
+    assert(/^[a-z0-9]{7}$/.test(a.id), '7-char alphanumeric id');
+    assert.equal(a.code, '1.2', 'WBS added under root');
+    okR(call('add_element', { system: 'Sys', parent: 'w6', type: 'deliverable', name: 'Leaf' }, ctx));
+    assert.equal(nodesOf(ctx).at(-1).t, 'd', 'deliverable under level 6 is allowed');
+    assert(/cannot have children/.test(call('add_element', { system: 'Sys', parent: 'd1', type: 'WBS', name: 'x' }, ctx).error), 'add under a deliverable refused');
+    assert(/level 6/.test(call('add_element', { system: 'Sys', parent: 'w6', type: 'WBS', name: 'x' }, ctx).error), 'a 7th WBS level refused');
+    assert(/milestone that does not exist/.test(call('add_element', { system: 'Sys', parent: '', type: 'deliverable', name: 'x', ms: 'gone' }, ctx).error), 'bad milestone refused');
+    assert.equal(nodesOf(ctx).length, 9, 'refused adds wrote nothing');
+  }
+  {
+    const ctx = setup();
+    assert(/cycle/.test(call('move', { system: 'Sys', id: 'w1', parent: 'w2' }, ctx).error), 'move into own subtree refused');
+    assert(/deliverable/.test(call('move', { system: 'Sys', id: 'w3', parent: 'd1' }, ctx).error), 'move under a deliverable refused');
+    const m = okR(call('move', { system: 'Sys', id: 'd1', parent: '', before: 'w1' }, ctx));
+    assert.equal(m.code, '1', 'move to root before w1');
+    assert.equal(nodesOf(ctx).find(n => n.id === 'w1').p, '', 'w1 is still at the root');
+  }
+  {
+    const ctx = setup();
+    assert(/No node nope/.test(call('rename', { system: 'Sys', id: 'nope', name: 'x' }, ctx).error), 'rename of a missing id refused');
+    okR(call('rename', { system: 'Sys', id: 'd1', name: 'Renamed' }, ctx));
+    const n = nodesOf(ctx);
+    assert.equal(n.find(x => x.id === 'd1').name, 'Renamed', 'renamed');
+    assert(n.find(x => x.id === 'd1').updated, 'renamed deliverable gets Last updated');
+    assert(!n.find(x => x.id === 'w1').updated, 'WBS elements are not stamped');
+  }
+  {
+    const ctx = setup();
+    const s1 = okR(call('snap_baseline', { system: 'Sys', note: 'First' }, ctx));
+    assert.deepEqual([s1.rev, s1.changes], [1, 0], 'first baseline');
+    okR(call('rename', { system: 'Sys', id: 'w1', name: 'Root 2' }, ctx));
+    assert.equal(okR(call('list_systems', {}, ctx))[0].pendingChanges, 1, 'the rename is pending');
+    const s2 = okR(call('snap_baseline', { system: 'Sys' }, ctx));
+    assert.equal(s2.rev, 2, 'second baseline');
+    const sys = readS(ctx).systems[0];
+    const ch = sys.baselines[1].changes;
+    assert(ch.some(c => c.item === 'w1' && c.kind === 'changed' && c.field === 'name' && c.old === 'Root' && c.new === 'Root 2'), 'snap records the rename');
+    assert.equal(sys.changes.length, 0, 'the pending list is cleared by approval');
+    assert.equal(sys.baselines[1].nodes.find(n => n.id === 'w1').name, 'Root 2', 'baseline holds the approved data');
+  }
+  {
+    // stale fingerprint: the data changes after the read; the write retries once with fresh state and lands
+    const ctx = setup();
+    const c = { file: ctx.file, beforeCommit: (attempt, db) => { if (attempt === 1) { const st = store.load(db); st.systems[0].name = 'Renamed elsewhere'; store.save(db, st); } } };
+    okR(call('add_element', { system: 'Renamed elsewhere', parent: '', type: 'WBS', name: 'After retry' }, c));
+    assert(nodesOf(ctx).some(n => n.name === 'After retry'), 'retry wrote with fresh state');
+    assert.equal(readS(ctx).systems[0].name, 'Renamed elsewhere', 'the other change is kept');
+    // stale both times: a clear error and nothing written
+    const ctx2 = setup();
+    const c2 = { file: ctx2.file, beforeCommit: (attempt, db) => { const st = store.load(db); st.systems[0].name = 'Sys ' + attempt; store.save(db, st); } };
+    const r = call('rename', { system: 's1', id: 'w1', name: 'Should not land' }, c2);
+    assert(!r.ok && /changed while this write was running, so nothing was written/.test(r.error), 'clear error after a second stale write');
+    assert.equal(nodesOf(ctx2).find(n => n.id === 'w1').name, 'Root', 'nothing written');
+  }
+  for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true });
+}
 console.log('all tests passed');
