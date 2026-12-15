@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path'), fs = require('fs'), backup = require('./backup'), store = require('./store');
 
 // Live data: the packaged app and cli.js use the 'pm-central-lite' folder.
@@ -23,6 +23,12 @@ app.whenReady().then(() => {
     if (disk !== base) { last = disk; return { ok: false, json: disk }; } // this save wasn't built on the current disk value: reject, caller resyncs
     store.save(db, S); last = read();
     return { ok: true, json: last }; // the stored form, which the page adopts as its base
+  });
+  ipcMain.handle('exportCsv', async (_, { name, text }) => { // save dialog, then write the file (no page downloads needed)
+    const r = await dialog.showSaveDialog({ defaultPath: name, filters: [{ name: 'CSV', extensions: ['csv'] }] });
+    if (r.canceled || !r.filePath) return false;
+    fs.writeFileSync(r.filePath, text, 'utf8');
+    return true;
   });
   const win = new BrowserWindow({ width: 1400, height: 900, title: 'PM-Central Lite', webPreferences: { preload: path.join(__dirname, 'preload.js') } });
   win.removeMenu?.();

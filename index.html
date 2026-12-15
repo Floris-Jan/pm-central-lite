@@ -320,6 +320,15 @@ function baseHTML(p, s) {
 
 const STATUS_LIST = ["Not started", "In progress", "Complete", "On hold"];
 const fmtStamp = t => (t ? new Date(t).toLocaleString() : "—");
+// Export the deliverables listed on the tab (Show filter and search applied) to a CSV file
+function exportCsv(p, s) {
+  const I = info(s.nodes), byId = Object.fromEntries(s.nodes.map(n => [n.id, n]));
+  const ds = dfs(I).filter(n => n.t === "d" && showN(p, n) && matchQ(p.dq, n, I));
+  const head = ["Code", "Deliverable", "WBS parent", "Milestone", "Manager", "Preparer", "Reviewer", "Approver", "EVM start", "EVM finish", "Planned start", "Planned finish", "Status", "Notes", "Last updated"];
+  const rows = [head, ...ds.map(n => [I.code[n.id], n.name, n.p ? `${I.code[n.p]} ${byId[n.p].name}` : "(system root)", n.ms ? msName(n.ms) : "",
+    n.manager, n.preparer, n.reviewer, n.approver, n.evmStart, n.evmFinish, n.plannedStart, n.plannedFinish, n.status, n.note, n.updated])];
+  return api.exportCsv(`${s.name} deliverables.csv`, toCsv(rows));
+}
 // Search box on the Deliverables tab: matches the code, name, any card field, and the milestone name (case-insensitive)
 function matchQ(q, n, I) {
   if (!q) return true;
@@ -329,7 +338,7 @@ function matchQ(q, n, I) {
 function delHTML(p, s) {
   const I = info(s.nodes), W = dfs(I).filter(n => n.t === "w"), ds = dfs(I).filter(n => n.t === "d" && showN(p, n) && matchQ(p.dq, n, I));
   const view = p.dview || "sheet";
-  const bar = `<div class="tb" style="border:0;padding:0 0 8px">${showSelect(p)}<label>Search <input type="search" data-dq placeholder="name, person, status, date…" value="${esc(p.dq || "")}" style="width:220px"></label><span>|</span><button data-act="dview" data-v="sheet" style="${view === "sheet" ? "background:#dbe7ff" : ""}">Spreadsheet</button><button data-act="dview" data-v="list" style="${view === "list" ? "background:#dbe7ff" : ""}">Cards by level 2</button></div>`;
+  const bar = `<div class="tb" style="border:0;padding:0 0 8px">${showSelect(p)}<label>Search <input type="search" data-dq placeholder="name, person, status, date…" value="${esc(p.dq || "")}" style="width:220px"></label><span>|</span><button data-act="dview" data-v="sheet" style="${view === "sheet" ? "background:#dbe7ff" : ""}">Spreadsheet</button><button data-act="dview" data-v="list" style="${view === "list" ? "background:#dbe7ff" : ""}">Cards by level 2</button><button data-act="csv" title="Exports the deliverables listed here, with the Show filter and search applied">Export CSV</button></div>`;
   return `<div class="pb">${bar}${view === "list" ? listHTML(s, I, ds) : sheetHTML(I, W, ds, p)}</div>`;
 }
 // Default column widths in px (17 columns: row number, 15 fields, actions). Saved per pane when you drag a header edge.
@@ -503,6 +512,7 @@ async function run(act, a) {
       s.nodes.push({ id: uid(), p: pe.querySelector('.newp').value, t: 'd', name: nm, note: '' }); break;
     }
     case 'dview': p.dview = a.dataset.v; break;
+    case 'csv': return exportCsv(p, s);
     case 'addms': {
       const nm = pe.querySelector('.newms').value.trim();
       if (!nm) return;

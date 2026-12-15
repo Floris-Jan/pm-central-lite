@@ -78,4 +78,9 @@ function stampChanged(prevSystems, nextSystems, now) {
   }
   return count;
 }
-if (typeof module !== 'undefined') module.exports = { info, dfs, ok, diff, validate, stampChanged };
+// CSV text for a table (rows of values). Fields with commas, quotes or line breaks are quoted. A byte-order mark lets Excel read accents.
+function toCsv(rows) {
+  const cell = v => { const s = v == null ? '' : String(v); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  return '\uFEFF' + rows.map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
+}
+if (typeof module !== 'undefined') module.exports = { info, dfs, ok, diff, validate, toCsv, stampChanged };
