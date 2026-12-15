@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path'), fs = require('fs'), backup = require('./backup'), store = require('./store');
 
 // Live data: the packaged app and cli.js use the 'pm-central-lite' folder.
