@@ -12,7 +12,12 @@ app.whenReady().then(() => {
     fs.copyFileSync(path.join(live, 'pmcl.db'), file); // first dev run: copy live data, then never write to it
   if (!fs.existsSync(file) && fs.existsSync(old)) fs.copyFileSync(old, file); // one-time import of the pre-Electron db
   backup(file, 'daily');
-  const db = store.open(file); // migrates a schema-1 db on first open
+  let db;
+  try { db = store.open(file); } // migrates a schema-1 db on first open
+  catch (e) { // say why we cannot start, instead of showing nothing (#24)
+    dialog.showErrorBox('PM-Central Lite could not open your data', `${e.message}\n\nNothing was changed. Data folder: ${app.getPath('userData')}\nBackups are in the backups folder beside pmcl.db.`);
+    app.quit(); return;
+  }
   const read = () => { const S = store.load(db); return S ? JSON.stringify(S) : null; };
   let last = read(); // last state we know of; a different value on disk means an outside edit (cli.js / Claude)
   ipcMain.handle('load', () => last = read());

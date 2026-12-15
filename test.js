@@ -238,4 +238,30 @@ assert.throws(() => store.open(bad), /Migration refused/, 'invalid blob is refus
 fs.rmSync(dir, { recursive: true, force: true });
 // CSV export
 assert.equal(toCsv([['a', 'b,c', 'say "hi"'], ['line\nbreak', null, 3]]), '\uFEFFa,"b,c","say ""hi"""\r\n"line\nbreak",,3\r\n', 'CSV quoting, nulls and BOM');
+// an older database is not migrated when migration is not allowed (#20); nothing is written
+{
+  const ndir = fs.mkdtempSync(path.join(os.tmpdir(), "pmcl-noMig-"));
+  const nfile = path.join(ndir, "pmcl.db");
+  const ndb = new DatabaseSync(nfile);
+  ndb.exec("create table meta(key text primary key, value text not null); create table systems(id text primary key, pos integer not null, name text not null); create table nodes(system_id text not null, id text not null, pos integer not null, parent_id text not null, type text not null, name text not null, note text, ms text, primary key(system_id, id)); create table baselines(system_id text not null, rev integer not null, pos integer not null, date text not null, note text, primary key(system_id, rev)); create table baseline_nodes(system_id text not null, rev integer not null, pos integer not null, id text not null, parent_id text not null, type text not null, name text not null, note text, ms text, primary key(system_id, rev, pos)); insert into meta values('schema','4');");
+  ndb.close(); const before = fs.readFileSync(nfile);
+  assert.throws(() => store.open(nfile, { allowMigrate: false }), /Migrations run from the live folder/);
+  assert.deepEqual(fs.readFileSync(nfile), before, "refused open leaves the file unchanged");
+  fs.rmSync(ndir, { recursive: true, force: true });
+}
+fs.rmSync(dir, { recursive: true, force: true });
+// cli.js get/set: a fresh file is accepted; a stale file (data changed after its get) or one without a base is refused (#23)
+{
+  const cdir = fs.mkdtempSync(path.join(os.tmpdir(), "pmcl-cli-"));
+  const cdb = store.open(path.join(cdir, "pmcl.db")); store.save(cdb, state()); cdb.close();
+  const cli = (args, input) => require("child_process").spawnSync("node", [path.join(__dirname, "cli.js"), ...args], { env: { ...process.env, PMCL_DATA: cdir }, input, encoding: "utf8" });
+  const fresh = cli(["get"]); assert.equal(fresh.status, 0, fresh.stderr);
+  const file1 = JSON.parse(fresh.stdout); assert(file1._base, "get records a base");
+  const ok1 = cli(["set"], JSON.stringify(file1)); assert.equal(ok1.status, 0, "fresh file accepted: " + ok1.stderr);
+  const old = JSON.parse(cli(["get"]).stdout);
+  const adb = store.open(path.join(cdir, "pmcl.db")); const cur = store.load(adb); cur.systems[0].nodes.push({ id: "zz9", p: "", t: "w", name: "Changed in the app" }); store.save(adb, cur); adb.close();
+  const stale = cli(["set"], JSON.stringify(old)); assert.equal(stale.status, 1, "stale file refused"); assert(/changed after your get/.test(stale.stderr), stale.stderr);
+  assert.equal(cli(["set"], JSON.stringify({ ...old, _base: undefined })).status, 1, "file without a base refused");
+  fs.rmSync(cdir, { recursive: true, force: true });
+}
 console.log('all tests passed');

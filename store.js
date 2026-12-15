@@ -10,7 +10,7 @@
 //   schema 5 = no change log; migration adds table `changes` and fills it (see migrateV5)
 // Change log (schema 6): one row per change. rev 0 = the pending changes of a system (since its last baseline);
 // rev n = the changes that baseline n approved. Each entry: at, item (node id), code, name, kind, field, old, new.
-const { DatabaseSync } = require('node:sqlite');
+const { DatabaseSync } = require('node:sqlite'), { createHash } = require('node:crypto');
 const { validate, changesOf, pendingOf } = require('./logic.js'), backup = require('./backup.js');
 const SCHEMA = '6', TABLES = ['meta', 'systems', 'nodes', 'baselines', 'baseline_nodes', 'changes'];
 
@@ -47,12 +47,14 @@ const hasTable = (db, name) => !!db.prepare("select 1 from sqlite_master where t
 // A deliverable has one milestone (node.ms = id). Rows saved before that stored a list: the first entry is kept.
 const msOf = r => { if (r.ms === null) return {}; const v = JSON.parse(r.ms), id = Array.isArray(v) ? v[0] : v; return id ? { ms: id } : {}; };
 
-function open(file) {
+// opts.allowMigrate: false refuses to migrate an older database (cli.js uses this on the live data unless told otherwise; #20).
+function open(file, opts = {}) {
   const db = new DatabaseSync(file);
   db.exec('create table if not exists meta(key text primary key, value text not null)');
   let schema = db.prepare("select value from meta where key='schema'").get()?.value ?? null;
   if (schema === SCHEMA) return db;
   if (schema === null && !hasTable(db, 'state')) { db.exec(DDL6); return db; } // new database
+  if (opts.allowMigrate === false) { db.close(); throw new Error(`This database is schema ${schema ?? 'the old blob'}; the code expects ${SCHEMA}. Migrations run from the live folder: PMCL_ALLOW_MIGRATE=1 node cli.js get`); }
   backup(file, 'migrate');
   if (schema === '2') { migrateV2(db); schema = '3'; }
   if (schema === '3') { migrateV3(db); schema = '4'; }
@@ -190,4 +192,10 @@ function writeChanges(db, S) {
   for (const s of S.systems) { put(s.id, 0, s.changes); for (const b of s.baselines) put(s.id, b.rev, b.changes); }
 }
 
-module.exports = { open, load, save };
+// Fingerprint of the stored state (the same canonical form load() gives). cli.js get records it; set checks it.
+function revision(db) {
+  const S = load(db);
+  return S ? createHash('sha256').update(JSON.stringify(S)).digest('hex') : null;
+}
+
+module.exports = { open, load, save, revision };
