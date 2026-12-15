@@ -31,6 +31,7 @@
 9. [ ] Ship order: merge fix/review-bugs first, then rebase each feature branch onto the new main before its ship (the feature branches are based on older commits)
 10. [ ] Diagram zoom
 11. [ ] WBS page: button to collapse all items to a chosen WBS level
+12. [ ] Add new projects at the top level, and log out and log into a different project
 
 ## Done
 1. [x] Undo (v0.3.0)
