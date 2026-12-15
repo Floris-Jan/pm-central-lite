@@ -31,6 +31,7 @@
 16. [ ] Decide whether the app should migrate an older database when it opens it (ERROR_LOG #36; the CLI guard is on fix/review-bugs, the app has none)
 17. [ ] Ship order: merge fix/review-bugs first, then rebase each feature branch onto the new main before its ship (the feature branches are based on older commits)
 18. [ ] Diagram zoom
+19. [ ] WBS page: button to collapse all items to a chosen WBS level
 
 ## Done
 1. [x] Undo (v0.3.0)
