@@ -2,3 +2,6 @@ node_modules/
 dist/
 pmcl.db
 .DS_Store
+
+# Agent worktrees (sub-agents work here)
+.claude/
