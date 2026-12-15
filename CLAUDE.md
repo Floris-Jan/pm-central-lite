@@ -15,7 +15,7 @@ Working in the live app while developing: code changes go on a branch and ship o
 
 ## State shape
 `{milestones:[{id,name}], systems:[{id,name,nodes:[Node],baselines:[{rev,date,note,nodes:[Node]}]}], panes, tab}` — leave `panes`/`tab` alone.
-Milestones are global (Milestones tab). One WBS per system; all deliverables are in it. A deliverable carries its milestones as `ms: [milestoneId, ...]` (omit when none). Milestone ids must exist in `milestones`.
+Milestones are global (Milestones tab). One WBS per system; all deliverables are in it. A deliverable has one milestone: `ms: milestoneId` (omit when none). Milestone ids must exist in `milestones`.
 Node = `{id, p, t, name, note?, ms?}`: `p` = parent id (`''` = system root), `t` = `'w'` WBS element or `'d'` deliverable.
 - Array order = sibling order. Codes (1, 1.1, ...) and levels are derived, never stored.
 - Rules: WBS max 6 levels deep; deliverables (`t:'d'`, always L7) can hang off any WBS node or the root and have no children; WBS nodes can't be children of deliverables.
