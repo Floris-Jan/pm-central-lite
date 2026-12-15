@@ -24,6 +24,7 @@
 - [ ] Planning: dependencies, working calendar (weekends and holidays), Gantt view, Level 1 and Level 2 schedule view
 - [ ] Reporting: dashboard in the app, PDF status report (Electron printToPDF), monthly snapshot so past reports can be reproduced
 - [ ] MCP server for milestone definitions and criteria and the not-updated query (build after the data model is stable)
+- [ ] Contracts tab: list of active contracts with their deliverable dates and budgets, the WBS each attaches to, and a way to link contracts to existing deliverables
 
 ## Future / open
 - [ ] In-app chat panel (app calls the Claude API; needs an API key, billed per token)
