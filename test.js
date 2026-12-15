@@ -35,7 +35,7 @@ const state = () => ({
   systems: [
     { id: 's1', name: 'Sys', nodes: [
         { id: 'w1', p: '', t: 'w', name: 'Root', note: 'hi' },
-        { id: 'd1', p: 'w1', t: 'd', name: 'Deliv', ms: ['m1', 'm2'] },
+        { id: 'd1', p: 'w1', t: 'd', name: 'Deliv', ms: ['m1', 'm2'], owner: 'Ann', plannedStart: '2027-01-05', status: 'In progress' },
         { id: 'd2', p: '', t: 'd', name: 'Untagged', ms: [] } ],
       baselines: [{ rev: 1, date: '2026-01-01T00:00:00.000Z', nodes: [{ id: 'w1', p: '', t: 'w', name: 'Root' }] }] },
     { id: 's2', name: 'Empty', nodes: [], baselines: [] },
@@ -84,6 +84,24 @@ assert.equal(got2.systems[0].baselines[0].nodes.length, 1, 'schema-2 baseline ke
 assert.equal(got2.panes[0].sys, 's1', 'panes kept');
 db.close();
 assert.equal(store.load(store.open(v2)).systems[0].nodes.length, 2, 'opening a migrated db again changes nothing');
+
+// schema 4 -> 5: adds the props column; rows keep their fields
+const v4 = path.join(dir, 'v4.db');
+old = new DatabaseSync(v4);
+old.exec(`create table meta(key text primary key, value text not null);
+  create table systems(id text primary key, pos integer not null, name text not null);
+  create table nodes(system_id text not null, id text not null, pos integer not null, parent_id text not null, type text not null, name text not null, note text, ms text, primary key(system_id, id));
+  create table baselines(system_id text not null, rev integer not null, pos integer not null, date text not null, note text, primary key(system_id, rev));
+  create table baseline_nodes(system_id text not null, rev integer not null, pos integer not null, id text not null, parent_id text not null, type text not null, name text not null, note text, ms text, primary key(system_id, rev, pos));
+  insert into meta values('schema','4'), ('milestones','[{"id":"m1","name":"M1"}]'), ('panes','[]'), ('tab','"wbs"'), ('fp','0');
+  insert into systems values('s1',0,'Sys');
+  insert into nodes values('s1','w1',0,'','w','Root',null,null), ('s1','d1',1,'w1','d','Deliv',null,'["m1"]');`);
+old.close();
+db = store.open(v4);
+const got4 = store.load(db);
+assert.deepEqual(got4.systems[0].nodes, [{ id: 'w1', p: '', t: 'w', name: 'Root' }, { id: 'd1', p: 'w1', t: 'd', name: 'Deliv', ms: ['m1'] }], 'schema-4 rows kept');
+assert.equal(db.prepare("select value from meta where key='schema'").get().value, '5', 'schema is now 5');
+db.close();
 
 // schema 3: one WBS list per milestone; the current one becomes the WBS
 const v3 = path.join(dir, 'v3.db');
