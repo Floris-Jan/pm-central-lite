@@ -18,6 +18,7 @@
 - [ ] Schedule: dependencies between deliverables (at least one per deliverable), durations, and a working calendar that skips weekends and holidays; Gantt view
 - [ ] Milestone definition and passing criteria (readable by the MCP so it can judge which deliverables belong to each milestone)
 - [ ] Level 1 and Level 2 schedule visualization, with milestones laid out against it
+- [ ] Excel (.xlsx) export of the deliverables and monthly reports (needs an Excel library; ask before adding it)
 
 ## Future / open
 - [ ] In-app chat panel (app calls the Claude API; needs an API key, billed per token)
