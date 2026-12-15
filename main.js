@@ -22,7 +22,7 @@ app.whenReady().then(() => {
     const disk = read();
     if (disk !== base) { last = disk; return { ok: false, json: disk }; } // this save wasn't built on the current disk value: reject, caller resyncs
     store.save(db, S); last = read();
-    return { ok: true };
+    return { ok: true, json: last }; // the stored form, which the page adopts as its base
   });
   const win = new BrowserWindow({ width: 1400, height: 900, title: 'PM-Central Lite', webPreferences: { preload: path.join(__dirname, 'preload.js') } });
   win.removeMenu?.();
