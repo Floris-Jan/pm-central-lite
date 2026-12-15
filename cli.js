@@ -5,7 +5,10 @@ const path = require('path'), os = require('os'), fs = require('fs');
 const { validate } = require('./logic.js'), backup = require('./backup.js'), store = require('./store.js');
 const base = { darwin: path.join(os.homedir(), 'Library/Application Support'), win32: process.env.APPDATA }[process.platform] || path.join(os.homedir(), '.config');
 const file = process.env.PMCL_DATA ? path.join(process.env.PMCL_DATA, 'pmcl.db') : path.join(base, 'pm-central-lite', 'pmcl.db');
-const db = store.open(file); // migrates a schema-1 db on first open
+// Live data is migrated only on request (PMCL_ALLOW_MIGRATE=1). Dev copies (PMCL_DATA set) migrate freely.
+let db;
+try { db = store.open(file, { allowMigrate: !!process.env.PMCL_DATA || !!process.env.PMCL_ALLOW_MIGRATE }); }
+catch (e) { console.error(e.message); process.exit(1); }
 if (process.argv[2] === 'get') console.log(JSON.stringify({ ...(store.load(db) ?? {}), _base: store.revision(db) }));
 else if (process.argv[2] === 'set') {
   const { _base, ...S } = JSON.parse(fs.readFileSync(0, 'utf8'));

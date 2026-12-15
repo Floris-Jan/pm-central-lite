@@ -135,6 +135,17 @@ old.exec('create table state(id integer primary key, json text)');
 old.prepare('insert into state values(1,?)').run(JSON.stringify({ systems: [{ id: 's', name: 'S', nodes: [N('o', 'missing', 'w')], baselines: [] }] }));
 old.close();
 assert.throws(() => store.open(bad), /Migration refused/, 'invalid blob is refused, not migrated');
+// an older database is not migrated when migration is not allowed (#20); nothing is written
+{
+  const ndir = fs.mkdtempSync(path.join(os.tmpdir(), "pmcl-noMig-"));
+  const nfile = path.join(ndir, "pmcl.db");
+  const ndb = new DatabaseSync(nfile);
+  ndb.exec("create table meta(key text primary key, value text not null); create table systems(id text primary key, pos integer not null, name text not null); create table nodes(system_id text not null, id text not null, pos integer not null, parent_id text not null, type text not null, name text not null, note text, ms text, primary key(system_id, id)); create table baselines(system_id text not null, rev integer not null, pos integer not null, date text not null, note text, primary key(system_id, rev)); create table baseline_nodes(system_id text not null, rev integer not null, pos integer not null, id text not null, parent_id text not null, type text not null, name text not null, note text, ms text, primary key(system_id, rev, pos)); insert into meta values('schema','4');");
+  ndb.close(); const before = fs.readFileSync(nfile);
+  assert.throws(() => store.open(nfile, { allowMigrate: false }), /Migrations run from the live folder/);
+  assert.deepEqual(fs.readFileSync(nfile), before, "refused open leaves the file unchanged");
+  fs.rmSync(ndir, { recursive: true, force: true });
+}
 fs.rmSync(dir, { recursive: true, force: true });
 // cli.js get/set: a fresh file is accepted; a stale file (data changed after its get) or one without a base is refused (#23)
 {
