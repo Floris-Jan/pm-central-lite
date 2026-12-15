@@ -55,6 +55,7 @@ td input,td select{width:100%}
   <button data-act="tab" data-v="base">Baseline control</button>
   <button data-act="tab" data-v="del">Deliverables</button>
   <span class="sp"></span>
+  <button data-act="undo" title="Ctrl/Cmd+Z">Undo</button><button data-act="redo" title="Ctrl/Cmd+Shift+Z">Redo</button>
   <button data-act="split">Side by side</button>
 </header>
 <main id="main"></main>
@@ -71,11 +72,25 @@ const save = () => {
   const json = JSON.stringify(S), base = synced;
   return api.save({ json, base }).then(r => {
     if (r.ok) { synced = json; return; }
-    synced = r.json; S.systems = JSON.parse(r.json).systems; render(); // changed outside the app meanwhile: take theirs, don't overwrite
+    synced = r.json; S.systems = JSON.parse(r.json).systems; resetHist(); render(); // changed outside the app meanwhile: take theirs, don't overwrite
     alert('The data was changed outside the app, so your last edit was not saved. The view is refreshed; please redo it.');
   }, e => alert('Save failed: ' + e));
 };
-const commit = () => { save(); render(); };
+// ---- undo / redo: in memory. One step per commit that changes the systems (selection and view are not tracked) ----
+const hist = { undo: [], redo: [], last: null };
+const resetHist = () => Object.assign(hist, { undo: [], redo: [], last: null }); // after outside changes, old steps no longer apply
+function track() {
+  const j = JSON.stringify(S.systems);
+  if (hist.last !== null && j !== hist.last) { hist.undo.push(hist.last); if (hist.undo.length > 100) hist.undo.shift(); hist.redo = []; }
+  hist.last = j;
+}
+const commit = () => { track(); save(); render(); };
+function step(from, to) {
+  const prev = from.pop();
+  if (prev === undefined) return;
+  to.push(JSON.stringify(S.systems)); S.systems = JSON.parse(prev); hist.last = prev; save(); render();
+}
+const undo = () => step(hist.undo, hist.redo), redo = () => step(hist.redo, hist.undo);
 const sysOf = p => S.systems.find(s => s.id === p.sys) || S.systems[0];
 
 // Node: {id, p: parent id ('' = system root), t: 'w' WBS element | 'd' deliverable, name, note?}
@@ -242,6 +257,8 @@ async function run(act, a) {
   const pe = a.closest('[data-pane]'), p = pe && S.panes[+pe.dataset.pane], id = a.dataset.id, s = p && sysOf(p);
   if (p) S.fp = +pe.dataset.pane;
   switch (act) {
+    case 'undo': return undo();
+    case 'redo': return redo();
     case 'tab': S.tab = a.dataset.v; break;
     case 'split': S.panes.length > 1 ? S.panes.pop() : S.panes.push({ sys: (S.systems.find(x => x.id !== S.panes[0].sys) || S.systems[0]).id, view: S.panes[0].view, collapsed: {} }); break;
     case 'view': p.view = a.dataset.v; break;
@@ -331,6 +348,13 @@ document.addEventListener('keydown', e => {
   commit();
 });
 
+// Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y redo. Text fields keep their own undo.
+document.addEventListener('keydown', e => {
+  if (!(e.metaKey || e.ctrlKey) || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+  const k = e.key.toLowerCase();
+  if (k === 'z' || k === 'y') { e.preventDefault(); (k === 'y' || e.shiftKey) ? redo() : undo(); }
+});
+
 // drag & drop: middle of a WBS row/node = last child; top/bottom quarter (tree) = before/after
 let drag = null;
 const clearMarks = () => document.querySelectorAll('.d-in,.d-before,.d-after').forEach(x => x.classList.remove('d-in', 'd-before', 'd-after'));
@@ -377,6 +401,6 @@ document.addEventListener('drop', e => {
   if (bad.length) alert('Problems in the saved data (nothing was changed):\n' + bad.slice(0, 8).join('\n'));
   S.panes.forEach(p => p._seen = null);
   commit();
-  api.onReload(j => { synced = j; S.systems = JSON.parse(j).systems; if (!/^(INPUT|SELECT)$/.test(document.activeElement.tagName)) render(); }); // don't re-render under a field being typed in // outside edit (Claude/cli.js): refresh data, keep UI state
+  api.onReload(j => { synced = j; S.systems = JSON.parse(j).systems; resetHist(); if (!/^(INPUT|SELECT)$/.test(document.activeElement.tagName)) render(); }); // don't re-render under a field being typed in // outside edit (Claude/cli.js): refresh data, keep UI state
 })();
 </script>
