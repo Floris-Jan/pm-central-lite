@@ -7,27 +7,27 @@
 2. [ ] Performance: store baselines as changes from the previous baseline, not full copies
 
 ### Priority 2: planning
-3. [ ] Data model: one migration for budget per deliverable, dependencies (their own table), and the calendar setting
-4. [ ] Planning: dependencies (at least one per deliverable), durations, working calendar (weekends and holidays), Gantt view, Level 1 and Level 2 schedule view with milestones laid out against it
-5. [ ] Milestone definition and passing criteria, readable by the MCP
+1. [ ] Data model: one migration for budget per deliverable, dependencies (their own table), and the calendar setting
+2. [ ] Planning: dependencies (at least one per deliverable), durations, working calendar (weekends and holidays), Gantt view, Level 1 and Level 2 schedule view with milestones laid out against it
+3. [ ] Milestone definition and passing criteria, readable by the MCP
 
 ### Priority 3: reporting
-6. [ ] Reporting: dashboard in the app, PDF status report (Electron printToPDF), Excel (.xlsx) export (needs a library; ask first), monthly snapshot so past reports can be reproduced
+1. [ ] Reporting: dashboard in the app, PDF status report (Electron printToPDF), Excel (.xlsx) export (needs a library; ask first), monthly snapshot so past reports can be reproduced
 
 ### Priority 4: estimating
-7. [ ] Budget per deliverable with rollups by WBS element and milestone
+1. [ ] Budget per deliverable with rollups by WBS element and milestone
 
 ### Priority 5: progress
-8. [ ] Rules of credit for progress (earned value = budget x credit)
+1. [ ] Rules of credit for progress (earned value = budget x credit)
 
 ### Other
-9. [ ] Contracts tab: active contracts, deliverable dates and budgets, the WBS each attaches to, and linking contracts to existing deliverables
-10. [ ] MCP server so Claude calls app tools (add_element, move, snap_baseline, ...) and reads milestone criteria and the not-updated query (build after the data model)
-11. [ ] Show/hide deliverables button on the WBS page
-12. [ ] Performance: save only the rows that changed, not the whole database
-12. [ ] Performance: redraw only the changed row in the spreadsheet and tree
-13. [ ] Export/import state as JSON from inside the app
-14. [ ] Diagram zoom
+1. [ ] Contracts tab: active contracts, deliverable dates and budgets, the WBS each attaches to, and linking contracts to existing deliverables
+2. [ ] MCP server so Claude calls app tools (add_element, move, snap_baseline, ...) and reads milestone criteria and the not-updated query (build after the data model)
+3. [ ] Show/hide deliverables button on the WBS page
+4. [ ] Performance: save only the rows that changed, not the whole database
+5. [ ] Performance: redraw only the changed row in the spreadsheet and tree
+6. [ ] Export/import state as JSON from inside the app
+7. [ ] Diagram zoom
 
 ## Done
 1. [x] Undo (v0.3.0)
