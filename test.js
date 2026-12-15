@@ -77,8 +77,10 @@ const state = () => ({
         { id: 'w1', p: '', t: 'w', name: 'Root', note: 'hi' },
         { id: 'd1', p: 'w1', t: 'd', name: 'Deliv', ms: 'm1', owner: 'Ann', plannedStart: '2027-01-05', status: 'In progress' },
         { id: 'd2', p: '', t: 'd', name: 'Untagged' } ],
-      baselines: [{ rev: 1, date: '2026-01-01T00:00:00.000Z', nodes: [{ id: 'w1', p: '', t: 'w', name: 'Root' }] }] },
-    { id: 's2', name: 'Empty', nodes: [], baselines: [] },
+      changes: [{ at: '2026-03-01T09:00:00.000Z', item: 'd1', code: '1.1', name: 'Deliv', kind: 'changed', field: 'owner', old: null, new: 'Ann' }],
+      baselines: [{ rev: 1, date: '2026-01-01T00:00:00.000Z', nodes: [{ id: 'w1', p: '', t: 'w', name: 'Root' }],
+        changes: [{ at: '2026-01-01T00:00:00.000Z', item: 'w1', code: '1', name: 'Root', kind: 'moved', field: 'parent', old: '(system root)', new: '1 Root' }] }] },
+    { id: 's2', name: 'Empty', nodes: [], changes: [], baselines: [] },
   ],
   panes: [{ edit: null, collapsed: { x: true }, view: 'tree', sys: 's1', sel: null, msf: 'm2' }], tab: 'wbs', fp: 0,
 });
@@ -99,7 +101,7 @@ old.exec('create table state(id integer primary key, json text)');
 old.prepare('insert into state values(1,?)').run(JSON.stringify(v1()));
 old.close();
 db = store.open(legacy);
-assert.deepEqual(store.load(db).systems, v1().systems, 'schema-1 blob migrates to tables');
+assert.deepEqual(store.load(db).systems, v1().systems.map(s => ({ ...s, changes: [] })), 'schema-1 blob migrates to tables');
 db.close();
 assert(fs.readdirSync(path.join(dir, 'backups')).length >= 1, 'migration backs up first');
 
@@ -140,7 +142,34 @@ old.close();
 db = store.open(v4);
 const got4 = store.load(db);
 assert.deepEqual(got4.systems[0].nodes, [{ id: 'w1', p: '', t: 'w', name: 'Root' }, { id: 'd1', p: 'w1', t: 'd', name: 'Deliv', ms: 'm1' }], 'schema-4 rows kept (a stored list reads as its first milestone)');
-assert.equal(db.prepare("select value from meta where key='schema'").get().value, '5', 'schema is now 5');
+db.close();
+
+// schema 5 -> 6: the change log. Baselines get the changes they approved; the pending log is worked out from the data.
+const v5 = path.join(dir, 'v5.db');
+old = new DatabaseSync(v5);
+old.exec(`create table meta(key text primary key, value text not null);
+  create table systems(id text primary key, pos integer not null, name text not null);
+  create table nodes(system_id text not null, id text not null, pos integer not null, parent_id text not null, type text not null, name text not null, note text, ms text, props text, primary key(system_id, id));
+  create table baselines(system_id text not null, rev integer not null, pos integer not null, date text not null, note text, primary key(system_id, rev));
+  create table baseline_nodes(system_id text not null, rev integer not null, pos integer not null, id text not null, parent_id text not null, type text not null, name text not null, note text, ms text, props text, primary key(system_id, rev, pos));
+  insert into meta values('schema','5'), ('milestones','[]'), ('panes','[]'), ('tab','"wbs"'), ('fp','0');
+  insert into systems values('s1',0,'Sys');
+  insert into nodes values('s1','w1',0,'','w','Root',null,null,null), ('s1','d1',1,'w1','d','Deliv',null,null,'{"plannedStart":"2027-02-01"}');
+  insert into baselines values('s1',1,0,'2026-01-01T00:00:00.000Z',null), ('s1',2,1,'2026-02-01T00:00:00.000Z','second');
+  insert into baseline_nodes values('s1',1,0,'w1','','w','Root',null,null,null);
+  insert into baseline_nodes values('s1',2,0,'w1','','w','Root',null,null,null), ('s1',2,1,'d1','w1','d','Deliv',null,null,'{"plannedStart":"2027-01-05"}');`);
+old.close();
+const before = Date.now();
+db = store.open(v5);
+const got5 = store.load(db);
+assert.deepEqual(got5.systems[0].baselines[0].changes, [], 'the first baseline approved nothing to compare');
+assert.deepEqual(got5.systems[0].baselines[1].changes, [{ at: '2026-02-01T00:00:00.000Z', item: 'd1', code: '1.1', name: 'Deliv', kind: 'added', field: null, old: null, new: null }], 'baseline 2 gets what it approved');
+const pend = got5.systems[0].changes;
+assert.deepEqual(pend.map(c => [c.kind, c.item, c.field, c.old, c.new, c.code]), [['changed', 'd1', 'plannedStart', '2027-01-05', '2027-02-01', '1.1']], 'pending log from the current data');
+assert(pend[0].at >= new Date(before).toISOString(), 'pending entry is timestamped on migration');
+assert.equal(db.prepare("select value from meta where key='schema'").get().value, '6', 'schema is now 6');
+assert.deepEqual(store.load(db), got5, 'opening a schema-6 db again changes nothing');
+assert(fs.readdirSync(path.join(dir, 'backups')).some(f => f.endsWith('.db')), 'migration backs up first');
 db.close();
 
 // schema 3: one WBS list per milestone; the current one becomes the WBS
