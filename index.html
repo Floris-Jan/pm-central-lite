@@ -1,0 +1,381 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>PM-Central Lite</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:13px/1.4 system-ui,sans-serif;color:#1f2430;background:#f4f5f7;height:100vh;display:flex;flex-direction:column}
+header{display:flex;gap:6px;align-items:center;padding:8px 12px;background:#1f2a44;color:#fff}
+header b{margin-right:16px}
+button,select,input{font:inherit}
+button{border:1px solid #c5c9d3;background:#fff;border-radius:4px;padding:3px 9px;cursor:pointer}
+button:hover{background:#eef1f7}
+header button{background:transparent;color:#fff;border-color:#4a577a}
+header button.on{background:#fff;color:#1f2a44}
+header .sp{flex:1}
+main{flex:1;display:flex;gap:8px;padding:8px;min-height:0}
+.pane{flex:1;min-width:0;background:#fff;border:1px solid #d5d8e0;border-radius:6px;display:flex;flex-direction:column}
+.ph,.tb{display:flex;gap:6px;align-items:center;padding:6px 8px;border-bottom:1px solid #e3e6ec;flex-wrap:wrap}
+.rev{margin-left:auto;color:#667;font-size:12px}
+.hint{padding:4px 8px;color:#889;font-size:11px;border-top:1px solid #e3e6ec}
+.wrap{flex:1;overflow:auto;outline:none;position:relative}
+.row{display:flex;gap:6px;align-items:center;padding:3px 8px;border-left:3px solid transparent;cursor:default;white-space:nowrap}
+.row:hover{background:#f3f6fb}
+.sel{background:#dbe7ff!important;border-left-color:#2f6df6}
+.chev{width:14px;color:#667;cursor:pointer;text-align:center}
+.code{color:#2f6df6;min-width:44px}
+.lv{margin-left:auto;font-size:10px;color:#889}
+.del .code{color:#d97706}
+.bd{font-size:10px;padding:0 4px;border-radius:3px;background:#e6f4ea;color:#177a37}
+.bd.r{background:#fff4d6;color:#8a6100}
+.ed{font:inherit;padding:1px 4px;min-width:200px}
+.d-in{outline:2px solid #2f6df6;outline-offset:-2px}
+.d-before{box-shadow:inset 0 2px #2f6df6}
+.d-after{box-shadow:inset 0 -2px #2f6df6}
+.map{position:relative}
+.map svg{position:absolute;left:0;top:0;pointer-events:none}
+.nd{position:absolute;width:200px;height:30px;display:flex;gap:5px;align-items:center;padding:0 8px;border:1px solid #b9c3da;border-radius:6px;background:#fff;overflow:hidden;white-space:nowrap}
+.nd.root{background:#1f2a44;color:#fff;border-color:#1f2a44}
+.nd.del{border-color:#f0b35a;background:#fffaf0}
+.nd.sel{border-color:#2f6df6;box-shadow:0 0 0 2px #2f6df6}
+.nd .nm{overflow:hidden;text-overflow:ellipsis;flex:1}
+.nd i{font-style:normal;cursor:pointer;color:#667;font-size:11px;padding:0 3px;border:1px solid #ccd;border-radius:3px;background:#fff}
+.pb{padding:10px 14px;overflow:auto;flex:1}
+.pb h3{margin:12px 0 4px}
+.pb li{list-style:none;margin:2px 0}
+details{margin:4px 0;padding:4px 8px;border:1px solid #e3e6ec;border-radius:4px}
+summary{cursor:pointer}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:3px 6px;border-bottom:1px solid #eceef3}
+td input,td select{width:100%}
+.empty{padding:20px;color:#889}
+</style>
+<header>
+  <b>PM-Central Lite</b>
+  <button data-act="tab" data-v="wbs">WBS</button>
+  <button data-act="tab" data-v="base">Baseline control</button>
+  <button data-act="tab" data-v="del">Deliverables</button>
+  <span class="sp"></span>
+  <button data-act="split">Side by side</button>
+</header>
+<main id="main"></main>
+<dialog id="dlg"><form method="dialog"><p id="dl"></p><input id="di"> <button value="ok">OK</button> <button value="" formnovalidate>Cancel</button></form></dialog>
+<script src="logic.js"></script>
+<script>
+const $ = s => document.querySelector(s), main = $('#main');
+let S; // loaded from SQLite via Electron (main.js) at startup, see init at bottom
+let synced; // raw json string we believe is on disk; sent with each save as its conflict-check base
+const uid = () => Math.random().toString(36).slice(2, 9);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const newSys = name => ({ id: uid(), name, nodes: [], baselines: [] });
+const save = () => {
+  const json = JSON.stringify(S), base = synced;
+  return api.save({ json, base }).then(r => {
+    if (r.ok) { synced = json; return; }
+    synced = r.json; S.systems = JSON.parse(r.json).systems; render(); // changed outside the app meanwhile: take theirs, don't overwrite
+    alert('The data was changed outside the app, so your last edit was not saved. The view is refreshed; please redo it.');
+  }, e => alert('Save failed: ' + e));
+};
+const commit = () => { save(); render(); };
+const sysOf = p => S.systems.find(s => s.id === p.sys) || S.systems[0];
+
+// Node: {id, p: parent id ('' = system root), t: 'w' WBS element | 'd' deliverable, name, note?}
+// Array order = sibling order. Codes/levels are derived, never stored.
+const visible = (p, I) => { const o = [], w = (pid, d) => (I.kids[pid] || []).forEach(n => { o.push([n, d]); if (!p.collapsed[n.id]) w(n.id, d + 1); }); w('', 0); return o; };
+
+const NO = 'Not allowed: WBS is max 6 levels (use a deliverable for L7), and deliverables cannot have children.';
+
+function add(p, parent, t, after) {
+  const s = sysOf(p), I = info(s.nodes), n = { id: uid(), p: parent, t, name: t === 'w' ? 'New element' : 'New deliverable' };
+  if (t === 'd') n.note = '';
+  if (!ok([...s.nodes, n], n, parent)) return alert(NO);
+  s.nodes.splice(after ? s.nodes.findIndex(x => x.id === after) + 1 : s.nodes.length, 0, n);
+  if (parent) delete p.collapsed[parent];
+  p.sel = p.edit = p.fresh = n.id; commit();
+}
+function move(p, id, np, before) {
+  const s = sysOf(p), n = s.nodes.find(x => x.id === id);
+  if (!n || before === id || !ok(s.nodes, n, np)) return n && before !== id && alert(NO);
+  s.nodes.splice(s.nodes.indexOf(n), 1);
+  const i = before ? s.nodes.findIndex(x => x.id === before) : -1;
+  n.p = np; s.nodes.splice(i < 0 ? s.nodes.length : i, 0, n);
+  if (np) delete p.collapsed[np];
+  p.sel = id; commit();
+}
+function remove(p, id, always) {
+  const s = sysOf(p), I = info(s.nodes), gone = new Set(), w = i => { gone.add(i); (I.kids[i] || []).forEach(k => w(k.id)); };
+  w(id);
+  const names = s.nodes.filter(n => gone.has(n.id)).map(n => `“${n.name}”`);
+  if ((always || gone.size > 1) && !confirm(`Delete ${names.slice(0, 5).join(', ')}${names.length > 5 ? ` and ${names.length - 5} more` : ''}?`)) return;
+  s.nodes = s.nodes.filter(n => !gone.has(n.id)); p.sel = null; commit();
+}
+const cur = p => sysOf(p).nodes.find(n => n.id === p.sel);
+const addChild = p => { const c = cur(p); c ? add(p, c.id, 'w') : add(p, '', 'w'); };
+const addSib = p => { const c = cur(p); c ? add(p, c.p, c.t, c.id) : add(p, '', 'w'); };
+const addDel = p => { const c = cur(p); add(p, c ? (c.t === 'd' ? c.p : c.id) : '', 'd'); };
+function rename(p, v) {
+  const n = p.edit && sysOf(p).nodes.find(x => x.id === p.edit);
+  p.edit = p.fresh = null;
+  if (n && v.trim()) n.name = v.trim();
+  commit();
+}
+
+// ---- baseline diff: see logic.js ----
+const sum = d => `+${d.added.length} −${d.removed.length} ~${d.ren.length} ↦${d.mov.length} ⇅${d.reo.length}`;
+function dlist(d) {
+  const lab = (I, M, id) => id ? `${I.code[id]} ${esc(M[id].name)}` : 'system root';
+  const L = [
+    ...d.added.map(n => `+ ${lab(d.IB, d.B, n.id)}`),
+    ...d.removed.map(n => `− ${lab(d.IA, d.A, n.id)}`),
+    ...d.ren.map(n => `~ ${esc(d.A[n.id].name)} → ${esc(n.name)}`),
+    ...d.mov.map(n => `↦ ${esc(n.name)}: from ${lab(d.IA, d.A, d.A[n.id].p)} to ${lab(d.IB, d.B, n.p)}`),
+    ...d.reo.map(n => `⇅ reordered: ${esc(n.name)}`),
+    ...d.note.map(n => `✎ notes edited: ${esc(n.name)}`),
+  ];
+  return L.length ? `<ul>${L.map(l => `<li>${l}</li>`).join('')}</ul>` : '<p class="empty">No changes.</p>';
+}
+
+// ---- rendering ----
+function badges(s) {
+  const last = s.baselines.at(-1), m = {};
+  if (!last) return m;
+  const d = diff(last.nodes, s.nodes);
+  d.added.forEach(n => m[n.id] = ['new', '']); d.ren.forEach(n => m[n.id] ??= ['renamed', 'r']); d.mov.forEach(n => m[n.id] ??= ['moved', 'r']);
+  return m;
+}
+const badge = (m, id) => m[id] ? `<span class="bd ${m[id][1]}">${m[id][0]}</span>` : '';
+const editor = n => `<input class="ed" data-id="${n.id}" value="${esc(n.name)}">`;
+
+function treeHTML(p, s, I, B) {
+  const V = visible(p, I);
+  if (!V.length) return '<div class="empty">Empty. Use “+ Child” to add a Level 1 element, or “+ Deliverable” to define a deliverable directly.</div>';
+  return V.map(([n, d]) => {
+    const k = (I.kids[n.id] || []).length;
+    return `<div class="row ${n.t === 'd' ? 'del' : ''} ${p.sel === n.id ? 'sel' : ''}" draggable="true" data-act="sel" data-id="${n.id}" style="padding-left:${d * 20 + 6}px">
+      <span class="chev" ${k ? `data-act="tog" data-id="${n.id}"` : ''}>${k ? (p.collapsed[n.id] ? '▸' : '▾') : ''}</span>
+      <b class="code">${I.code[n.id]}</b>${p.edit === n.id ? editor(n) : `<span>${esc(n.name)}</span>`}${badge(B, n.id)}
+      <span class="lv">L${I.lvl[n.id]}${n.t === 'd' ? ' deliverable' : ''}</span></div>`;
+  }).join('');
+}
+
+function mapHTML(p, s, I, B) {
+  const COLW = 250, ROWH = 38, pos = {}, kidsOf = id => p.collapsed[id] ? [] : I.kids[id] || [];
+  let row = 0, maxd = 0;
+  const lay = (id, d) => {
+    maxd = Math.max(maxd, d);
+    const ks = kidsOf(id);
+    if (!ks.length) pos[id] = [d, row++];
+    else { ks.forEach(k => lay(k.id, d + 1)); pos[id] = [d, (pos[ks[0].id][1] + pos[ks.at(-1).id][1]) / 2]; }
+  };
+  lay('', 0);
+  const xy = id => [pos[id][0] * COLW + 10, pos[id][1] * ROWH + 10];
+  let edges = '', nodes = '';
+  const all = [{ id: '', name: s.name, root: 1 }, ...dfs(I).filter(n => pos[n.id])];
+  for (const n of all) {
+    const [x, y] = xy(n.id), k = (I.kids[n.id] || []).length;
+    if (n.id) { const [px, py] = xy(n.p); edges += `<path d="M${px + 200} ${py + 15}C${px + 225} ${py + 15} ${x - 25} ${y + 15} ${x} ${y + 15}" fill="none" stroke="#b9c3da"/>`; }
+    nodes += `<div class="nd ${n.root ? 'root' : ''} ${n.t === 'd' ? 'del' : ''} ${p.sel === n.id ? 'sel' : ''}" ${n.root ? '' : 'draggable="true"'} data-act="sel" data-id="${n.id}" style="left:${x}px;top:${y}px">
+      ${n.root ? '' : `<b class="code">${I.code[n.id]}</b>`}${p.edit === n.id ? editor(n) : `<span class="nm" title="${esc(n.name)}">${esc(n.name)}</span>`}${n.root ? '' : badge(B, n.id)}
+      ${k ? `<i data-act="tog" data-id="${n.id}">${p.collapsed[n.id] ? '+' + k : '−'}</i>` : ''}</div>`;
+  }
+  const W = (maxd + 1) * COLW + 20, H = Math.max(row, 1) * ROWH + 20;
+  return `<div class="map" style="width:${W}px;height:${H}px"><svg width="${W}" height="${H}">${edges}</svg>${nodes}</div>`;
+}
+
+function wbsHTML(p, s) {
+  const I = info(s.nodes), B = badges(s);
+  return `<div class="tb">
+    <button data-act="view" data-v="tree" ${p.view === 'tree' ? 'style="background:#dbe7ff"' : ''}>Tree</button>
+    <button data-act="view" data-v="map" ${p.view === 'map' ? 'style="background:#dbe7ff"' : ''}>Diagram</button>
+    <span>|</span><button data-act="addc">+ Child</button><button data-act="adds">+ Sibling</button><button data-act="addd">+ Deliverable</button><button data-act="rm">Delete</button>
+    <button data-act="exp">Expand all</button></div>
+    <div class="wrap" tabindex="0">${p.view === 'tree' ? treeHTML(p, s, I, B) : mapHTML(p, s, I, B)}</div>
+    <div class="hint">↑↓←→ move · F2/Enter rename · Tab add child · Shift+Enter add sibling · Del delete · drag onto a row/node to re-parent · L1–L6 WBS, L7 deliverables (can hang off any level)</div>`;
+}
+
+function baseHTML(p, s) {
+  const last = s.baselines.at(-1), d = last && diff(last.nodes, s.nodes), nb = s.baselines.length;
+  const hist = [...s.baselines].reverse().map(b => {
+    const k = b.rev - 1, dd = k ? diff(s.baselines[k - 1].nodes, b.nodes) : null;
+    return `<details><summary><b>Baseline ${b.rev}</b> · ${new Date(b.date).toLocaleString()} · ${b.nodes.filter(n => n.t === 'w').length} elements, ${b.nodes.filter(n => n.t === 'd').length} deliverables · ${dd ? sum(dd) : 'initial'}${b.note ? ' · ' + esc(b.note) : ''}</summary>${dd ? dlist(dd) : '<p class="empty">First baseline, nothing to compare.</p>'}</details>`;
+  }).join('');
+  return `<div class="pb"><h3>Working revision ${nb + 1}</h3>
+    <p>${last ? `Changes since baseline ${last.rev}: ${sum(d)}` : 'No baseline yet.'}</p>${d ? dlist(d) : ''}
+    <input class="note" placeholder="Note (optional)" size="30"> <button data-act="snap">Snap baseline ${nb + 1}</button>
+    <h3>History</h3>${hist || '<p class="empty">No baselines snapped.</p>'}</div>`;
+}
+
+function delHTML(p, s) {
+  const I = info(s.nodes), W = dfs(I).filter(n => n.t === 'w'), ds = dfs(I).filter(n => n.t === 'd');
+  const opts = sel => `<option value="">(system root)</option>` + W.map(w => `<option value="${w.id}" ${w.id === sel ? 'selected' : ''}>${I.code[w.id]} ${esc(w.name)}</option>`).join('');
+  return `<div class="pb"><table><tr><th>Code<th>Deliverable<th>Scope (WBS parent)<th>Notes<th></tr>
+    ${ds.map(n => `<tr><td>${I.code[n.id]}<td><input data-f="name" data-id="${n.id}" value="${esc(n.name)}"><td><select data-f="p" data-id="${n.id}">${opts(n.p)}</select><td><input data-f="note" data-id="${n.id}" value="${esc(n.note)}"><td><button data-act="rmd" data-id="${n.id}">✕</button></tr>`).join('')}
+    <tr><td>new<td><input class="newname" placeholder="Deliverable name"><td><select class="newp">${opts('')}</select><td><td><button data-act="addd2">Add</button></tr></table></div>`;
+}
+
+function paneHTML(p) {
+  const s = sysOf(p); p.sys = s.id;
+  if (p.sel && !s.nodes.some(n => n.id === p.sel)) p.sel = null;
+  return `<div class="ph"><select data-act="sys">${S.systems.map(x => `<option value="${x.id}" ${x.id === s.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+    <button data-act="newsys">+ System</button><button data-act="rensys">Rename</button><button data-act="delsys">Delete</button><span class="rev">Rev ${s.baselines.length + 1}</span></div>
+    ${{ wbs: wbsHTML, base: baseHTML, del: delHTML }[S.tab](p, s)}`;
+}
+
+let lastTab;
+function render() {
+  const sc = lastTab === S.tab ? [...document.querySelectorAll('.wrap')].map(w => [w.scrollTop, w.scrollLeft]) : [];
+  lastTab = S.tab;
+  main.innerHTML = S.panes.map((p, i) => `<section class="pane" data-pane="${i}">${paneHTML(p)}</section>`).join('');
+  document.querySelectorAll('.wrap').forEach((w, i) => sc[i] && (w.scrollTop = sc[i][0], w.scrollLeft = sc[i][1]));
+  document.querySelectorAll('header [data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === S.tab));
+  $('[data-act=split]').classList.toggle('on', S.panes.length > 1);
+  const ed = main.querySelector('.ed');
+  if (ed) { ed.focus(); ed.select(); }
+  else main.querySelector(`[data-pane="${S.fp || 0}"] .wrap`)?.focus({ preventScroll: true });
+  S.panes.forEach((p, i) => { if (p.sel !== p._seen) { main.querySelector(`[data-pane="${i}"] .sel`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); p._seen = p.sel; } });
+}
+
+// ---- events ----
+// Electron has no prompt(), so use a <dialog>
+const ask = (msg, val) => new Promise(r => { $('#dl').textContent = msg; $('#di').value = val; dlg.returnValue = ''; dlg.onclose = () => r(dlg.returnValue === 'ok' ? $('#di').value.trim() : null); dlg.showModal(); $('#di').select(); });
+async function run(act, a) {
+  const pe = a.closest('[data-pane]'), p = pe && S.panes[+pe.dataset.pane], id = a.dataset.id, s = p && sysOf(p);
+  if (p) S.fp = +pe.dataset.pane;
+  switch (act) {
+    case 'tab': S.tab = a.dataset.v; break;
+    case 'split': S.panes.length > 1 ? S.panes.pop() : S.panes.push({ sys: (S.systems.find(x => x.id !== S.panes[0].sys) || S.systems[0]).id, view: S.panes[0].view, collapsed: {} }); break;
+    case 'view': p.view = a.dataset.v; break;
+    case 'sel': p.sel = id; break;
+    case 'tog': p.collapsed[id] ? delete p.collapsed[id] : p.collapsed[id] = 1; break;
+    case 'exp': p.collapsed = {}; break;
+    case 'addc': return addChild(p);
+    case 'adds': return addSib(p);
+    case 'addd': return addDel(p);
+    case 'rm': return p.sel && remove(p, p.sel);
+    case 'rmd': return remove(p, id);
+    case 'addd2': {
+      const nm = pe.querySelector('.newname').value.trim();
+      if (!nm) return;
+      s.nodes.push({ id: uid(), p: pe.querySelector('.newp').value, t: 'd', name: nm, note: '' }); break;
+    }
+    case 'newsys': {
+      const nm = await ask('System name?', `System ${S.systems.length + 1}`);
+      if (!nm) return;
+      S.systems.push(newSys(nm)); p.sys = S.systems.at(-1).id; p.sel = null; break;
+    }
+    case 'rensys': { const nm = await ask('Rename system', s.name); if (!nm) return; s.name = nm; break; }
+    case 'delsys':
+      if (S.systems.length < 2) return alert('Keep at least one system.');
+      if (!confirm(`Delete system “${s.name}” and all its baselines?`)) return;
+      S.systems = S.systems.filter(x => x !== s); break;
+    case 'snap':
+      s.baselines.push({ rev: s.baselines.length + 1, date: new Date().toISOString(), note: pe.querySelector('.note').value.trim(), nodes: JSON.parse(JSON.stringify(s.nodes)) }); break;
+    default: return;
+  }
+  commit();
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-act]');
+  if (a && !/^(SELECT|INPUT)$/.test(a.tagName) && e.target.tagName !== 'INPUT') run(a.dataset.act, a);
+});
+document.addEventListener('dblclick', e => {
+  const el = e.target.closest('[data-id]'), pe = el?.closest('[data-pane]');
+  if (el?.dataset.id && pe && S.tab === 'wbs') { const p = S.panes[+pe.dataset.pane]; p.edit = p.sel = el.dataset.id; render(); }
+});
+document.addEventListener('change', e => {
+  const t = e.target, pe = t.closest('[data-pane]'), p = pe && S.panes[+pe.dataset.pane];
+  if (t.dataset.act === 'sys') { p.sys = t.value; p.sel = null; return commit(); }
+  const f = t.dataset.f, n = f && sysOf(p).nodes.find(x => x.id === t.dataset.id);
+  if (!n) return;
+  if (f === 'p') return move(p, n.id, t.value, null);
+  if (f === 'name' && !t.value.trim()) return render();
+  n[f] = t.value.trim(); commit();
+});
+document.addEventListener('mousedown', e => { // commit an open rename first, so the click that ends it still selects
+  const pe = e.target.closest?.('[data-pane]'), p = pe && S.panes[+pe.dataset.pane], ed = pe?.querySelector('.ed'), a = e.target.closest?.('[data-act="sel"]');
+  if (!ed || !p.edit || e.target === ed || !a) return;
+  const n = sysOf(p).nodes.find(x => x.id === p.edit);
+  if (n && ed.value.trim()) n.name = ed.value.trim();
+  p.edit = p.fresh = null; p.sel = a.dataset.id; commit();
+});
+document.addEventListener('focusout', e => {
+  const pe = e.target.closest?.('[data-pane]'), p = pe && S.panes[+pe.dataset.pane];
+  if (e.target.classList?.contains('ed') && p?.edit === e.target.dataset.id) rename(p, e.target.value);
+});
+document.addEventListener('keydown', e => {
+  const pe = e.target.closest?.('[data-pane]'), p = pe && S.panes[+pe.dataset.pane];
+  if (!p) return;
+  if (e.target.classList.contains('ed')) {
+    if (e.key === 'Enter') rename(p, e.target.value);
+    else if (e.key === 'Escape') {
+      const gone = p.fresh === p.edit && p.edit; // Esc on a just-added node cancels the add
+      p.edit = p.fresh = null;
+      if (gone) { sysOf(p).nodes = sysOf(p).nodes.filter(n => n.id !== gone); p.sel = null; commit(); } else render();
+    }
+    return;
+  }
+  if (!e.target.classList.contains('wrap')) return;
+  S.fp = +pe.dataset.pane;
+  const s = sysOf(p), I = info(s.nodes), V = visible(p, I).map(x => x[0]), i = V.findIndex(n => n.id === p.sel), c = V[i], k = e.key;
+  const hasKids = c && (I.kids[c.id] || []).length;
+  if (!/^(Arrow|Enter$|F2$|Tab$|Delete$|Backspace$)/.test(k) || e.metaKey || e.ctrlKey || (k === 'Tab' && e.shiftKey)) return;
+  e.preventDefault();
+  if (k === 'ArrowDown' || k === 'ArrowUp') { const t = V[Math.max(0, Math.min(V.length - 1, i < 0 ? 0 : i + (k === 'ArrowDown' ? 1 : -1)))]; if (t) p.sel = t.id; }
+  else if (k === 'ArrowLeft' && c) { if (hasKids && !p.collapsed[c.id]) p.collapsed[c.id] = 1; else if (c.p) p.sel = c.p; }
+  else if (k === 'ArrowRight' && c) { if (p.collapsed[c.id]) delete p.collapsed[c.id]; else if (hasKids) p.sel = I.kids[c.id][0].id; }
+  else if (k === 'Enter' && e.shiftKey) return addSib(p);
+  else if ((k === 'Enter' || k === 'F2') && c) p.edit = c.id;
+  else if (k === 'Tab' && !e.shiftKey) return addChild(p);
+  else if ((k === 'Delete' || k === 'Backspace') && c) return remove(p, c.id, true);
+  else return;
+  commit();
+});
+
+// drag & drop: middle of a WBS row/node = last child; top/bottom quarter (tree) = before/after
+let drag = null;
+const clearMarks = () => document.querySelectorAll('.d-in,.d-before,.d-after').forEach(x => x.classList.remove('d-in', 'd-before', 'd-after'));
+const zone = (e, el, isDel) => {
+  if (el.closest('.map') || !el.dataset.id) return 'in';
+  const r = el.getBoundingClientRect(), y = (e.clientY - r.top) / r.height;
+  return isDel ? (y < .5 ? 'before' : 'after') : y < .25 ? 'before' : y > .75 ? 'after' : 'in';
+};
+document.addEventListener('dragstart', e => {
+  const el = e.target.closest?.('[data-id][draggable]'), pe = el?.closest('[data-pane]');
+  if (!pe) return;
+  drag = { id: el.dataset.id, pane: +pe.dataset.pane };
+  e.dataTransfer.setData('text', 'x'); e.dataTransfer.effectAllowed = 'move';
+});
+function target(e) {
+  const el = e.target.closest?.('[data-id]') || e.target.closest?.('.wrap'), pe = el?.closest('[data-pane]');
+  if (!drag || !pe || +pe.dataset.pane !== drag.pane) return null;
+  const p = S.panes[drag.pane], T = sysOf(p).nodes.find(n => n.id === el.dataset.id);
+  return { el, p, T, z: zone(e, el, T?.t === 'd') };
+}
+document.addEventListener('dragover', e => {
+  const t = target(e); if (!t) return;
+  e.preventDefault(); clearMarks(); t.el.classList.add('d-' + t.z);
+});
+document.addEventListener('dragleave', clearMarks);
+document.addEventListener('dragend', () => { drag = null; clearMarks(); });
+document.addEventListener('drop', e => {
+  const t = target(e); if (!t) return;
+  e.preventDefault(); clearMarks();
+  const { p, T, z } = t, id = drag.id; drag = null;
+  if (id === (T?.id ?? '')) return;
+  if (z === 'in') return move(p, id, T ? T.id : '', null);
+  const sibs = info(sysOf(p).nodes).kids[T.p], nx = sibs[sibs.indexOf(T) + 1];
+  move(p, id, T.p, z === 'before' ? T.id : nx?.id ?? null);
+});
+
+(async () => {
+  const loaded = await api.load(); // raw json string on disk, or null if nothing saved yet
+  synced = loaded;
+  S = JSON.parse(loaded || 'null') || { systems: [], panes: [{}], tab: 'wbs' };
+  if (!S.systems.length) S.systems.push(newSys('System 1'));
+  S.panes.forEach(p => { p.edit = null; p.collapsed ||= {}; p.view ||= 'tree'; p.sys ||= S.systems[0].id; });
+  const bad = validate(S);
+  if (bad.length) alert('Problems in the saved data (nothing was changed):\n' + bad.slice(0, 8).join('\n'));
+  S.panes.forEach(p => p._seen = null);
+  commit();
+  api.onReload(j => { synced = j; S.systems = JSON.parse(j).systems; if (!/^(INPUT|SELECT)$/.test(document.activeElement.tagName)) render(); }); // don't re-render under a field being typed in // outside edit (Claude/cli.js): refresh data, keep UI state
+})();
+</script>

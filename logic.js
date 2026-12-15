@@ -1,0 +1,67 @@
+// Pure data rules, shared by the app (browser), main.js, cli.js and test.js.
+// Node: {id, p: parent id ('' = root), t: 'w' WBS | 'd' deliverable, name, note?}; array order = sibling order.
+function info(nodes) {
+  const kids = {}, code = {}, lvl = {};
+  for (const n of nodes) (kids[n.p] ??= []).push(n);
+  const walk = (pid, pre, d) => (kids[pid] || []).forEach((n, i) => {
+    code[n.id] = pre + (pre ? '.' : '') + (i + 1);
+    lvl[n.id] = n.t === 'd' ? 7 : d;
+    walk(n.id, code[n.id], d + 1);
+  });
+  walk('', '', 1);
+  return { kids, code, lvl };
+}
+const dfs = I => { const o = [], w = pid => (I.kids[pid] || []).forEach(n => { o.push(n); w(n.id); }); w(''); return o; };
+
+// May node n (already in nodes) be placed under np? (WBS max 6 levels, deliverables are leaves, no cycles)
+function ok(nodes, n, np) {
+  if (np === n.id) return false;
+  for (let q = np; q; q = nodes.find(x => x.id === q).p) if (q === n.id) return false;
+  if (np && nodes.find(x => x.id === np).t !== 'w') return false;
+  if (n.t === 'd') return true;
+  const I = info(nodes), below = id => Math.max(0, ...(I.kids[id] || []).filter(k => k.t === 'w').map(k => 1 + below(k.id)));
+  return (np ? I.lvl[np] : 0) + 1 + below(n.id) <= 6;
+}
+
+// Baseline diff by id: a = older nodes, b = newer nodes
+function diff(a, b) {
+  const A = Object.fromEntries(a.map(n => [n.id, n])), B = Object.fromEntries(b.map(n => [n.id, n]));
+  const IA = info(a), IB = info(b), reo = new Set();
+  for (const pid in IB.kids) { // reorder = same parent, relative order of the shared siblings changed
+    const common = new Set((IA.kids[pid] || []).filter(n => B[n.id] && B[n.id].p === pid).map(n => n.id));
+    const sa = (IA.kids[pid] || []).filter(n => common.has(n.id)), sb = IB.kids[pid].filter(n => common.has(n.id));
+    sb.forEach((n, i) => { if (sa[i].id !== n.id) reo.add(n.id); });
+  }
+  return {
+    A, B, IA, IB,
+    added: b.filter(n => !A[n.id]), removed: a.filter(n => !B[n.id]),
+    ren: b.filter(n => A[n.id] && A[n.id].name !== n.name),
+    mov: b.filter(n => A[n.id] && A[n.id].p !== n.p),
+    note: b.filter(n => A[n.id] && (A[n.id].note || '') !== (n.note || '')),
+    reo: b.filter(n => reo.has(n.id)),
+  };
+}
+
+// Returns a list of problems (empty = ok)
+function validate(S) {
+  const bad = [];
+  if (!S || !Array.isArray(S.systems)) return ['state needs a systems array'];
+  for (const s of S.systems) {
+    const m = new Map();
+    for (const n of s.nodes) {
+      if (m.has(n.id)) bad.push(`${s.name}: duplicate id ${n.id}`);
+      m.set(n.id, n);
+      if (n.t !== 'w' && n.t !== 'd') bad.push(`${s.name}: "${n.name}" has a bad type`);
+    }
+    for (const n of s.nodes) {
+      if (n.p !== '' && !m.has(n.p)) { bad.push(`${s.name}: "${n.name}" has a missing parent (${n.p})`); continue; }
+      if (n.p && m.get(n.p).t !== 'w') bad.push(`${s.name}: "${n.name}" is under a deliverable`);
+      let d = 0, q = n;
+      while (q && q.p !== '' && d < 50) { q = m.get(q.p); d++; }
+      if (d >= 50) bad.push(`${s.name}: "${n.name}" is in a cycle`);
+      else if (n.t === 'w' && d + 1 > 6) bad.push(`${s.name}: "${n.name}" is deeper than level 6`);
+    }
+  }
+  return bad;
+}
+if (typeof module !== 'undefined') module.exports = { info, dfs, ok, diff, validate };

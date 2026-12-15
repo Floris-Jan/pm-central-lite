@@ -1,0 +1,2 @@
+const { contextBridge, ipcRenderer } = require('electron');
+contextBridge.exposeInMainWorld('api', { load: () => ipcRenderer.invoke('load'), save: payload => ipcRenderer.invoke('save', payload), onReload: cb => ipcRenderer.on('reload', (_, j) => cb(j)) });

@@ -1,0 +1,4 @@
+node_modules/
+dist/
+pmcl.db
+.DS_Store
