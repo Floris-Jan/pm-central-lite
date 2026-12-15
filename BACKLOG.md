@@ -16,6 +16,8 @@
 - [ ] Performance: redraw only the changed row in the spreadsheet and tree (today every edit redraws the whole view)
 - [ ] Performance: store baselines as changes from the previous baseline, not full copies (each baseline copies every row)
 - [ ] Schedule: dependencies between deliverables (at least one per deliverable), durations, and a working calendar that skips weekends and holidays; Gantt view
+- [ ] Milestone definition and passing criteria (readable by the MCP so it can judge which deliverables belong to each milestone)
+- [ ] Level 1 and Level 2 schedule visualization, with milestones laid out against it
 
 ## Future / open
 - [ ] In-app chat panel (app calls the Claude API; needs an API key, billed per token)
