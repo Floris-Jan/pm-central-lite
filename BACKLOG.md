@@ -19,6 +19,11 @@
 - [ ] Milestone definition and passing criteria (readable by the MCP so it can judge which deliverables belong to each milestone)
 - [ ] Level 1 and Level 2 schedule visualization, with milestones laid out against it
 - [ ] Excel (.xlsx) export of the deliverables and monthly reports (needs an Excel library; ask before adding it)
+- [ ] Data model: plan one migration for budget per deliverable, dependencies (their own table), and the calendar setting
+- [ ] Budget per deliverable with rollups by WBS element and milestone; rules of credit for progress (earned value = budget x credit)
+- [ ] Planning: dependencies, working calendar (weekends and holidays), Gantt view, Level 1 and Level 2 schedule view
+- [ ] Reporting: dashboard in the app, PDF status report (Electron printToPDF), monthly snapshot so past reports can be reproduced
+- [ ] MCP server for milestone definitions and criteria and the not-updated query (build after the data model is stable)
 
 ## Future / open
 - [ ] In-app chat panel (app calls the Claude API; needs an API key, billed per token)
