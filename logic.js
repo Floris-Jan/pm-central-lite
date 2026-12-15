@@ -46,8 +46,7 @@ function diff(a, b) {
 function validate(S) {
   const bad = [];
   if (!S || !Array.isArray(S.systems)) return ['state needs a systems array'];
-  for (const sys of S.systems) for (const [mid, L] of Object.entries(sys.lists || {})) { // one WBS + deliverables list per milestone
-    const s = { name: Object.keys(sys.lists).length > 1 ? `${sys.name} (${mid})` : sys.name, nodes: L.nodes };
+  for (const s of S.systems) {
     const m = new Map();
     for (const n of s.nodes) {
       if (m.has(n.id)) bad.push(`${s.name}: duplicate id ${n.id}`);

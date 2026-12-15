@@ -21,37 +21,34 @@ const d = diff(a, b);
 assert.deepEqual([d.added.map(n => n.id), d.ren.map(n => n.id), d.mov.map(n => n.id)], [['n'], ['a'], ['b']]);
 assert(d.reo.some(n => n.id === 'c'), 'reorder detected');
 
-// state shape: systems[].lists[milestoneId] = {nodes, baselines}
-const sys = (name, nodes, ms = ['m1']) => ({ id: name, name, lists: Object.fromEntries(ms.map(m => [m, { nodes, baselines: [] }])) });
-const MS = [{ id: 'm1', name: 'M1' }, { id: 'm2', name: 'M2' }];
-assert.deepEqual(validate({ milestones: MS, systems: [sys('S', nodes.concat(withD.slice(6)))] }), []);
-assert(validate({ milestones: MS, systems: [sys('S', [N('o', 'missing', 'w')])] }).length, 'orphan flagged');
-assert(validate({ milestones: MS, systems: [sys('S', [N('o', '', 'w'), N('o', '', 'w')])] }).length, 'duplicate id flagged');
-assert(validate({ milestones: MS, systems: [sys('S', [], ['m1', 'm2'])] }).length === 0, 'two empty milestone lists are fine');
-assert(validate({ milestones: MS, systems: [{ id: 's', name: 'S', lists: { m1: { nodes: [N('o', 'x', 'w')], baselines: [] }, m2: { nodes: [], baselines: [] } } }] })
-  .every(m => m.includes('(m1)')), 'problems name the milestone when there are several');
+assert.deepEqual(validate({ systems: [{ name: 'S', nodes: nodes.concat(withD.slice(6)) }] }), []);
+assert(validate({ systems: [{ name: 'S', nodes: [N('o', 'missing', 'w')] }] }).length, 'orphan flagged');
+assert(validate({ systems: [{ name: 'S', nodes: [N('o', '', 'w'), N('o', '', 'w')] }] }).length, 'duplicate id flagged');
+assert(validate({ systems: [{ name: 'S', nodes: [{ ...N('d', '', 'd'), ms: ['m1'] }] }] }).length === 0, 'tags on deliverables are fine');
 
 // Storage (store.js)
 const os = require('os'), fs = require('fs'), path = require('path'), { DatabaseSync } = require('node:sqlite'), store = require('./store.js');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pmcl-test-'));
-const stateV3 = () => ({
-  milestones: MS, cur: 'm2',
+const MS = [{ id: 'm1', name: 'Design freeze' }, { id: 'm2', name: 'Build' }];
+const state = () => ({
+  milestones: MS,
   systems: [
-    { id: 's1', name: 'Sys', lists: {
-      m1: { nodes: [{ id: 'w1', p: '', t: 'w', name: 'Root', note: 'hi' }, { id: 'd1', p: 'w1', t: 'd', name: 'Deliv' }],
-        baselines: [{ rev: 1, date: '2026-01-01T00:00:00.000Z', nodes: [{ id: 'w1', p: '', t: 'w', name: 'Root' }] }] },
-      m2: { nodes: [{ id: 'w1', p: '', t: 'w', name: 'Root' }, { id: 'd2', p: '', t: 'd', name: 'Other list' }], baselines: [] } } },
-    { id: 's2', name: 'Empty', lists: { m1: { nodes: [], baselines: [] }, m2: { nodes: [], baselines: [] } } },
+    { id: 's1', name: 'Sys', nodes: [
+        { id: 'w1', p: '', t: 'w', name: 'Root', note: 'hi' },
+        { id: 'd1', p: 'w1', t: 'd', name: 'Deliv', ms: ['m1', 'm2'] },
+        { id: 'd2', p: '', t: 'd', name: 'Untagged', ms: [] } ],
+      baselines: [{ rev: 1, date: '2026-01-01T00:00:00.000Z', nodes: [{ id: 'w1', p: '', t: 'w', name: 'Root' }] }] },
+    { id: 's2', name: 'Empty', nodes: [], baselines: [] },
   ],
-  panes: [{ edit: null, collapsed: { x: true }, view: 'tree', sys: 's1', sel: null }], tab: 'wbs', fp: 0,
+  panes: [{ edit: null, collapsed: { x: true }, view: 'tree', sys: 's1', sel: null, msf: 'm2' }], tab: 'wbs', fp: 0,
 });
 let db = store.open(path.join(dir, 'new.db'));
 assert.equal(store.load(db), null, 'nothing saved loads as null');
-store.save(db, stateV3());
-assert.deepEqual(store.load(db), stateV3(), 'save then load gives the same state, with two milestones');
+store.save(db, state());
+assert.deepEqual(store.load(db), state(), 'save then load gives the same state, including tags');
 db.close();
 
-// schema 1: one JSON blob in table `state` (old shape: nodes and baselines on the system)
+// schema 1: one JSON blob in table `state`
 const v1 = () => ({
   systems: [{ id: 's1', name: 'Sys', nodes: [{ id: 'w1', p: '', t: 'w', name: 'Root', note: 'hi' }], baselines: [] }],
   panes: [{ edit: null, collapsed: {}, view: 'tree', sys: 's1', sel: null }], tab: 'wbs', fp: 0,
@@ -62,13 +59,11 @@ old.exec('create table state(id integer primary key, json text)');
 old.prepare('insert into state values(1,?)').run(JSON.stringify(v1()));
 old.close();
 db = store.open(legacy);
-const got1 = store.load(db);
-assert.deepEqual(got1.systems[0].lists.m1.nodes, v1().systems[0].nodes, 'schema-1 nodes move to milestone m1');
-assert.equal(got1.cur, 'm1'); assert.deepEqual(got1.milestones, [{ id: 'm1', name: 'Milestone 1' }]);
+assert.deepEqual(store.load(db).systems, v1().systems, 'schema-1 blob migrates to tables');
 db.close();
 assert(fs.readdirSync(path.join(dir, 'backups')).length >= 1, 'migration backs up first');
 
-// schema 2: plain tables without milestones; rows must move to m1, nothing lost
+// schema 2: plain tables, no milestones; rows go through 3 to 4 with nothing lost
 const v2 = path.join(dir, 'v2.db');
 old = new DatabaseSync(v2);
 old.exec(`create table meta(key text primary key, value text not null);
@@ -84,12 +79,37 @@ old.exec(`create table meta(key text primary key, value text not null);
 old.close();
 db = store.open(v2);
 const got2 = store.load(db);
-assert.deepEqual(got2.milestones, [{ id: 'm1', name: 'Milestone 1' }]);
-assert.deepEqual(got2.systems[0].lists.m1.nodes, [{ id: 'w1', p: '', t: 'w', name: 'Root' }, { id: 'd1', p: 'w1', t: 'd', name: 'Deliv', note: 'hi' }], 'schema-2 nodes kept, in order');
-assert.equal(got2.systems[0].lists.m1.baselines[0].nodes.length, 1, 'schema-2 baseline kept');
+assert.deepEqual(got2.systems[0].nodes, [{ id: 'w1', p: '', t: 'w', name: 'Root' }, { id: 'd1', p: 'w1', t: 'd', name: 'Deliv', note: 'hi' }], 'schema-2 nodes kept, in order');
+assert.equal(got2.systems[0].baselines[0].nodes.length, 1, 'schema-2 baseline kept');
 assert.equal(got2.panes[0].sys, 's1', 'panes kept');
 db.close();
-assert.equal(store.load(store.open(v2)).systems[0].lists.m1.nodes.length, 2, 'opening a migrated db again changes nothing');
+assert.equal(store.load(store.open(v2)).systems[0].nodes.length, 2, 'opening a migrated db again changes nothing');
+
+// schema 3: one WBS list per milestone; the current one becomes the WBS
+const v3 = path.join(dir, 'v3.db');
+old = new DatabaseSync(v3);
+old.exec(`create table meta(key text primary key, value text not null);
+  create table systems(id text primary key, pos integer not null, name text not null);
+  create table nodes(system_id text not null, ms_id text not null, id text not null, pos integer not null, parent_id text not null, type text not null, name text not null, note text, primary key(system_id, ms_id, id));
+  create table baselines(system_id text not null, ms_id text not null, rev integer not null, pos integer not null, date text not null, note text, primary key(system_id, ms_id, rev));
+  create table baseline_nodes(system_id text not null, ms_id text not null, rev integer not null, pos integer not null, id text not null, parent_id text not null, type text not null, name text not null, note text, primary key(system_id, ms_id, rev, pos));
+  insert into meta values('schema','3'), ('milestones','[{"id":"m1","name":"Milestone 1"}]'), ('cur','"m1"'), ('panes','[]'), ('tab','"wbs"'), ('fp','0');
+  insert into systems values('s1',0,'Sys');
+  insert into nodes values('s1','m1','w1',0,'','w','Root',null);`);
+old.close();
+const v3b = path.join(dir, 'v3b.db');
+fs.copyFileSync(v3, v3b); // copy before the first open migrates it
+db = store.open(v3);
+const got3 = store.load(db);
+assert.deepEqual(got3.systems[0].nodes, [{ id: 'w1', p: '', t: 'w', name: 'Root' }], 'schema-3 current list becomes the WBS');
+assert.equal(got3.cur, undefined, 'the milestone pointer is gone');
+assert.deepEqual(got3.milestones, [{ id: 'm1', name: 'Milestone 1' }], 'milestones kept');
+db.close();
+
+old = new DatabaseSync(v3b);
+old.exec(`insert into nodes values('s1','m2','w9',0,'','w','Other milestone',null);`);
+old.close();
+assert.throws(() => store.open(v3b), /Migration refused/, 'other milestones with rows block the migration');
 
 const bad = path.join(dir, 'bad.db');
 old = new DatabaseSync(bad);
