@@ -1,5 +1,5 @@
 // Run: node test.js
-const assert = require('assert'), { info, ok, diff, validate } = require('./logic.js');
+const assert = require('assert'), { info, ok, diff, validate, toCsv } = require('./logic.js');
 const N = (id, p, t, name = id) => ({ id, p, t, name });
 let nodes = [], par = '';
 for (let i = 1; i <= 6; i++) { nodes.push(N('w' + i, par, 'w')); par = 'w' + i; }
@@ -136,4 +136,6 @@ old.prepare('insert into state values(1,?)').run(JSON.stringify({ systems: [{ id
 old.close();
 assert.throws(() => store.open(bad), /Migration refused/, 'invalid blob is refused, not migrated');
 fs.rmSync(dir, { recursive: true, force: true });
+// CSV export
+assert.equal(toCsv([['a', 'b,c', 'say "hi"'], ['line\nbreak', null, 3]]), '\uFEFFa,"b,c","say ""hi"""\r\n"line\nbreak",,3\r\n', 'CSV quoting, nulls and BOM');
 console.log('all tests passed');
