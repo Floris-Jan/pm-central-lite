@@ -243,5 +243,149 @@ const A = (id, extra = '') => `({dataset:{id:${JSON.stringify(id)}${extra}}, clo
     assert(p.host.alerts.some(m => m.includes('changed outside the app')), 'alert shown');
     assert.equal(p.ev('S.systems[0].name'), 'Renamed outside');
   });
+  // ---- Fixes from the bug review (ERROR_LOG #25-#53) ----
+  const tick = () => new Promise(r => setImmediate(r));
+  const sysJSON = name => JSON.stringify({ milestones: [], systems: [{ id: 's1', name, nodes: [], baselines: [] }], panes: [{}], tab: 'wbs' });
+
+  await run('card: an Esc after an earlier Save does not save (#25)', async () => {
+    const p = await loadPage({ loaded: sample() });
+    p.ev("openCard(S.panes[0], S.systems[0].nodes.find(n=>n.id==='d1'))");
+    p.setVal('cname', 'First'); p.closeCard('save');
+    await tick();
+    const n = p.host.saves.length;
+    p.ev("openCard(S.panes[0], S.systems[0].nodes.find(n=>n.id==='d1'))");
+    p.setVal('cname', 'Typed');
+    (p.card().listeners.close || []).forEach(f => f()); // Esc: the dialog closes and returnValue is left as it was
+    await tick();
+    assert.equal(p.host.saves.length, n, 'no save on Esc');
+    assert.equal(p.state().systems[0].nodes.find(x => x.id === 'd1').name, 'First');
+  });
+  await run('startup with a validation problem writes nothing back (#27)', async () => {
+    const bad = JSON.stringify({ milestones: [], systems: [{ id: 's1', name: 'Sys', nodes: [{ id: 'o', p: 'missing', t: 'w', name: 'Orphan' }], baselines: [] }], panes: [{ sys: 's1', collapsed: {}, sel: null }], tab: 'wbs' });
+    const p = await loadPage({ loaded: bad });
+    assert.equal(p.host.alerts.length, 1, 'alert shown');
+    assert.equal(p.host.saves.length, 0, 'no save at startup');
+    assert.equal(p.state().systems[0].nodes[0].p, 'missing', 'data kept as loaded');
+  });
+  await run('startup: a state without tab or panes still renders (#28)', async () => {
+    const p = await loadPage({ loaded: sysJSON('Sys') });
+    assert.equal(p.ev('S.tab'), 'wbs');
+    assert.equal(p.state().panes.length, 1);
+    assert(p.els['#main'].innerHTML.includes('class="pane"'), 'a pane is drawn');
+    const q = await loadPage({ loaded: JSON.stringify({ milestones: [], systems: [{ id: 's1', name: 'Sys', nodes: [], baselines: [] }], panes: [{ sys: 's1' }], tab: 'zzz' }) });
+    assert.equal(q.ev('S.tab'), 'wbs', 'an invalid tab falls back');
+    assert(q.els['#main'].innerHTML.includes('class="pane"'), 'and still renders');
+  });
+  await run('summary panel: a deliverable on a deleted milestone is counted in an Unknown milestone group (#33)', async () => {
+    const p = await loadPage({ loaded: sample() });
+    p.ev("S.systems[0].nodes.find(n=>n.id==='d2').ms='gone'");
+    const h = sumHTML(p, 'w1');
+    assert(h.includes('2 deliverables'), 'heading counts both');
+    assert(h.includes('<b>Unknown milestone</b> 1'), 'the orphan has its own group');
+    assert.equal((h.match(/<li>/g) || []).length, 2, 'both listed');
+  });
+  await run('save reply older than an outside reload does not overtake it (#39)', async () => {
+    let hold = false; const pending = [];
+    const p = await loadPage({ loaded: sample(), saveResult: q => (hold ? new Promise(r => pending.push(r)) : { ok: true, json: q.json }) });
+    hold = true;
+    p.ev("add(S.panes[0], '', 'w', null)"); // in flight, based on the sample
+    const B2 = JSON.parse(sample()); B2.systems[0].nodes.push({ id: 'z1', p: '', t: 'w', name: 'From outside' });
+    const disk2 = JSON.stringify(B2);
+    p.host.reload(disk2); // the outside edit lands while the save is in flight
+    hold = false;
+    pending[0]({ ok: true, json: 'stale' }); // the reply to the older save arrives late
+    await tick(); await tick();
+    assert.equal(p.host.saves.at(-1).base, disk2, 'the next save is based on disk, not on the stale reply');
+  });
+  await run('Show filter: a selected item the filter hides is deselected, and Delete does not touch it (#40)', async () => {
+    const p = await loadPage({ loaded: sample() });
+    const msf = v => p.fire('change', { target: { dataset: { act: 'msf' }, value: v, closest: () => ({ dataset: { pane: '0' } }) } });
+    p.ev("S.panes[0].sel = 'd2'"); msf('m2');
+    assert.equal(p.ev('S.panes[0].sel'), null, 'hidden selection cleared');
+    await p.ev(`run('rm', ${A('')})`);
+    assert.equal(p.host.confirms.length, 0, 'nothing to delete');
+    assert.equal(p.ev('S.systems[0].nodes.length'), 6);
+    p.ev("S.panes[0].sel = 'd3'"); msf('m2');
+    assert.equal(p.ev('S.panes[0].sel'), 'd3', 'a visible selection stays');
+    await p.ev(`run('rm', ${A('')})`);
+    assert.equal(p.host.confirms.length, 1, 'a visible item asks first');
+    assert.equal(p.ev('S.systems[0].nodes.length'), 5);
+  });
+  await run('undo of adding a milestone resets a Show filter that named it (#43)', async () => {
+    const p = await loadPage({ loaded: sample() });
+    p.ev("S.milestones.push({id:'m9', name:'Extra'}); commit(); S.panes[0].msf = 'm9'");
+    p.ev('undo()');
+    assert.equal(p.ev('S.panes[0].msf'), '');
+  });
+  await run('outside change while typing in a milestone text box does not re-render (#45)', async () => {
+    const p = await loadPage({ loaded: sample() });
+    p.els['#main'].innerHTML = 'MARK';
+    p.ctx.document.activeElement = { tagName: 'TEXTAREA' };
+    p.host.reload(sample());
+    assert.equal(p.els['#main'].innerHTML, 'MARK', 'not re-rendered');
+    p.ctx.document.activeElement = { tagName: 'BODY' };
+    p.host.reload(sample());
+    assert.notEqual(p.els['#main'].innerHTML, 'MARK', 're-rendered when no field has focus');
+  });
+  await run('deliverable ✕ asks first, and Cancel keeps it (#46)', async () => {
+    const p = await loadPage({ loaded: sample() });
+    p.host.confirmAnswer = false;
+    await p.ev(`run('rmd', ${A('d2')})`);
+    assert.equal(p.host.confirms.length, 1, 'asked');
+    assert.equal(p.ev('S.systems[0].nodes.length'), 6, 'cancel keeps it');
+    p.host.confirmAnswer = true;
+    await p.ev(`run('rmd', ${A('d2')})`);
+    assert.equal(p.ev('S.systems[0].nodes.length'), 5);
+  });
+  await run('rename system: an outside reload during the dialog keeps the rename (#47)', async () => {
+    const p = await loadPage({ loaded: sample() });
+    const pending = p.ev(`run('rensys', ${A('')})`);
+    const other = JSON.parse(sample()); other.systems[0].name = 'Outside';
+    p.host.reload(JSON.stringify(other));
+    p.ev("$('#di').value = 'Renamed'; dlg.returnValue = 'ok'; dlg.onclose()");
+    await pending;
+    assert.equal(p.ev('S.systems[0].name'), 'Renamed');
+  });
+  await run('a page with no systems gets System 1 at startup and after an outside reload (#48)', async () => {
+    const p = await loadPage({ loaded: JSON.stringify({ milestones: [], systems: [], panes: [{}], tab: 'wbs' }) });
+    assert.equal(p.state().systems[0].name, 'System 1');
+    p.host.reload(JSON.stringify({ milestones: [], systems: [], panes: [{}], tab: 'wbs' }));
+    assert.equal(p.state().systems.length, 1);
+    assert(p.els['#main'].innerHTML.includes('System 1'), 'the pane draws');
+  });
+  await run('Ctrl+Z is ignored on a button or inside the card (#49)', async () => {
+    const p = await loadPage({ loaded: sample() });
+    p.ev("add(S.panes[0], '', 'w', null)");
+    const key = { key: 'z', ctrlKey: true, metaKey: false, shiftKey: false, preventDefault() {} };
+    p.fire('keydown', { ...key, target: { tagName: 'BUTTON', classList: { contains: () => false }, closest: () => null } });
+    assert.equal(p.ev('S.systems[0].nodes.length'), 7, 'a button keeps its own keys');
+    p.fire('keydown', { ...key, target: { tagName: 'DIV', classList: { contains: () => false }, closest: sel => (sel === '#card' ? {} : null) } });
+    assert.equal(p.ev('S.systems[0].nodes.length'), 7, 'inside the card');
+  });
+  await run('a file dropped on the window is prevented, other drags are not (#52)', async () => {
+    const p = await loadPage({ loaded: sample() });
+    const target = { closest: () => null }, out = [];
+    p.fire('dragover', { target, dataTransfer: { types: ['Files'] }, preventDefault() { out.push('over'); } });
+    p.fire('drop', { target, dataTransfer: { types: ['Files'] }, preventDefault() { out.push('drop'); } });
+    assert.deepEqual(out, ['over', 'drop']);
+    p.fire('drop', { target, dataTransfer: { types: ['text/plain'] }, preventDefault() { out.push('text'); } });
+    assert.equal(out.length, 2, 'non-file drops are left alone');
+  });
+  await run('a rejected save drops the queued save and reports the edits as not saved (#53)', async () => {
+    const disk = JSON.parse(sample()); disk.systems[0].name = 'Outside';
+    let hold = false; const pending = [];
+    const p = await loadPage({ loaded: sample(), saveResult: q => (hold ? new Promise(r => pending.push(r)) : { ok: true, json: q.json }) });
+    hold = true;
+    p.ev("add(S.panes[0], '', 'w', null)"); // save 1 in flight
+    p.ev("S.systems[0].name = 'Edited while saving'; commit()"); // queued behind it
+    const n = p.host.saves.length;
+    pending[0]({ ok: false, json: JSON.stringify(disk) });
+    await tick(); await tick();
+    assert.equal(p.host.saves.length, n, 'the queued save did not run');
+    assert(p.host.alerts.some(m => m.includes('was not saved')), 'alert says the edits were not saved');
+    assert.equal(p.ev('S.systems[0].name'), 'Outside', 'the view is the disk data');
+    assert.equal(p.ev('S.systems[0].nodes.length'), 6);
+  });
+
   finish();
 })();
