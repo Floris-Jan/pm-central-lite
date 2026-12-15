@@ -1,8 +1,12 @@
 # PM-Central Lite
 
-Electron app (index.html + main.js + preload.js). Single-user, local. Data = normalized SQLite tables (schema 3)
+Electron app (index.html + main.js + preload.js). Single-user, local. Data = normalized SQLite tables (schema 4)
 in `pmcl.db` (OS app-data folder, `pm-central-lite/`). `store.js` maps them to the state object below. Do not touch the db directly; use `cli.js`.
-For a dev run on a copy of the data, set `PMCL_DATA=<folder>` (both the app and `cli.js` honor it).
+Two data sets, kept apart so code work and live work never overlap:
+- **Live** = `pm-central-lite/` (the installed app and `cli.js`). Only the live app and `cli.js` change it.
+- **Dev** = `pm-central-lite-dev/` (`npm start`). Made once, as a copy of live, on the first dev run. Dev never writes to live. To refresh dev from live, delete the dev folder and run `npm start` again.
+- `PMCL_DATA=<folder>` overrides either (the app and `cli.js` both honour it).
+Working in the live app while developing: code changes go on a branch and ship only when the user agrees (ship = merge, tag, install, which closes the live app), so tell the live user before shipping.
 
 ## Operating the data
 1. `node cli.js get > /tmp/state.json`  (always read first, the user may have edited in the app)
@@ -10,9 +14,9 @@ For a dev run on a copy of the data, set `PMCL_DATA=<folder>` (both the app and 
 3. `node cli.js set < /tmp/state.json`  (the running app reloads automatically)
 
 ## State shape
-`{milestones:[{id,name}], cur, systems:[{id,name,lists:{[milestoneId]:{nodes:[Node],baselines:[{rev,date,note,nodes:[Node]}]}}}], panes, tab}` — leave `panes`/`tab` alone.
-`cur` is the milestone the app shows. Every system has a full WBS + deliverables list and its own baselines for every milestone; edit the list for the milestone you mean (`cur` by default).
-Node = `{id, p, t, name, note?}`: `p` = parent id (`''` = system root), `t` = `'w'` WBS element or `'d'` deliverable.
+`{milestones:[{id,name}], systems:[{id,name,nodes:[Node],baselines:[{rev,date,note,nodes:[Node]}]}], panes, tab}` — leave `panes`/`tab` alone.
+Milestones are global (Milestones tab). One WBS per system; all deliverables are in it. A deliverable carries its milestones as `ms: [milestoneId, ...]` (omit when none). Milestone ids must exist in `milestones`.
+Node = `{id, p, t, name, note?, ms?}`: `p` = parent id (`''` = system root), `t` = `'w'` WBS element or `'d'` deliverable.
 - Array order = sibling order. Codes (1, 1.1, ...) and levels are derived, never stored.
 - Rules: WBS max 6 levels deep; deliverables (`t:'d'`, always L7) can hang off any WBS node or the root and have no children; WBS nodes can't be children of deliverables.
 - ids: unique 7-char alphanumeric strings.
