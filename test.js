@@ -1,5 +1,5 @@
 // Run: node test.js
-const assert = require('assert'), { info, dfs, ok, diff, changesOf, pendingOf, validate, toCsv, stampChanged } = require('./logic.js');
+const assert = require('assert'), { info, dfs, ok, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges } = require('./logic.js');
 const N = (id, p, t, name = id) => ({ id, p, t, name });
 let nodes = [], par = '';
 for (let i = 1; i <= 6; i++) { nodes.push(N('w' + i, par, 'w')); par = 'w' + i; }
@@ -24,7 +24,10 @@ assert(d.reo.some(n => n.id === 'c'), 'reorder detected');
 assert.deepEqual(validate({ systems: [{ name: 'S', nodes: nodes.concat(withD.slice(6)) }] }), []);
 assert(validate({ systems: [{ name: 'S', nodes: [N('o', 'missing', 'w')] }] }).length, 'orphan flagged');
 assert(validate({ systems: [{ name: 'S', nodes: [N('o', '', 'w'), N('o', '', 'w')] }] }).length, 'duplicate id flagged');
-assert(validate({ systems: [{ name: 'S', nodes: [{ ...N('d', '', 'd'), ms: 'm1' }] }] }).length === 0, 'a milestone on a deliverable is fine');
+const MSS = [{ id: 'm1', name: 'M' }];
+assert.deepEqual(validate({ milestones: MSS, systems: [{ name: 'S', nodes: [{ ...N('d', '', 'd'), ms: 'm1' }] }] }), [], 'a milestone on a deliverable is fine');
+assert(validate({ milestones: MSS, systems: [{ name: 'S', nodes: [{ ...N('d', '', 'd'), ms: 'gone' }] }] }).some(m => /milestone that does not exist/.test(m)), 'dangling milestone tag flagged (#30)');
+assert(validate({ systems: [{ name: 'S', nodes: [{ ...N('d', '', 'd'), ms: 'm1' }] }] }).length === 1, 'a tag with no milestone list is flagged');
 
 
 // Change log (changesOf / pendingOf): every kind of change, with old/new values; `at` kept while a change is unchanged
@@ -342,6 +345,9 @@ assert.throws(() => store.open(bad), /Migration refused/, 'invalid blob is refus
 fs.rmSync(dir, { recursive: true, force: true });
 // CSV export
 assert.equal(toCsv([['a', 'b,c', 'say "hi"'], ['line\nbreak', null, 3]]), '\uFEFFa,"b,c","say ""hi"""\r\n"line\nbreak",,3\r\n', 'CSV quoting, nulls and BOM');
+// formula-looking cells are neutralised (#51); quoting still applies; an ordinary negative number is neutralised too (accepted)
+assert.equal(toCsv([['=HYPERLINK("x")', '+1', '-5', '@a', '\tb', 'ok']]), '\uFEFF"\'=HYPERLINK(""x"")",\'+1,\'-5,\'@a,\'\tb,ok\r\n', 'formula cells get a leading apostrophe');
+assert.equal(toCsv([['plain', 'a=b', 5]]), '\uFEFFplain,a=b,5\r\n', 'a cell that only contains = is left alone');
 // an older database is not migrated when migration is not allowed (#20); nothing is written
 {
   const ndir = fs.mkdtempSync(path.join(os.tmpdir(), "pmcl-noMig-"));
@@ -367,5 +373,93 @@ fs.rmSync(dir, { recursive: true, force: true });
   const stale = cli(["set"], JSON.stringify(old)); assert.equal(stale.status, 1, "stale file refused"); assert(/changed after your get/.test(stale.stderr), stale.stderr);
   assert.equal(cli(["set"], JSON.stringify({ ...old, _base: undefined })).status, 1, "file without a base refused");
   fs.rmSync(cdir, { recursive: true, force: true });
+}
+// validate(): baselines, milestone references, schema-5 deliverable fields, zero systems, missing lists (#30, #41, #48, #57)
+{
+  const one = (nodes, extra = {}) => ({ milestones: MSS, systems: [{ name: 'S', nodes, baselines: [], ...extra }] });
+  const has = (S, re) => validate(S).some(m => re.test(m));
+  assert.deepEqual(validate({ milestones: MSS, systems: [] }), ['state needs at least one system'], 'zero systems is refused (#48)');
+  assert(has({ systems: [{ name: 'S', baselines: [] }] }, /no nodes list/), 'a system with no nodes list is reported, not thrown (#57)');
+  assert(has({ systems: [{ name: 'S', nodes: [], baselines: 'x' }] }, /baselines is not a list/), 'baselines that are not a list are reported');
+  const bl = nodes => one([N('w', '', 'w')], { baselines: [{ rev: 1, date: 'x', nodes }] });
+  assert(has(bl([{ id: 'x', p: '', t: 'q', name: 'X' }]), /baseline 1: "X" has a bad type/), 'baseline: bad node type (#30)');
+  assert(has(bl([N('a', 'missing', 'w')]), /baseline 1: "a" has a missing parent/), 'baseline: orphan');
+  assert(has(bl([N('a', 'b', 'w'), N('b', 'a', 'w')]), /cycle/), 'baseline: cycle');
+  assert(has(bl([N('d', '', 'd'), N('w', 'd', 'w')]), /under a deliverable/), 'baseline: WBS under a deliverable');
+  assert(has(bl([N('a', '', 'w'), N('a', '', 'w')]), /duplicate id/), 'baseline: duplicate id');
+  assert(has(one([N('w', '', 'w')], { baselines: [{ rev: 1, date: 'x' }] }), /a baseline has no nodes list/), 'baseline without nodes');
+  assert.deepEqual(validate(bl([{ ...N('d', '', 'd'), ms: 'gone' }])), [], 'baseline milestone tags are history and are not checked');
+  const dl = props => validate(one([{ ...N('d', '', 'd'), ...props }]));
+  assert(dl({ status: 'Bogus' }).some(m => /bad status/.test(m)), 'an unlisted status is refused (#41)');
+  assert.deepEqual(dl({ status: 'On hold', plannedStart: '2028-02-29', evmFinish: '2027-12-31' }), [], 'listed status and real dates pass (2028 is a leap year)');
+  assert(dl({ plannedStart: '2027-02-30' }).some(m => /bad date/.test(m)), 'an impossible date is refused');
+  assert(dl({ plannedStart: '2027-13-45' }).some(m => /bad date/.test(m)), 'an out-of-range month is refused, not thrown');
+  assert(dl({ plannedStart: '5 Jan 2027' }).some(m => /bad date/.test(m)), 'a date that is not YYYY-MM-DD is refused');
+  assert.deepEqual(dl({ status: '', plannedStart: '', evmStart: undefined }), [], 'blank or absent fields pass');
+  assert(validate(one([{ ...N('w', '', 'w'), cam: 5 }])).some(m => /not text/.test(m)), 'a non-text extra field is refused (#41)');
+  assert(validate(one([{ ...N('d', '', 'd'), manager: null }])).some(m => /not text/.test(m)), 'a null extra field is refused');
+  assert(has(one([{ ...N('d', '', 'd'), ms: 'gone' }]), /milestone that does not exist/), 'a dangling tag in the WBS is refused (#30)');
+}
+// keepChanges (cli.js set, #42): a file without change lists keeps the stored approved changes; a list in the file wins
+{
+  const stored = [{ id: 's', changes: [{ item: 'p' }], baselines: [{ rev: 1, changes: [{ item: 'x' }] }, { rev: 2, changes: [{ item: 'y' }] }] }];
+  const file = { systems: [{ id: 's', name: 'S', nodes: [N('x', '', 'w')], baselines: [{ rev: 1, nodes: [] }, { rev: 2, nodes: [] }] }] };
+  keepChanges(file, stored, 'T');
+  assert.deepEqual(file.systems[0].baselines.map(b => b.changes), [[{ item: 'x' }], [{ item: 'y' }]], 'approved changes kept by rev');
+  assert.deepEqual(file.systems[0].changes.map(c => [c.kind, c.item]), [['added', 'x']], 'pending log recomputed from the data');
+  const kept = { systems: [{ id: 's', name: 'S', nodes: [], baselines: [{ rev: 1, nodes: [], changes: [] }], changes: [] }] };
+  keepChanges(kept, stored, 'T');
+  assert.deepEqual(kept.systems[0].baselines[0].changes, [], 'a list in the file (even empty) replaces the stored one');
+  const fresh = { systems: [{ id: 'new', name: 'N', nodes: [], baselines: [{ rev: 1, nodes: [] }] }] };
+  keepChanges(fresh, stored, 'T');
+  assert.deepEqual([fresh.systems[0].baselines[0].changes, fresh.systems[0].changes], [[], []], 'a system not stored before starts empty');
+}
+// store: refused opens change nothing and take no backup (#32, #36, #56)
+{
+  const sdir = fs.mkdtempSync(path.join(os.tmpdir(), 'pmcl-open-'));
+  const future = path.join(sdir, 'future.db');
+  const o = new DatabaseSync(future); o.exec("create table meta(key text primary key, value text not null); insert into meta values('schema','9')"); o.close();
+  const before = fs.readFileSync(future);
+  assert.throws(() => store.open(future), /Unknown database schema 9/);
+  assert.deepEqual(fs.readFileSync(future), before, 'unknown schema: file unchanged');
+  assert(!fs.existsSync(path.join(sdir, 'backups')), 'unknown schema: no backup taken (#32)');
+  const v4 = path.join(sdir, 'v4.db'), o4 = new DatabaseSync(v4); o4.exec("create table meta(key text primary key, value text not null); insert into meta values('schema','4')"); o4.close();
+  const before4 = fs.readFileSync(v4);
+  assert.throws(() => store.open(v4, { allowMigrate: false }), /Migrations run from the live folder/);
+  assert.deepEqual(fs.readFileSync(v4), before4, 'refused migration: file unchanged');
+  assert(!fs.existsSync(path.join(sdir, 'backups')), 'refused migration: no backup taken');
+  const blob = path.join(sdir, 'blob.db'), ob = new DatabaseSync(blob);
+  ob.exec('create table state(id integer primary key, json text)');
+  ob.prepare('insert into state values(1,?)').run(JSON.stringify({ systems: [{ id: 's', name: 'S', nodes: [N('o', 'missing', 'w')], baselines: [] }] }));
+  ob.close();
+  const beforeBlob = fs.readFileSync(blob);
+  assert.throws(() => store.open(blob), /Migration refused, database unchanged/);
+  assert.deepEqual(fs.readFileSync(blob), beforeBlob, 'refused blob: the file is byte-for-byte unchanged (#56)');
+  assert(!fs.existsSync(path.join(sdir, 'backups')), 'refused blob: no backup taken');
+  fs.rmSync(sdir, { recursive: true, force: true });
+}
+// store.saveIf (cli.js set and the app save, #38, #55): a stale base is refused; a second writer cannot commit in the middle
+{
+  const sdir = fs.mkdtempSync(path.join(os.tmpdir(), 'pmcl-saveif-'));
+  const f = path.join(sdir, 'pmcl.db');
+  const a = store.open(f); store.save(a, state());
+  const other = store.open(f);
+  const base = store.fingerprint(store.load(a));
+  const changed = state(); changed.systems[0].nodes[0].name = 'Changed elsewhere';
+  store.save(other, changed);
+  assert.equal(store.saveIf(a, cur => store.fingerprint(cur) === base, () => state()), false, 'stale base refused');
+  assert.equal(store.load(a).systems[0].nodes[0].name, 'Changed elsewhere', 'a refused write changes nothing');
+  const mine = state(); mine.systems[0].nodes[0].name = 'Mine';
+  let blocked = false;
+  assert.equal(store.saveIf(a, () => true, () => { try { store.save(other, changed); } catch (e) { blocked = /locked|busy/i.test(e.message); } return mine; }), true);
+  assert(blocked, 'a second writer cannot commit while the check and write are in progress');
+  assert.equal(store.load(a).systems[0].nodes[0].name, 'Mine', 'the write landed');
+  // a reader is refused while another connection holds an exclusive lock (the case main.js must survive, #50)
+  const holder = new DatabaseSync(f); holder.exec('begin exclusive');
+  assert.throws(() => store.load(a), /locked|busy/i, 'a read during an exclusive lock throws (main.js catches it)');
+  holder.exec('rollback'); holder.close();
+  assert.equal(store.load(a).systems[0].nodes[0].name, 'Mine', 'the read works again after the lock is released');
+  a.close(); other.close();
+  fs.rmSync(sdir, { recursive: true, force: true });
 }
 console.log('all tests passed');
