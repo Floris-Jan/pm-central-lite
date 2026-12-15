@@ -113,20 +113,29 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const newSys = name => ({ id: uid(), name, nodes: [], baselines: [] });
 // Whole state is saved: systems (WBS, deliverables with milestone tags, baselines) and milestones.
-const applyState = j => { const J = JSON.parse(j); S.systems = J.systems; S.milestones = J.milestones || []; refreshChanges(); };
+// A system list is never empty: a page with no systems gets "System 1" (#48)
+const applyState = j => { const J = JSON.parse(j); S.systems = J.systems?.length ? J.systems : [newSys('System 1')]; S.milestones = J.milestones || []; fixFilters(); refreshChanges(); };
+// A Show filter that names a milestone which no longer exists (after an undo or an outside change) goes back to All (#43)
+const fixFilters = () => S.panes.forEach(p => { if (p.msf && p.msf !== 'none' && !S.milestones.some(m => m.id === p.msf)) p.msf = ''; });
 // One save in flight at a time. A save requested meanwhile runs after it, from the latest state and the base the last reply gave.
-let saving = null, again = false;
+let saving = null, again = false, reloads = 0; // reloads counts outside reloads (#39)
+const NOT_SAVED = 'The data was changed outside the app, so your last edit (and any made while it was saving) was not saved. The view is refreshed; please redo them.';
 const save = () => {
   if (saving) { again = true; return saving; }
   saving = doSave().finally(() => { saving = null; if (again) { again = false; save(); } });
   return saving;
 };
 const doSave = () => {
-  const json = JSON.stringify(S), base = synced;
+  const json = JSON.stringify(S), base = synced, gen = reloads;
   return api.save({ json, base }).then(r => {
+    if (gen !== reloads) { // an outside reload came meanwhile and already took disk's data as the view and as synced: this older reply must not overwrite it (#39)
+      if (!r.ok) alert(NOT_SAVED);
+      return;
+    }
     if (r.ok) { synced = r.json; return; } // adopt the stored form, not our own key order
+    again = false; // the queued save would write the replaced state, so drop it; the edits are reported as not saved (#53)
     synced = r.json; applyState(r.json); resetHist(); render(); // changed outside the app meanwhile: take theirs, don't overwrite
-    alert('The data was changed outside the app, so your last edit was not saved. The view is refreshed; please redo it.');
+    alert(NOT_SAVED);
   }, e => alert('Save failed: ' + e));
 };
 // ---- undo / redo: in memory. One step per commit that changes systems or milestones (selection and view are not tracked) ----
@@ -159,7 +168,7 @@ const commit = () => { if (track()) save(); render(); };
 function step(from, to) {
   const prev = from.pop();
   if (prev === undefined) return;
-  to.push(snap()); const [sy, ms] = JSON.parse(prev); S.systems = sy; S.milestones = ms; hist.last = prev; save(); render();
+  to.push(snap()); const [sy, ms] = JSON.parse(prev); S.systems = sy; S.milestones = ms; fixFilters(); hist.last = prev; save(); render();
 }
 const undo = () => step(hist.undo, hist.redo), redo = () => step(hist.redo, hist.undo);
 const sysOf = p => S.systems.find(s => s.id === p.sys) || S.systems[0];
@@ -244,7 +253,9 @@ function summaryHTML(p, s, I) {
   const tn = target ? s.nodes.find(n => n.id === target) : null, ds = [];
   const walk = id => (I.kids[id] || []).forEach(k => { if (k.t === 'd') ds.push(k); else walk(k.id); });
   walk(target);
-  const groups = [{ label: 'Untagged', items: ds.filter(n => !n.ms) }, ...S.milestones.map(m => ({ label: m.name, items: ds.filter(n => n.ms === m.id) }))];
+  const known = new Set(S.milestones.map(m => m.id)), unknown = ds.filter(n => n.ms && !known.has(n.ms)); // a tag on a deleted milestone (#33)
+  const groups = [{ label: 'Untagged', items: ds.filter(n => !n.ms) }, ...S.milestones.map(m => ({ label: m.name, items: ds.filter(n => n.ms === m.id) })),
+    ...(unknown.length ? [{ label: 'Unknown milestone', items: unknown }] : [])];
   const item = n => `<li><a data-act="sel" data-sys="${s.id}" data-id="${n.id}">${I.code[n.id]} ${esc(n.name)}</a></li>`;
   return `<div class="side"><h5>${tn ? `${I.code[target]} ${esc(tn.name)}` : esc(s.name) + ' (system root)'}: ${ds.length} deliverable${ds.length === 1 ? '' : 's'}</h5>
     ${groups.map((g, i) => `<div class="grp ${i === 0 && g.items.length ? 'warn' : ''}"><b>${esc(g.label)}</b> ${g.items.length}${g.items.length ? `<ul>${g.items.map(item).join('')}</ul>` : ''}</div>`).join('')}</div>`;
@@ -477,6 +488,7 @@ function openCard(p, n) {
       <label>Status<select id="c_status"><option value="">(not set)</option>${STATUSES.map(x => `<option ${n.status === x ? "selected" : ""}>${x}</option>`).join("")}</select></label></div>
       <label>Milestone<select id="cms"><option value="">(none)</option>${S.milestones.map(m => `<option value="${m.id}" ${n.ms === m.id ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></label>` + notes + (n.t === "d" ? `<p class="lv" style="margin:6px 0 0">Last updated: ${esc(fmtStamp(n.updated))}</p>` : "");
   card.dataset.sys = s.id; card.dataset.node = n.id;
+  card.returnValue = ''; // a save from an earlier open must not make this Esc save too (#25)
   card.showModal(); $("#cname").select();
 }
 card.addEventListener("close", () => { if (card.returnValue === "save") saveCard(); });
@@ -519,8 +531,8 @@ async function run(act, a) {
     case 'addc': return addChild(p);
     case 'adds': return addSib(p);
     case 'addd': return addDel(p);
-    case 'rm': return p.sel && remove(p, p.sel);
-    case 'rmd': return remove(p, id);
+    case 'rm': { const c = cur(p); return c && showN(p, c) && remove(p, c.id, true); } // a hidden item is not deleted (#40), and always asks (#46)
+    case 'rmd': return remove(p, id, true);
     case 'addd2': {
       const nm = pe.querySelector('.newname').value.trim();
       if (!nm) return;
@@ -550,7 +562,11 @@ async function run(act, a) {
       if (!nm) return;
       S.systems.push(newSys(nm)); p.sys = S.systems.at(-1).id; p.sel = null; break;
     }
-    case 'rensys': { const nm = await ask('Rename system', s.name); if (!nm) return; s.name = nm; break; }
+    case 'rensys': { // the system may have been replaced by an outside reload during the dialog: rename the current one, or none if it is gone (#47)
+      const nm = await ask('Rename system', s.name), now = S.systems.find(x => x.id === s.id);
+      if (!nm || !now) return;
+      now.name = nm; break;
+    }
     case 'delsys':
       if (S.systems.length < 2) return alert('Keep at least one system.');
       if (!confirm(`Delete system “${s.name}” and all its baselines?`)) return;
@@ -589,7 +605,12 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target, pe = t.closest('[data-pane]'), p = pe && S.panes[+pe.dataset.pane];
-  if (t.dataset.act === 'msf') { p.msf = t.value; return commit(); }
+  if (t.dataset.act === 'msf') { // a selected item the new filter hides is deselected, so Delete cannot reach it (#40)
+    p.msf = t.value;
+    const c = cur(p);
+    if (c && !showN(p, c)) p.sel = null;
+    return commit();
+  }
   if (t.dataset.act === 'sys') { p.sys = t.value; p.sel = null; return commit(); }
   if (t.dataset.tagsel !== undefined) { // pick the milestone of the selected deliverable
     const n = cur(p);
@@ -664,9 +685,9 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.classList?.contains('newms')) { e.preventDefault(); run('addms', e.target); }
 });
 
-// Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y redo. Text fields keep their own undo.
+// Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y redo. Text fields keep their own undo; so do buttons and the card (#49).
 document.addEventListener('keydown', e => {
-  if (!(e.metaKey || e.ctrlKey) || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (!(e.metaKey || e.ctrlKey) || /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(e.target.tagName) || e.target.closest?.('#card')) return;
   const k = e.key.toLowerCase();
   if (k === 'z' || k === 'y') { e.preventDefault(); (k === 'y' || e.shiftKey) ? redo() : undo(); }
 });
@@ -701,6 +722,10 @@ document.addEventListener('dragover', e => {
 });
 document.addEventListener('dragleave', clearMarks);
 document.addEventListener('dragend', () => { drag = null; clearMarks(); });
+// A file dropped on the window must not navigate it away (#52). Tree drags are handled above.
+const isFileDrag = e => Array.from(e.dataTransfer?.types || []).includes('Files');
+document.addEventListener('dragover', e => { if (isFileDrag(e)) e.preventDefault(); });
+document.addEventListener('drop', e => { if (isFileDrag(e)) e.preventDefault(); });
 document.addEventListener('drop', e => {
   const t = target(e); if (!t) return;
   e.preventDefault(); clearMarks();
@@ -716,16 +741,22 @@ document.addEventListener('drop', e => {
   synced = loaded;
   S = JSON.parse(loaded || 'null') || { systems: [], milestones: [], panes: [{}], tab: 'wbs' };
   S.milestones ||= [];
+  S.systems ||= [];
   if (!S.systems.length) S.systems.push(newSys('System 1'));
+  if (!S.panes?.length) S.panes = [{}]; // #28
+  if (!['wbs', 'base', 'del', 'ms'].includes(S.tab)) S.tab = 'wbs';
   S.panes.forEach(p => { p.edit = null; p.collapsed ||= {}; p.view ||= 'tree'; p.sys ||= S.systems[0].id; });
   const bad = validate(S);
   if (bad.length) alert('Problems in the saved data (nothing was changed):\n' + bad.slice(0, 8).join('\n'));
   S.panes.forEach(p => p._seen = null);
-  refreshChanges(); track(); save(); render();
+  refreshChanges(); track();
+  if (!bad.length) save(); // with problems the data stays as loaded: nothing is written back (#27)
+  render();
   api.onReload(j => { // outside edit (Claude/cli.js): refresh data, keep UI state
+    reloads++;
     synced = j; applyState(j); resetHist();
     if (JSON.stringify(S.systems) !== JSON.stringify(JSON.parse(j).systems)) save(); // the change log was re-worked from the new data: store it
-    if (!/^(INPUT|SELECT)$/.test(document.activeElement.tagName)) render(); // don't re-render under a field being typed in
+    if (!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) render(); // don't re-render under a field being typed in (milestone text too, #45)
   });
 })();
 </script>
