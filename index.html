@@ -137,16 +137,19 @@ function stampChanged(prevSystems) {
     if (!o || !sameContent(o, n)) n.updated = now;
   }
 }
+// Returns true when the data (systems or milestones) changed.
 function track() {
-  let j = snap();
+  let j = snap(), changed = false;
   if (hist.last !== null && j !== hist.last) {
     stampChanged(JSON.parse(hist.last)[0]);
-    j = snap();
+    j = snap(); changed = true;
     hist.undo.push(hist.last); if (hist.undo.length > 100) hist.undo.shift(); hist.redo = [];
   }
   hist.last = j;
+  return changed;
 }
-const commit = () => { track(); save(); render(); };
+// Saves only when the data changed. Selection and view changes just redraw (pane state is saved with the next data change).
+const commit = () => { if (track()) save(); render(); };
 function step(from, to) {
   const prev = from.pop();
   if (prev === undefined) return;
@@ -382,7 +385,7 @@ document.addEventListener("mouseup", () => {
   p.colw = p.colw || SHEET_W.slice();
   p.colw[colDrag.i] = Math.round(colDrag.w);
   colDrag = null;
-  commit();
+  save(); render();
 });
 // Cards grouped under each level-2 element. Deliverables above level 2 group under their L1 element (or the system root).
 function listHTML(s, I, ds) {
@@ -680,7 +683,7 @@ document.addEventListener('drop', e => {
   const bad = validate(S);
   if (bad.length) alert('Problems in the saved data (nothing was changed):\n' + bad.slice(0, 8).join('\n'));
   S.panes.forEach(p => p._seen = null);
-  commit();
+  track(); save(); render();
   api.onReload(j => { synced = j; applyState(j); resetHist(); if (!/^(INPUT|SELECT)$/.test(document.activeElement.tagName)) render(); }); // don't re-render under a field being typed in // outside edit (Claude/cli.js): refresh data, keep UI state
 })();
 </script>
