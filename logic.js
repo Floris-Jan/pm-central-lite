@@ -42,6 +42,38 @@ function diff(a, b) {
   };
 }
 
+// Change log: one entry per change between baseline nodes (a) and current nodes (b). Entry = {at, item, code, name, kind, field, old, new}.
+// kind: added | removed | moved (field 'parent') | reordered (field 'order') | changed (field = the node key, e.g. 'name', 'plannedStart', 'ms').
+// old/new are display text, null when empty. `at` is kept from prev while the same change (item, kind, field, old, new) is still there;
+// otherwise it is now. `updated` (the deliverable stamp) and `id` are not changes.
+const CHG_SKIP = new Set(['id', 'p', 'updated']);
+const blankV = v => (v === undefined || v === null || v === '' ? null : typeof v === 'string' ? v : JSON.stringify(v));
+function changesOf(a, b, prev = [], now = '') {
+  const d = diff(a, b), { A, B, IA, IB } = d, out = [];
+  const lab = (I, M, id) => (id ? `${I.code[id]} ${M[id].name}` : '(system root)');
+  const put = (n, code, kind, field, old, nw) => out.push({ item: n.id, code, name: n.name ?? '', kind, field, old, new: nw });
+  d.added.forEach(n => put(n, IB.code[n.id], 'added', null, null, null));
+  d.removed.forEach(n => put(n, IA.code[n.id], 'removed', null, null, null));
+  d.mov.forEach(n => put(n, IB.code[n.id], 'moved', 'parent', lab(IA, A, A[n.id].p), lab(IB, B, n.p)));
+  const pos = (I, id, pid) => (I.kids[pid] || []).findIndex(x => x.id === id) + 1;
+  d.reo.forEach(n => put(n, IB.code[n.id], 'reordered', 'order', `position ${pos(IA, n.id, n.p)}`, `position ${pos(IB, n.id, n.p)}`));
+  for (const n of b) {
+    const o = A[n.id];
+    if (!o) continue;
+    for (const k of new Set([...Object.keys(o), ...Object.keys(n)])) {
+      if (CHG_SKIP.has(k) || blankV(o[k]) === blankV(n[k])) continue;
+      put(n, IB.code[n.id], 'changed', k, blankV(o[k]), blankV(n[k]));
+    }
+  }
+  const was = new Map(prev.map(e => [[e.item, e.kind, e.field].join('|'), e]));
+  return out.map(e => {
+    const o = was.get([e.item, e.kind, e.field].join('|'));
+    return { at: o && o.old === e.old && o.new === e.new ? o.at : now, ...e };
+  });
+}
+// The pending change log of one system: changes since its last baseline (none before the first baseline).
+const pendingOf = (sys, now = '') => { const last = sys.baselines.at(-1); return last ? changesOf(last.nodes, sys.nodes, sys.changes || [], now) : []; };
+
 // Returns a list of problems (empty = ok)
 function validate(S) {
   const bad = [];
@@ -69,4 +101,4 @@ function toCsv(rows) {
   const cell = v => { const s = v == null ? '' : String(v); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   return '\uFEFF' + rows.map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
 }
-if (typeof module !== 'undefined') module.exports = { info, dfs, ok, diff, validate, toCsv };
+if (typeof module !== 'undefined') module.exports = { info, dfs, ok, diff, changesOf, pendingOf, validate, toCsv };

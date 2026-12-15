@@ -1,5 +1,5 @@
 // Run: node test.js
-const assert = require('assert'), { info, ok, diff, validate, toCsv } = require('./logic.js');
+const assert = require('assert'), { info, ok, diff, changesOf, pendingOf, validate, toCsv } = require('./logic.js');
 const N = (id, p, t, name = id) => ({ id, p, t, name });
 let nodes = [], par = '';
 for (let i = 1; i <= 6; i++) { nodes.push(N('w' + i, par, 'w')); par = 'w' + i; }
@@ -25,6 +25,46 @@ assert.deepEqual(validate({ systems: [{ name: 'S', nodes: nodes.concat(withD.sli
 assert(validate({ systems: [{ name: 'S', nodes: [N('o', 'missing', 'w')] }] }).length, 'orphan flagged');
 assert(validate({ systems: [{ name: 'S', nodes: [N('o', '', 'w'), N('o', '', 'w')] }] }).length, 'duplicate id flagged');
 assert(validate({ systems: [{ name: 'S', nodes: [{ ...N('d', '', 'd'), ms: 'm1' }] }] }).length === 0, 'a milestone on a deliverable is fine');
+
+
+// Change log (changesOf / pendingOf): every kind of change, with old/new values; `at` kept while a change is unchanged
+const base = [N('w', '', 'w', 'Root'), N('x', '', 'w', 'Other'), { ...N('d1', 'w', 'd', 'Deliv'), manager: 'Ann', plannedStart: '2027-01-05', note: '' }, N('d2', 'w', 'd', 'Second')];
+const cur = [
+  { ...N('w', '', 'w', 'Root'), cam: 'Bo' },
+  N('x', '', 'w', 'Other'),
+  { ...N('d1', 'x', 'd', 'Deliv 1'), manager: 'Cy', updated: '2030' }, // renamed, moved, owner changed, date removed, stamp ignored
+  N('d2', 'w', 'd', 'Second'),
+  N('n', 'w', 'd', 'New one'),
+];
+const cl = changesOf(base, cur, [], 'T1');
+assert.deepEqual(cl.map(e => [e.kind, e.item, e.field, e.old, e.new]), [
+  ['added', 'n', null, null, null],
+  ['moved', 'd1', 'parent', '1 Root', '2 Other'],
+  ['changed', 'w', 'cam', null, 'Bo'],
+  ['changed', 'd1', 'name', 'Deliv', 'Deliv 1'],
+  ['changed', 'd1', 'manager', 'Ann', 'Cy'],
+  ['changed', 'd1', 'plannedStart', '2027-01-05', null],
+], 'every kind of change is listed; blank and absent values are the same');
+assert.equal(cl.find(e => e.kind === 'moved').code, '2.1', 'code is the current code');
+assert(cl.every(e => e.at === 'T1'), 'new changes get the time');
+// a reorder is its own change
+const r1 = changesOf([N('a', '', 'w'), N('b', '', 'w'), N('c', '', 'w')], [N('c', '', 'w'), N('b', '', 'w'), N('a', '', 'w')]);
+assert(r1.some(e => e.kind === 'reordered' && e.item === 'c' && e.old === 'position 3' && e.new === 'position 1'), 'reorder with positions');
+// unchanged changes keep their time; a change whose new value moved gets the new time
+const again = changesOf(base, cur, cl, 'T2');
+assert.deepEqual(again.map(e => e.at), ['T1', 'T1', 'T1', 'T1', 'T1', 'T1'], 'unchanged changes keep their time');
+const cur2 = cur.map(n => (n.id === 'd1' ? { ...n, manager: 'Dee' } : n));
+const moved2 = changesOf(base, cur2, cl, 'T3');
+assert.equal(moved2.find(e => e.field === 'manager').at, 'T3', 'a change whose new value changed gets the new time');
+assert.equal(moved2.find(e => e.field === 'name').at, 'T1', 'other changes keep their time');
+// reverting leaves no change
+assert.deepEqual(changesOf(base, base.map(n => ({ ...n }))), [], 'no change, no entries');
+// removed items get the baseline code and name
+const rem = changesOf(base, base.filter(n => n.id !== 'd2'));
+assert.deepEqual([rem[0].kind, rem[0].code, rem[0].name], ['removed', '1.2', 'Second'], 'removed: baseline code and name');
+// pendingOf: nothing before the first baseline, else the changes since the last one
+assert.deepEqual(pendingOf({ nodes: cur, baselines: [] }, 'T'), [], 'no baseline, no pending changes');
+assert.equal(pendingOf({ nodes: cur, baselines: [{ rev: 1, nodes: base }] }, 'T').length, cl.length, 'pending = changes since the last baseline');
 
 // Storage (store.js)
 const os = require('os'), fs = require('fs'), path = require('path'), { DatabaseSync } = require('node:sqlite'), store = require('./store.js');
