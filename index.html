@@ -123,10 +123,10 @@ const sysOf = p => S.systems.find(s => s.id === p.sys) || S.systems[0];
 // Array order = sibling order. Codes/levels are derived, never stored, and always come from the full list,
 // so hiding deliverables with the Show filter never renumbers anything.
 // Show filter (per pane): '' = all deliverables, 'none' = untagged, or a milestone id. WBS elements always show.
-const showN = (p, n) => n.t === 'w' || !p.msf || (p.msf === 'none' ? !(n.ms && n.ms.length) : !!(n.ms && n.ms.includes(p.msf)));
+const showN = (p, n) => n.t === 'w' || !p.msf || (p.msf === 'none' ? !n.ms : n.ms === p.msf);
 const visible = (p, I) => { const o = [], w = (pid, d) => (I.kids[pid] || []).forEach(n => { if (!showN(p, n)) return; o.push([n, d]); if (!p.collapsed[n.id]) w(n.id, d + 1); }); w('', 0); return o; };
 const msName = id => id === 'none' ? 'Untagged' : (S.milestones.find(m => m.id === id)?.name ?? '(deleted milestone)');
-const tagChips = n => (n.ms || []).map(id => `<span class="bd ms">${esc(msName(id))}</span>`).join('');
+const tagChips = n => n.ms ? `<span class="bd ms">${esc(msName(n.ms))}</span>` : '';
 
 const NO = 'Not allowed: WBS is max 6 levels (use a deliverable for L7), and deliverables cannot have children.';
 
@@ -199,7 +199,7 @@ function summaryHTML(p, s, I) {
   const tn = target ? s.nodes.find(n => n.id === target) : null, ds = [];
   const walk = id => (I.kids[id] || []).forEach(k => { if (k.t === 'd') ds.push(k); else walk(k.id); });
   walk(target);
-  const groups = [{ label: 'Untagged', items: ds.filter(n => !(n.ms && n.ms.length)) }, ...S.milestones.map(m => ({ label: m.name, items: ds.filter(n => (n.ms || []).includes(m.id)) }))];
+  const groups = [{ label: 'Untagged', items: ds.filter(n => !n.ms) }, ...S.milestones.map(m => ({ label: m.name, items: ds.filter(n => n.ms === m.id) }))];
   const item = n => `<li><a data-act="sel" data-sys="${s.id}" data-id="${n.id}">${I.code[n.id]} ${esc(n.name)}</a></li>`;
   return `<div class="side"><h5>${tn ? `${I.code[target]} ${esc(tn.name)}` : esc(s.name) + ' (system root)'}: ${ds.length} deliverable${ds.length === 1 ? '' : 's'}</h5>
     ${groups.map((g, i) => `<div class="grp ${i === 0 && g.items.length ? 'warn' : ''}"><b>${esc(g.label)}</b> ${g.items.length}${g.items.length ? `<ul>${g.items.map(item).join('')}</ul>` : ''}</div>`).join('')}</div>`;
@@ -257,11 +257,11 @@ function mapHTML(p, s, I, B) {
 
 // Show filter: applies to the WBS and the Deliverables tab of this pane
 const showSelect = p => `<label>Show <select data-act="msf"><option value="" ${!p.msf ? 'selected' : ''}>All deliverables</option><option value="none" ${p.msf === 'none' ? 'selected' : ''}>Untagged</option>${S.milestones.map(m => `<option value="${m.id}" ${p.msf === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>`;
-// Tag checkboxes for the selected deliverable
+// Milestone dropdown for the selected deliverable (a deliverable has one milestone)
 const tagBox = (p) => {
   const c = cur(p);
   if (!c || c.t !== 'd' || !S.milestones.length) return '';
-  return `<span class="tags">Milestones: ${S.milestones.map(m => `<label><input type="checkbox" data-tag="${m.id}" ${(c.ms || []).includes(m.id) ? 'checked' : ''}>${esc(m.name)}</label>`).join('')}</span>`;
+  return `<label class="tags">Milestone <select data-tagsel><option value="">(none)</option>${S.milestones.map(m => `<option value="${m.id}" ${c.ms === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>`;
 };
 
 function wbsHTML(p, s) {
@@ -291,14 +291,14 @@ function baseHTML(p, s) {
 function delHTML(p, s) {
   const I = info(s.nodes), W = dfs(I).filter(n => n.t === 'w'), ds = dfs(I).filter(n => n.t === 'd' && showN(p, n));
   const opts = sel => `<option value="">(system root)</option>` + W.map(w => `<option value="${w.id}" ${w.id === sel ? 'selected' : ''}>${I.code[w.id]} ${esc(w.name)}</option>`).join('');
-  const tagNames = n => (n.ms || []).map(id => esc(msName(id))).join(', ');
+  const tagNames = n => n.ms ? esc(msName(n.ms)) : '';
   return `<div class="pb"><div class="tb" style="border:0;padding:0 0 8px">${showSelect(p)}</div><table><tr><th>Code<th>Deliverable<th>Scope (WBS parent)<th>Milestones<th>Notes<th></tr>
     ${ds.map(n => `<tr><td>${I.code[n.id]}<td><input data-f="name" data-id="${n.id}" value="${esc(n.name)}"><td><select data-f="p" data-id="${n.id}">${opts(n.p)}</select><td>${tagNames(n)}<td><input data-f="note" data-id="${n.id}" value="${esc(n.note)}"><td><button data-act="rmd" data-id="${n.id}">✕</button></tr>`).join('')}
     <tr><td>new<td><input class="newname" placeholder="Deliverable name"><td><select class="newp">${opts('')}</select><td><td><td><button data-act="addd2">Add</button></tr></table></div>`;
 }
 
 function msHTML() {
-  const count = m => S.systems.reduce((c, s) => c + s.nodes.filter(n => n.t === 'd' && (n.ms || []).includes(m.id)).length, 0);
+  const count = m => S.systems.reduce((c, s) => c + s.nodes.filter(n => n.t === 'd' && n.ms === m.id).length, 0);
   return `<div class="pb"><h3>Milestones</h3>
     <table><tr><th>Milestone<th>Deliverables tagged<th></tr>
     ${S.milestones.map(m => `<tr><td><input data-ms-name="${m.id}" value="${esc(m.name)}"><td>${count(m)}<td><button data-act="delms" data-id="${m.id}">Delete</button></tr>`).join('')}
@@ -348,7 +348,7 @@ function openCard(p, n) {
       ${CARD_DATES.map(([k, l]) => `<label>${l}<input type="date" id="c_${k}" value="${esc(n[k])}"></label>`).join("")}
       <label>Status<select id="c_status"><option value="">(not set)</option>${STATUSES.map(x => `<option ${n.status === x ? "selected" : ""}>${x}</option>`).join("")}</select></label>
     </div>
-    <fieldset><legend>Milestones</legend>${S.milestones.length ? S.milestones.map(m => `<label style="display:inline-block;margin-right:10px"><input type="checkbox" class="cms" value="${m.id}" ${(n.ms || []).includes(m.id) ? "checked" : ""}> ${esc(m.name)}</label>`).join("") : '<p class="empty" style="padding:4px 0">No milestones yet (Milestones tab).</p>'}</fieldset>
+    <label>Milestone<select id="cms"><option value="">(none)</option>${S.milestones.map(m => `<option value="${m.id}" ${n.ms === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>
     <label>Notes<textarea id="cnote" rows="3">${esc(n.note)}</textarea></label>`;
   card.dataset.sys = s.id; card.dataset.node = n.id;
   card.showModal(); $("#cname").select();
@@ -360,13 +360,13 @@ function saveCard() {
   const np = $("#cpar").value;
   if (np !== (n.p || "") && !ok(s.nodes, n, np)) return alert(NO); // e.g. the parent cannot be a deliverable
   const val = id => $("#" + id).value.trim();
-  const name = val("cname"), ms = [...document.querySelectorAll(".cms:checked")].map(c => c.value);
+  const name = val("cname"), ms = val("cms");
   if (name) n.name = name;
   n.p = np;
   n.note = $("#cnote").value.trim();
   for (const [k] of CARD_TEXT.concat(CARD_DATES)) setOpt(n, k, val("c_" + k));
   setOpt(n, "status", val("c_status"));
-  if (ms.length) n.ms = ms; else delete n.ms;
+  if (ms) n.ms = ms; else delete n.ms;
   commit();
 }
 const ask = (msg, val) => new Promise(r => { $('#dl').textContent = msg; $('#di').value = val; dlg.returnValue = ''; dlg.onclose = () => r(dlg.returnValue === 'ok' ? $('#di').value.trim() : null); dlg.showModal(); $('#di').select(); });
@@ -407,7 +407,7 @@ async function run(act, a) {
       if (!m) return;
       if (!confirm(`Delete milestone “${m.name}”? Deliverables keep their other tags; this tag is removed from all of them.`)) return;
       S.milestones = S.milestones.filter(x => x !== m);
-      S.systems.forEach(x => x.nodes.forEach(n => { if (n.ms) { n.ms = n.ms.filter(t => t !== m.id); if (!n.ms.length) delete n.ms; } }));
+      S.systems.forEach(x => x.nodes.forEach(n => { if (n.ms === m.id) delete n.ms; }));
       S.panes.forEach(q => { if (q.msf === m.id) q.msf = ''; });
       break;
     }
@@ -445,9 +445,9 @@ document.addEventListener('change', e => {
   const t = e.target, pe = t.closest('[data-pane]'), p = pe && S.panes[+pe.dataset.pane];
   if (t.dataset.act === 'msf') { p.msf = t.value; return commit(); }
   if (t.dataset.act === 'sys') { p.sys = t.value; p.sel = null; return commit(); }
-  if (t.dataset.tag !== undefined) { // tick/untick a milestone on the selected deliverable
+  if (t.dataset.tagsel !== undefined) { // pick the milestone of the selected deliverable
     const n = cur(p);
-    if (n) { const set = new Set(n.ms || []); t.checked ? set.add(t.dataset.tag) : set.delete(t.dataset.tag); if (set.size) n.ms = [...set]; else delete n.ms; }
+    if (n) { if (t.value) n.ms = t.value; else delete n.ms; }
     return commit();
   }
   if (t.dataset.msName !== undefined) { // rename a milestone

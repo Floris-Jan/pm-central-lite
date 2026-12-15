@@ -24,7 +24,7 @@ assert(d.reo.some(n => n.id === 'c'), 'reorder detected');
 assert.deepEqual(validate({ systems: [{ name: 'S', nodes: nodes.concat(withD.slice(6)) }] }), []);
 assert(validate({ systems: [{ name: 'S', nodes: [N('o', 'missing', 'w')] }] }).length, 'orphan flagged');
 assert(validate({ systems: [{ name: 'S', nodes: [N('o', '', 'w'), N('o', '', 'w')] }] }).length, 'duplicate id flagged');
-assert(validate({ systems: [{ name: 'S', nodes: [{ ...N('d', '', 'd'), ms: ['m1'] }] }] }).length === 0, 'tags on deliverables are fine');
+assert(validate({ systems: [{ name: 'S', nodes: [{ ...N('d', '', 'd'), ms: 'm1' }] }] }).length === 0, 'a milestone on a deliverable is fine');
 
 // Storage (store.js)
 const os = require('os'), fs = require('fs'), path = require('path'), { DatabaseSync } = require('node:sqlite'), store = require('./store.js');
@@ -35,8 +35,8 @@ const state = () => ({
   systems: [
     { id: 's1', name: 'Sys', nodes: [
         { id: 'w1', p: '', t: 'w', name: 'Root', note: 'hi' },
-        { id: 'd1', p: 'w1', t: 'd', name: 'Deliv', ms: ['m1', 'm2'], owner: 'Ann', plannedStart: '2027-01-05', status: 'In progress' },
-        { id: 'd2', p: '', t: 'd', name: 'Untagged', ms: [] } ],
+        { id: 'd1', p: 'w1', t: 'd', name: 'Deliv', ms: 'm1', owner: 'Ann', plannedStart: '2027-01-05', status: 'In progress' },
+        { id: 'd2', p: '', t: 'd', name: 'Untagged' } ],
       baselines: [{ rev: 1, date: '2026-01-01T00:00:00.000Z', nodes: [{ id: 'w1', p: '', t: 'w', name: 'Root' }] }] },
     { id: 's2', name: 'Empty', nodes: [], baselines: [] },
   ],
@@ -99,7 +99,7 @@ old.exec(`create table meta(key text primary key, value text not null);
 old.close();
 db = store.open(v4);
 const got4 = store.load(db);
-assert.deepEqual(got4.systems[0].nodes, [{ id: 'w1', p: '', t: 'w', name: 'Root' }, { id: 'd1', p: 'w1', t: 'd', name: 'Deliv', ms: ['m1'] }], 'schema-4 rows kept');
+assert.deepEqual(got4.systems[0].nodes, [{ id: 'w1', p: '', t: 'w', name: 'Root' }, { id: 'd1', p: 'w1', t: 'd', name: 'Deliv', ms: 'm1' }], 'schema-4 rows kept (a stored list reads as its first milestone)');
 assert.equal(db.prepare("select value from meta where key='schema'").get().value, '5', 'schema is now 5');
 db.close();
 

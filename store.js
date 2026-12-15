@@ -1,6 +1,6 @@
 // Storage for PM-Central Lite (node only: main.js, cli.js, test.js). The app works on one state object (see CLAUDE.md);
 // this file maps it to SQLite tables and back. Schema 5: one WBS + deliverables list per system. Deliverables carry
-// milestone tags (node.ms = [milestone ids]); milestones are in meta. Any other node field (owner, dates, status...)
+// one milestone per deliverable (node.ms = milestone id); milestones are in meta. Any other node field (owner, dates, status...)
 // is kept as JSON in the `props` column, so new fields need no schema change. Older dbs migrate on open, backup first:
 //   schema 1 = one JSON blob in table `state` (kept as `legacy_state`)
 //   schema 2 = tables without milestones (kept as `v2_*`)
@@ -36,6 +36,8 @@ create table if not exists baseline_nodes(system_id text not null, ms_id text no
   primary key(system_id, ms_id, rev, pos));`;
 
 const hasTable = (db, name) => !!db.prepare("select 1 from sqlite_master where type='table' and name=?").get(name);
+// A deliverable has one milestone (node.ms = id). Rows saved before that stored a list: the first entry is kept.
+const msOf = r => { if (r.ms === null) return {}; const v = JSON.parse(r.ms), id = Array.isArray(v) ? v[0] : v; return id ? { ms: id } : {}; };
 
 function open(file) {
   const db = new DatabaseSync(file);
@@ -113,7 +115,7 @@ function load(db) {
   const S = {};
   for (const r of db.prepare("select key, value from meta where key<>'schema'").all()) S[r.key] = JSON.parse(r.value);
   const optNote = (o, r) => (r.note === null ? o : { ...o, note: r.note });
-  const nodeOf = r => optNote({ id: r.id, p: r.parent_id, t: r.type, name: r.name, ...(r.ms === null ? {} : { ms: JSON.parse(r.ms) }), ...(r.props === null ? {} : JSON.parse(r.props)) }, r);
+  const nodeOf = r => optNote({ id: r.id, p: r.parent_id, t: r.type, name: r.name, ...msOf(r), ...(r.props === null ? {} : JSON.parse(r.props)) }, r);
   const nodesQ = db.prepare('select id, parent_id, type, name, note, ms, props from nodes where system_id=? order by pos');
   const bnodesQ = db.prepare('select id, parent_id, type, name, note, ms, props from baseline_nodes where system_id=? and rev=? order by pos');
   const basesQ = db.prepare('select rev, date, note from baselines where system_id=? order by pos');
