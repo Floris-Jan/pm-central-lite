@@ -195,7 +195,8 @@ function writeChanges(db, S) {
 // Fingerprint of the stored state (the same canonical form load() gives). cli.js get records it; set checks it.
 function revision(db) {
   const S = load(db);
-  return S ? createHash('sha256').update(JSON.stringify(S)).digest('hex') : null;
+  // an empty database has a fingerprint too (#37): a get on it gives a base that a set can check
+  return createHash('sha256').update(JSON.stringify(S ?? null)).digest('hex');
 }
 
 module.exports = { open, load, save, revision };

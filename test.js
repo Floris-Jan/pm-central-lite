@@ -1,5 +1,5 @@
 // Run: node test.js
-const assert = require('assert'), { info, ok, diff, changesOf, pendingOf, validate, toCsv, stampChanged } = require('./logic.js');
+const assert = require('assert'), { info, dfs, ok, diff, changesOf, pendingOf, validate, toCsv, stampChanged } = require('./logic.js');
 const N = (id, p, t, name = id) => ({ id, p, t, name });
 let nodes = [], par = '';
 for (let i = 1; i <= 6; i++) { nodes.push(N('w' + i, par, 'w')); par = 'w' + i; }
@@ -65,8 +65,60 @@ assert.deepEqual([rem[0].kind, rem[0].code, rem[0].name], ['removed', '1.2', 'Se
 // pendingOf: nothing before the first baseline, else the changes since the last one
 assert.deepEqual(pendingOf({ nodes: cur, baselines: [] }, 'T'), [], 'no baseline, no pending changes');
 assert.equal(pendingOf({ nodes: cur, baselines: [{ rev: 1, nodes: base }] }, 'T').length, cl.length, 'pending = changes since the last baseline');
+// logic.js: codes, levels and traversal order
+{
+  const T = [N('a', '', 'w', 'A'), N('a1', 'a', 'w'), N('a2', 'a', 'w'), N('a1x', 'a1', 'd'), N('b', '', 'w'), N('d0', '', 'd')];
+  const I = info(T);
+  assert.deepEqual(I.code, { a: '1', a1: '1.1', a2: '1.2', a1x: '1.1.1', b: '2', d0: '3' }, 'codes come from sibling order');
+  assert.deepEqual(I.lvl, { a: 1, a1: 2, a2: 2, a1x: 7, b: 1, d0: 7 }, 'deliverables are L7 wherever they sit');
+  assert.deepEqual(dfs(I).map(n => n.id), ['a', 'a1', 'a1x', 'a2', 'b', 'd0'], 'dfs walks depth first in sibling order');
+}
+// ok(): placements the UI relies on
+{
+  const base = [N('a', '', 'w'), N('a1', 'a', 'w'), N('a2', 'a1', 'w'), N('b', '', 'w'), N('dx', 'a2', 'd')];
+  assert(!ok(base, base[0], 'a2'), 'a node cannot go under its own descendant');
+  assert(!ok(base, base[0], 'a'), 'a node cannot be its own parent');
+  const x = N('x', '', 'w'), y = N('y', '', 'd');
+  assert(!ok([...base, x], x, 'dx'), 'a WBS element cannot go under a deliverable');
+  assert(!ok([...base, y], y, 'dx'), 'a deliverable cannot go under a deliverable');
+  assert(ok([...base, y], y, 'a1'), 'a deliverable can hang off a WBS element at any depth');
+  const chain = ['c1', 'c2', 'c3', 'c4'].map((id, i, arr) => N(id, i ? arr[i - 1] : '', 'w'));
+  const e = [N('e', '', 'w'), N('e1', 'e', 'w'), N('e2', 'e1', 'w')];
+  const all = [...chain, ...e];
+  assert(!ok(all, e[0], 'c4'), 'a subtree 3 deep under L4 would reach L7');
+  assert(ok(all, e[0], 'c3'), 'a subtree 3 deep under L3 reaches exactly L6');
+  assert(ok(all, e[0], ''), 'a subtree can go to the root');
+}
+// diff(): rename, move, add, remove, note and reorder kinds, and what they do not count as
+{
+  const d = diff([N('a', '', 'w'), N('x', 'a', 'd')], [N('a', '', 'w', 'Renamed'), N('x', '', 'd'), N('n', 'a', 'w')]);
+  assert.deepEqual(d.added.map(n => n.id), ['n']);
+  assert.deepEqual(d.removed.map(n => n.id), []);
+  assert.deepEqual(d.ren.map(n => n.id), ['a']);
+  assert.deepEqual(d.mov.map(n => n.id), ['x']);
+  assert.deepEqual(d.reo.map(n => n.id), [], 'a node moved in or out is not a reorder');
+  assert.deepEqual(diff([N('a', '', 'w'), N('b', '', 'w')], [N('a', '', 'w')]).removed.map(n => n.id), ['b']);
+  assert.deepEqual(diff([N('a', '', 'w')], [{ ...N('a', '', 'w'), note: 'hi' }]).note.map(n => n.id), ['a']);
+  assert.equal(diff([{ ...N('a', '', 'w'), note: '' }], [N('a', '', 'w')]).note.length, 0, 'empty and missing notes are the same');
+  assert.deepEqual(diff([N('a', '', 'w'), N('b', '', 'w')], [N('b', '', 'w'), N('a', '', 'w')]).reo.map(n => n.id), ['b', 'a'], 'swapped siblings are both reordered');
+}
+// validate(): the rules cli.js set relies on
+{
+  const S = nodes => ({ systems: [{ name: 'S', nodes }] });
+  assert.equal(validate(null).length, 1, 'no state');
+  assert.equal(validate({}).length, 1, 'no systems array');
+  assert(validate(S([{ id: 'x', p: '', t: 'q', name: 'X' }])).some(m => /bad type/.test(m)), 'unknown node type');
+  assert(validate(S([N('a', 'b', 'w'), N('b', 'a', 'w')])).some(m => /cycle/.test(m)), 'a cycle');
+  assert(validate(S([N('d', '', 'd'), N('w', 'd', 'w')])).some(m => /under a deliverable/.test(m)), 'WBS under a deliverable');
+  const chain = [...Array(7)].map((_, i) => N('c' + i, i ? 'c' + (i - 1) : '', 'w'));
+  assert(validate(S(chain)).some(m => /deeper than level 6/.test(m)), 'WBS at level 7');
+  assert.deepEqual(validate(S(chain.slice(0, 6))), [], 'six WBS levels are fine');
+  assert.deepEqual(validate(S([...chain.slice(0, 6), N('dd', 'c5', 'd')])), [], 'a deliverable at L7 is fine');
+}
 
 // Storage (store.js)
+// The store gives every system (and baseline) its change lists; whole-state comparisons add the empty lists
+const withChanges = s => ({ ...s, systems: s.systems.map(x => ({ ...x, changes: x.changes ?? [], baselines: x.baselines.map(b => ({ changes: [], ...b })) })) });
 const os = require('os'), fs = require('fs'), path = require('path'), { DatabaseSync } = require('node:sqlite'), store = require('./store.js');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pmcl-test-'));
 const MS = [{ id: 'm1', name: 'Design freeze' }, { id: 'm2', name: 'Build' }];
@@ -87,7 +139,7 @@ const state = () => ({
 let db = store.open(path.join(dir, 'new.db'));
 assert.equal(store.load(db), null, 'nothing saved loads as null');
 store.save(db, state());
-assert.deepEqual(store.load(db), state(), 'save then load gives the same state, including tags');
+assert.deepEqual(store.load(db), withChanges(state()), 'save then load gives the same state, including tags');
 db.close();
 
 // schema 1: one JSON blob in table `state`
@@ -197,6 +249,12 @@ old = new DatabaseSync(v3b);
 old.exec(`insert into nodes values('s1','m2','w9',0,'','w','Other milestone',null);`);
 old.close();
 assert.throws(() => store.open(v3b), /Migration refused/, 'other milestones with rows block the migration');
+{
+  const after = new DatabaseSync(v3b);
+  assert.equal(after.prepare("select value from meta where key='schema'").get().value, '3', 'refused migration leaves schema 3');
+  assert.equal(after.prepare('select count(*) c from nodes').get().c, 2, 'refused migration keeps every row');
+  after.close();
+}
 
 const bad = path.join(dir, 'bad.db');
 old = new DatabaseSync(bad);
@@ -234,6 +292,52 @@ assert.throws(() => store.open(bad), /Migration refused/, 'invalid blob is refus
   assert(after.find(n => n.id === "d1").updated, "the changed deliverable has a last updated time");
   assert.equal(after.find(n => n.id === "w1").updated, undefined, "WBS elements are not stamped");
   fs.rmSync(sdir, { recursive: true, force: true });
+}
+
+// store: a save replaces everything; nothing from an earlier save is left behind
+{
+  const f = store.open(path.join(dir, 'replace.db'));
+  store.save(f, state());
+  const only = { milestones: [], systems: [{ id: 's9', name: 'Only', nodes: [{ id: 'w9', p: '', t: 'w', name: 'Lone' }], baselines: [] }], panes: [], tab: 'wbs', fp: 0 };
+  store.save(f, only);
+  const expectWithChanges = { ...only, systems: only.systems.map(s => ({ ...s, changes: [] })) }; // the store always gives each system its pending change list
+  assert.deepEqual(store.load(f), expectWithChanges, 'second save leaves only the second state');
+  f.close();
+}
+// store: every schema-5 deliverable field round-trips; a cleared field is removed, not kept as an empty value
+{
+  const f = store.open(path.join(dir, 'fields.db'));
+  const full = { id: 'd1', p: '', t: 'd', name: 'Full', note: 'n', ms: 'm1', manager: 'M', preparer: 'P', reviewer: 'R', approver: 'A', evmStart: '2027-01-02', evmFinish: '2027-02-02', plannedStart: '2027-01-05', plannedFinish: '2027-03-01', status: 'On hold' };
+  const st = { milestones: MS, systems: [{ id: 's1', name: 'Sys', nodes: [full], baselines: [{ rev: 1, date: 'x', note: '', nodes: [full] }] }], panes: [], tab: 'del', fp: 0 };
+  store.save(f, st);
+  assert.deepEqual(store.load(f), withChanges(st), 'all deliverable fields and a baseline copy come back');
+  assert.equal(JSON.parse(f.prepare("select props from nodes where id='d1'").get().props).status, 'On hold', 'extra fields go to props');
+  const { status, ...noStatus } = full;
+  store.save(f, { ...st, systems: [{ ...st.systems[0], nodes: [noStatus] }] });
+  assert.equal(store.load(f).systems[0].nodes[0].status, undefined, 'a removed field is gone');
+  f.close();
+}
+// store: opening a current-schema db takes no backup; an unknown schema is refused and left alone
+{
+  const f = path.join(dir, 'current.db');
+  const c = store.open(f); store.save(c, state()); c.close();
+  const bdir = path.join(dir, 'backups'), count = () => (fs.existsSync(bdir) ? fs.readdirSync(bdir).length : 0);
+  const before = count();
+  store.open(f).close();
+  assert.equal(count(), before, 'no backup on a plain open');
+  const future = path.join(dir, 'future.db'), o = new DatabaseSync(future);
+  o.exec("create table meta(key text primary key, value text not null); insert into meta values('schema','9')"); o.close();
+  assert.throws(() => store.open(future), /Unknown database schema 9/);
+  const o2 = new DatabaseSync(future);
+  assert.equal(o2.prepare("select value from meta where key='schema'").get().value, '9', 'unknown schema is not changed');
+  o2.close();
+}
+// store: schema 1 keeps the old blob table as legacy_state
+{
+  const o = new DatabaseSync(path.join(dir, 'legacy.db'));
+  assert(o.prepare("select 1 from sqlite_master where name='legacy_state'").get(), 'legacy blob kept');
+  assert.equal(o.prepare("select 1 from sqlite_master where name='state'").get(), undefined, 'old state table renamed');
+  o.close();
 }
 fs.rmSync(dir, { recursive: true, force: true });
 // CSV export
