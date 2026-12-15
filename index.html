@@ -56,8 +56,19 @@ td input,td select{width:100%}
 .bh{background:#eef1f7;padding:5px 10px;font-weight:600;cursor:pointer;display:flex;gap:10px}
 .bh span{font-weight:400;color:#667}
 .bb{padding:8px;overflow:auto}
-.sheetwrap{overflow:auto}
-.sheet input,.sheet select{min-width:86px;font-size:12px}
+.sheetwrap{overflow:auto;max-height:calc(100vh - 230px);border:1px solid #aab2c0;background:#fff}
+.sheet{border-collapse:separate;border-spacing:0;font-size:12px}
+.sheet th,.sheet td{border-right:1px solid #d9dde5;border-bottom:1px solid #d9dde5;padding:0;white-space:nowrap;min-width:96px}
+.sheet th{position:sticky;top:0;z-index:2;background:#eef1f6;text-align:left;font-weight:600;color:#334;padding:4px 6px;border-bottom:1px solid #aab2c0}
+.sheet th .ci{display:block;font-size:10px;color:#889;font-weight:400;line-height:1.1}
+.sheet .rn{position:sticky;left:0;z-index:1;width:40px;min-width:40px;background:#f5f6f9;text-align:center;color:#667;font-size:11px;padding:0 4px}
+.sheet th.rn{z-index:3}
+.sheet td.cc{position:sticky;left:40px;z-index:1;background:#fff;padding:3px 6px;min-width:70px;color:#2f6df6}
+.sheet th:nth-child(2){position:sticky;left:40px;z-index:3}
+.sheet td input,.sheet td select{width:100%;border:0;background:transparent;padding:4px 6px;font:inherit;min-width:86px}
+.sheet td input:focus,.sheet td select:focus{outline:2px solid #2f6df6;outline-offset:-2px;background:#fff}
+.sheet tbody tr:nth-child(even) td{background:#fafbfd}
+.sheet tbody tr:hover td{background:#eef4ff}
 .dcards{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0}
 .dcard{width:250px;border:1px solid #d5d8e0;border-radius:6px;padding:8px 10px;background:#fff;font-size:12px}
 .dcard:hover{border-color:#2f6df6}
@@ -295,20 +306,35 @@ function baseHTML(p, s) {
 }
 
 const STATUS_LIST = ["Not started", "In progress", "Complete", "On hold"];
+// Search box on the Deliverables tab: matches the code, name, any card field, and the milestone name (case-insensitive)
+function matchQ(q, n, I) {
+  if (!q) return true;
+  const text = [I.code[n.id], n.name, n.manager, n.preparer, n.reviewer, n.approver, n.status, n.note, n.ms ? msName(n.ms) : "", n.evmStart, n.evmFinish, n.plannedStart, n.plannedFinish].filter(Boolean).join(" ").toLowerCase();
+  return text.includes(q.toLowerCase());
+}
 function delHTML(p, s) {
-  const I = info(s.nodes), W = dfs(I).filter(n => n.t === "w"), ds = dfs(I).filter(n => n.t === "d" && showN(p, n));
+  const I = info(s.nodes), W = dfs(I).filter(n => n.t === "w"), ds = dfs(I).filter(n => n.t === "d" && showN(p, n) && matchQ(p.dq, n, I));
   const view = p.dview || "sheet";
-  const bar = `<div class="tb" style="border:0;padding:0 0 8px">${showSelect(p)}<span>|</span><button data-act="dview" data-v="sheet" style="${view === "sheet" ? "background:#dbe7ff" : ""}">Spreadsheet</button><button data-act="dview" data-v="list" style="${view === "list" ? "background:#dbe7ff" : ""}">Cards by level 2</button></div>`;
+  const bar = `<div class="tb" style="border:0;padding:0 0 8px">${showSelect(p)}<label>Search <input type="search" data-dq placeholder="name, person, status, date…" value="${esc(p.dq || "")}" style="width:220px"></label><span>|</span><button data-act="dview" data-v="sheet" style="${view === "sheet" ? "background:#dbe7ff" : ""}">Spreadsheet</button><button data-act="dview" data-v="list" style="${view === "list" ? "background:#dbe7ff" : ""}">Cards by level 2</button></div>`;
   return `<div class="pb">${bar}${view === "list" ? listHTML(s, I, ds) : sheetHTML(I, W, ds)}</div>`;
 }
 function sheetHTML(I, W, ds) {
   const parents = sel => `<option value="">(system root)</option>` + W.map(w => `<option value="${w.id}" ${w.id === sel ? "selected" : ""}>${I.code[w.id]} ${esc(w.name)}</option>`).join("");
   const msOpts = sel => `<option value="">(none)</option>` + S.milestones.map(m => `<option value="${m.id}" ${m.id === sel ? "selected" : ""}>${esc(m.name)}</option>`).join("");
   const stOpts = sel => `<option value="">(not set)</option>` + STATUS_LIST.map(x => `<option ${x === sel ? "selected" : ""}>${x}</option>`).join("");
-  const txt = (n, k, type = "text") => `<input type="${type}" data-k="${k}" data-id="${n.id}" value="${esc(n[k])}">`;
-  return `<div class="sheetwrap"><table class="sheet"><tr><th>Code<th>Deliverable<th>WBS parent<th>Milestone<th>Manager<th>Preparer<th>Reviewer<th>Approver<th>EVM start<th>EVM finish<th>Planned start<th>Planned finish<th>Status<th>Notes<th></tr>
-    ${ds.map(n => `<tr><td>${I.code[n.id]}<td><input data-f="name" data-id="${n.id}" value="${esc(n.name)}"><td><select data-f="p" data-id="${n.id}">${parents(n.p)}</select><td><select data-k="ms" data-id="${n.id}">${msOpts(n.ms)}</select><td>${txt(n, "manager")}<td>${txt(n, "preparer")}<td>${txt(n, "reviewer")}<td>${txt(n, "approver")}<td>${txt(n, "evmStart", "date")}<td>${txt(n, "evmFinish", "date")}<td>${txt(n, "plannedStart", "date")}<td>${txt(n, "plannedFinish", "date")}<td><select data-k="status" data-id="${n.id}">${stOpts(n.status)}</select><td><input data-f="note" data-id="${n.id}" value="${esc(n.note)}"><td><button data-act="rmd" data-id="${n.id}">✕</button></tr>`).join("")}
-    <tr><td>new<td><input class="newname" placeholder="Deliverable name"><td><select class="newp">${parents("")}</select>${"<td>".repeat(11)}<td><button data-act="addd2">Add</button></tr></table></div>`;
+  const txt = (n, k, type = "text") => `<td><input type="${type}" data-k="${k}" data-id="${n.id}" value="${esc(n[k])}"></td>`;
+  const cols = ["Code", "Deliverable", "WBS parent", "Milestone", "Manager", "Preparer", "Reviewer", "Approver", "EVM start", "EVM finish", "Planned start", "Planned finish", "Status", "Notes"];
+  const head = `<tr><th class="rn"></th>${cols.map((c, i) => `<th><span class="ci">${String.fromCharCode(65 + i)}</span>${c}</th>`).join("")}<th></th></tr>`;
+  const rows = ds.map((n, i) => `<tr><td class="rn">${i + 1}</td><td class="cc">${I.code[n.id]}</td>
+      <td><input data-f="name" data-id="${n.id}" value="${esc(n.name)}"></td>
+      <td><select data-f="p" data-id="${n.id}">${parents(n.p)}</select></td>
+      <td><select data-k="ms" data-id="${n.id}">${msOpts(n.ms)}</select></td>
+      ${txt(n, "manager")}${txt(n, "preparer")}${txt(n, "reviewer")}${txt(n, "approver")}${txt(n, "evmStart", "date")}${txt(n, "evmFinish", "date")}${txt(n, "plannedStart", "date")}${txt(n, "plannedFinish", "date")}
+      <td><select data-k="status" data-id="${n.id}">${stOpts(n.status)}</select></td>
+      <td><input data-f="note" data-id="${n.id}" value="${esc(n.note)}"></td>
+      <td><button data-act="rmd" data-id="${n.id}">✕</button></td></tr>`).join("");
+  const add = `<tr><td class="rn">+</td><td class="cc">new</td><td><input class="newname" placeholder="Deliverable name"></td><td><select class="newp">${parents("")}</select></td>${"<td></td>".repeat(11)}<td><button data-act="addd2">Add</button></td></tr>`;
+  return `<div class="sheetwrap"><table class="sheet"><thead>${head}</thead><tbody>${rows}${add}</tbody></table></div>`;
 }
 // Cards grouped under each level-2 element. Deliverables above level 2 group under their L1 element (or the system root).
 function listHTML(s, I, ds) {
@@ -496,6 +522,7 @@ document.addEventListener('change', e => {
     if (m && t.value.trim()) m.name = t.value.trim();
     return commit();
   }
+  if (t.dataset.dq !== undefined) { p.dq = t.value.trim(); return commit(); }
   if (t.dataset.k !== undefined) { // spreadsheet cell
     const n = sysOf(p).nodes.find(x => x.id === t.dataset.id), v = t.value.trim();
     if (n) { if (v) n[t.dataset.k] = v; else delete n[t.dataset.k]; }
