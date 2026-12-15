@@ -64,4 +64,18 @@ function validate(S) {
   }
   return bad;
 }
-if (typeof module !== 'undefined') module.exports = { info, dfs, ok, diff, validate };
+// "Last updated" on deliverables: a deliverable whose content differs from its earlier copy (matched by system and id) gets
+// updated = now. Key order is ignored; an existing stamp is ignored. Mutates nextSystems. Returns how many were stamped.
+function stampChanged(prevSystems, nextSystems, now) {
+  const canon = o => { const x = { ...o }; delete x.updated; return JSON.stringify(Object.keys(x).sort().map(k => [k, x[k]])); };
+  const was = {};
+  for (const s of prevSystems || []) for (const n of s.nodes) was[s.id + '|' + n.id] = n;
+  let count = 0;
+  for (const s of nextSystems) for (const n of s.nodes) {
+    if (n.t !== 'd') continue;
+    const o = was[s.id + '|' + n.id];
+    if (!o || canon(o) !== canon(n)) { n.updated = now; count++; }
+  }
+  return count;
+}
+if (typeof module !== 'undefined') module.exports = { info, dfs, ok, diff, validate, stampChanged };

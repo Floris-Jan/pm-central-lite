@@ -57,6 +57,26 @@ td input,td select{width:100%}
 .bh span{font-weight:400;color:#667}
 .bb{padding:8px;overflow:auto}
 .mstable textarea{width:100%;min-width:220px;font:inherit;font-size:12px}
+.sheetwrap{overflow:auto;max-height:calc(100vh - 230px);border:1px solid #aab2c0;background:#fff}
+.sheet{border-collapse:separate;border-spacing:0;font-size:12px;table-layout:fixed}
+.sheet .grip{position:absolute;top:0;right:-3px;width:7px;height:100%;cursor:col-resize;z-index:4}
+.sheet .grip:hover{background:#2f6df6}
+.sheet th,.sheet td{border-right:1px solid #d9dde5;border-bottom:1px solid #d9dde5;padding:0;white-space:nowrap;min-width:96px}
+.sheet th{position:sticky;top:0;z-index:2;background:#eef1f6;text-align:left;font-weight:600;color:#334;padding:4px 6px;border-bottom:1px solid #aab2c0}
+.sheet th .ci{display:block;font-size:10px;color:#889;font-weight:400;line-height:1.1}
+.sheet .rn{position:sticky;left:0;z-index:1;width:40px;min-width:40px;background:#f5f6f9;text-align:center;color:#667;font-size:11px;padding:0 4px}
+.sheet th.rn{z-index:3}
+.sheet td.cc{position:sticky;left:40px;z-index:1;background:#fff;padding:3px 6px;min-width:70px;color:#2f6df6}
+.sheet th:nth-child(2){position:sticky;left:40px;z-index:3}
+.sheet td input,.sheet td select{width:100%;border:0;background:transparent;padding:4px 6px;font:inherit;min-width:86px}
+.sheet td input:focus,.sheet td select:focus{outline:2px solid #2f6df6;outline-offset:-2px;background:#fff}
+.sheet tbody tr:nth-child(even) td{background:#fafbfd}
+.sheet tbody tr:hover td{background:#eef4ff}
+.sheet td.ro{color:#556;padding:4px 6px;white-space:nowrap}
+.dcards{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0}
+.dcard{width:250px;border:1px solid #d5d8e0;border-radius:6px;padding:8px 10px;background:#fff;font-size:12px}
+.dcard:hover{border-color:#2f6df6}
+.dmeta{color:#556;margin-top:3px}
 .bodyrow{flex:1;display:flex;min-height:0}
 .bodyrow .wrap{flex:1;min-width:0}
 .side{width:260px;flex:none;border-left:1px solid #e3e6ec;overflow:auto;padding:8px 10px;font-size:12px}
@@ -97,21 +117,30 @@ const applyState = j => { const J = JSON.parse(j); S.systems = J.systems; S.mile
 const save = () => {
   const json = JSON.stringify(S), base = synced;
   return api.save({ json, base }).then(r => {
-    if (r.ok) { synced = json; return; }
+    if (r.ok) { synced = r.json; return; } // adopt the stored form, not our own key order
     synced = r.json; applyState(r.json); resetHist(); render(); // changed outside the app meanwhile: take theirs, don't overwrite
     alert('The data was changed outside the app, so your last edit was not saved. The view is refreshed; please redo it.');
   }, e => alert('Save failed: ' + e));
 };
 // ---- undo / redo: in memory. One step per commit that changes systems or milestones (selection and view are not tracked) ----
 const hist = { undo: [], redo: [], last: null };
-const resetHist = () => Object.assign(hist, { undo: [], redo: [], last: null }); // after outside changes, old steps no longer apply
+// After an outside change the page is in step with the data: keep the current state as the comparison point (so new items are still stamped) and drop the old undo steps
+const resetHist = () => Object.assign(hist, { undo: [], redo: [], last: snap() });
 const snap = () => JSON.stringify([S.systems, S.milestones]);
+// "Last updated" on a deliverable: set when its content changes. Selection and view changes do not count.
+// "Last updated" uses stampChanged() from logic.js (shared with cli.js)
 function track() {
-  const j = snap();
-  if (hist.last !== null && j !== hist.last) { hist.undo.push(hist.last); if (hist.undo.length > 100) hist.undo.shift(); hist.redo = []; }
+  let j = snap(), changed = false;
+  if (hist.last !== null && j !== hist.last) {
+    stampChanged(JSON.parse(hist.last)[0], S.systems, new Date().toISOString());
+    j = snap(); changed = true;
+    hist.undo.push(hist.last); if (hist.undo.length > 100) hist.undo.shift(); hist.redo = [];
+  }
   hist.last = j;
+  return changed;
 }
-const commit = () => { track(); save(); render(); };
+// Saves only when the data changed. Selection and view changes just redraw (pane state is saved with the next data change).
+const commit = () => { if (track()) save(); render(); };
 function step(from, to) {
   const prev = from.pop();
   if (prev === undefined) return;
@@ -289,15 +318,88 @@ function baseHTML(p, s) {
     <h3>History</h3>${hist || '<p class="empty">No baselines snapped.</p>'}</div>`;
 }
 
-function delHTML(p, s) {
-  const I = info(s.nodes), W = dfs(I).filter(n => n.t === 'w'), ds = dfs(I).filter(n => n.t === 'd' && showN(p, n));
-  const opts = sel => `<option value="">(system root)</option>` + W.map(w => `<option value="${w.id}" ${w.id === sel ? 'selected' : ''}>${I.code[w.id]} ${esc(w.name)}</option>`).join('');
-  const tagNames = n => n.ms ? esc(msName(n.ms)) : '';
-  return `<div class="pb"><div class="tb" style="border:0;padding:0 0 8px">${showSelect(p)}</div><table><tr><th>Code<th>Deliverable<th>Scope (WBS parent)<th>Milestones<th>Notes<th></tr>
-    ${ds.map(n => `<tr><td>${I.code[n.id]}<td><input data-f="name" data-id="${n.id}" value="${esc(n.name)}"><td><select data-f="p" data-id="${n.id}">${opts(n.p)}</select><td>${tagNames(n)}<td><input data-f="note" data-id="${n.id}" value="${esc(n.note)}"><td><button data-act="rmd" data-id="${n.id}">✕</button></tr>`).join('')}
-    <tr><td>new<td><input class="newname" placeholder="Deliverable name"><td><select class="newp">${opts('')}</select><td><td><td><button data-act="addd2">Add</button></tr></table></div>`;
+const STATUS_LIST = ["Not started", "In progress", "Complete", "On hold"];
+const fmtStamp = t => (t ? new Date(t).toLocaleString() : "—");
+// Search box on the Deliverables tab: matches the code, name, any card field, and the milestone name (case-insensitive)
+function matchQ(q, n, I) {
+  if (!q) return true;
+  const text = [I.code[n.id], n.name, n.manager, n.preparer, n.reviewer, n.approver, n.status, n.note, n.ms ? msName(n.ms) : "", n.evmStart, n.evmFinish, n.plannedStart, n.plannedFinish].filter(Boolean).join(" ").toLowerCase();
+  return text.includes(q.toLowerCase());
 }
-
+function delHTML(p, s) {
+  const I = info(s.nodes), W = dfs(I).filter(n => n.t === "w"), ds = dfs(I).filter(n => n.t === "d" && showN(p, n) && matchQ(p.dq, n, I));
+  const view = p.dview || "sheet";
+  const bar = `<div class="tb" style="border:0;padding:0 0 8px">${showSelect(p)}<label>Search <input type="search" data-dq placeholder="name, person, status, date…" value="${esc(p.dq || "")}" style="width:220px"></label><span>|</span><button data-act="dview" data-v="sheet" style="${view === "sheet" ? "background:#dbe7ff" : ""}">Spreadsheet</button><button data-act="dview" data-v="list" style="${view === "list" ? "background:#dbe7ff" : ""}">Cards by level 2</button></div>`;
+  return `<div class="pb">${bar}${view === "list" ? listHTML(s, I, ds) : sheetHTML(I, W, ds, p)}</div>`;
+}
+// Default column widths in px (17 columns: row number, 15 fields, actions). Saved per pane when you drag a header edge.
+const SHEET_W = [40, 70, 220, 170, 130, 140, 140, 140, 140, 120, 120, 120, 120, 130, 260, 170, 40];
+function sheetHTML(I, W, ds, p) {
+  const colw = i => (p.colw && p.colw[i]) || SHEET_W[i];
+  const parents = sel => `<option value="">(system root)</option>` + W.map(w => `<option value="${w.id}" ${w.id === sel ? "selected" : ""}>${I.code[w.id]} ${esc(w.name)}</option>`).join("");
+  const msOpts = sel => `<option value="">(none)</option>` + S.milestones.map(m => `<option value="${m.id}" ${m.id === sel ? "selected" : ""}>${esc(m.name)}</option>`).join("");
+  const stOpts = sel => `<option value="">(not set)</option>` + STATUS_LIST.map(x => `<option ${x === sel ? "selected" : ""}>${x}</option>`).join("");
+  const txt = (n, k, type = "text") => `<td><input type="${type}" data-k="${k}" data-id="${n.id}" value="${esc(n[k])}"></td>`;
+  const cols = ["Code", "Deliverable", "WBS parent", "Milestone", "Manager", "Preparer", "Reviewer", "Approver", "EVM start", "EVM finish", "Planned start", "Planned finish", "Status", "Notes", "Last updated"];
+  const head = `<tr><th class="rn"></th>${cols.map((c, i) => `<th><span class="ci">${String.fromCharCode(65 + i)}</span>${c}<span class="grip" data-grip="${i + 1}" title="Drag to resize"></span></th>`).join("")}<th></th></tr>`;
+  const colgroup = `<colgroup>${SHEET_W.map((_, i) => `<col style="width:${colw(i)}px">`).join("")}</colgroup>`;
+  const rows = ds.map((n, i) => `<tr><td class="rn">${i + 1}</td><td class="cc">${I.code[n.id]}</td>
+      <td><input data-f="name" data-id="${n.id}" value="${esc(n.name)}"></td>
+      <td><select data-f="p" data-id="${n.id}">${parents(n.p)}</select></td>
+      <td><select data-k="ms" data-id="${n.id}">${msOpts(n.ms)}</select></td>
+      ${txt(n, "manager")}${txt(n, "preparer")}${txt(n, "reviewer")}${txt(n, "approver")}${txt(n, "evmStart", "date")}${txt(n, "evmFinish", "date")}${txt(n, "plannedStart", "date")}${txt(n, "plannedFinish", "date")}
+      <td><select data-k="status" data-id="${n.id}">${stOpts(n.status)}</select></td>
+      <td><input data-f="note" data-id="${n.id}" value="${esc(n.note)}"></td>
+      <td class="ro">${esc(fmtStamp(n.updated))}</td>
+      <td><button data-act="rmd" data-id="${n.id}">✕</button></td></tr>`).join("");
+  const add = `<tr><td class="rn">+</td><td class="cc">new</td><td><input class="newname" placeholder="Deliverable name"></td><td><select class="newp">${parents("")}</select></td>${"<td></td>".repeat(12)}<td><button data-act="addd2">Add</button></td></tr>`;
+  return `<div class="sheetwrap"><table class="sheet">${colgroup}<thead>${head}</thead><tbody>${rows}${add}</tbody></table></div>`;
+}
+// Column resize: drag a header's right edge. The width shows while dragging and is saved to the pane on release.
+let colDrag = null;
+document.addEventListener("mousedown", e => {
+  const g = e.target.closest?.("[data-grip]");
+  if (!g) return;
+  e.preventDefault();
+  const pe = g.closest("[data-pane]"), table = g.closest("table"), i = +g.dataset.grip;
+  const col = table.querySelectorAll("col")[i];
+  colDrag = { pane: +pe.dataset.pane, i, col, x0: e.clientX, w0: col.getBoundingClientRect().width, w: col.getBoundingClientRect().width };
+});
+document.addEventListener("mousemove", e => {
+  if (!colDrag) return;
+  colDrag.w = Math.max(50, colDrag.w0 + e.clientX - colDrag.x0);
+  colDrag.col.style.width = colDrag.w + "px";
+});
+document.addEventListener("mouseup", () => {
+  if (!colDrag) return;
+  const p = S.panes[colDrag.pane];
+  p.colw = p.colw || SHEET_W.slice();
+  p.colw[colDrag.i] = Math.round(colDrag.w);
+  colDrag = null;
+  save(); render();
+});
+// Cards grouped under each level-2 element. Deliverables above level 2 group under their L1 element (or the system root).
+function listHTML(s, I, ds) {
+  if (!ds.length) return '<div class="empty">No deliverables match the Show filter.</div>';
+  const byId = Object.fromEntries(s.nodes.map(n => [n.id, n]));
+  const keyOf = n => { let q = n.p, top = ""; while (q) { if (I.lvl[q] === 2) return q; top = q; q = byId[q].p; } return top; };
+  const groups = new Map();
+  for (const n of ds) { const k = keyOf(n); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(n); }
+  const order = dfs(I).map(n => n.id);
+  const rank = k => (k === "" ? -1 : order.indexOf(k));
+  return [...groups.keys()].sort((a, b) => rank(a) - rank(b)).map(k => {
+    const g = groups.get(k), head = k ? `${I.code[k]} ${esc(byId[k].name)}` : `${esc(s.name)} (system root)`;
+    return `<h3 style="margin:12px 0 4px">${head} <span class="lv">${g.length} deliverable${g.length === 1 ? "" : "s"}</span></h3><div class="dcards">${g.map(n => dcard(n, I)).join("")}</div>`;
+  }).join("");
+}
+function dcard(n, I) {
+  return `<div class="dcard" data-act="card" data-id="${n.id}" title="Double-click to open the card">
+    <div><b class="code">${I.code[n.id]}</b> ${esc(n.name)}</div>
+    <div class="dmeta">${n.ms ? `<span class="bd ms">${esc(msName(n.ms))}</span>` : '<span class="bd r">Untagged</span>'} ${n.status ? `<span class="bd">${esc(n.status)}</span>` : ""}</div>
+    <div class="dmeta">Manager: ${esc(n.manager || "—")} · Preparer: ${esc(n.preparer || "—")}</div>
+    <div class="dmeta">Planned: ${esc(n.plannedStart || "—")} → ${esc(n.plannedFinish || "—")}</div>
+    <div class="dmeta">Last updated: ${esc(fmtStamp(n.updated))}</div></div>`;
+}
 function msHTML() {
   const count = m => S.systems.reduce((c, s) => c + s.nodes.filter(n => n.t === 'd' && n.ms === m.id).length, 0);
   const field = (m, k) => `<textarea rows="2" data-ms-field="${k}" data-ms-id="${m.id}" placeholder="${k === 'goal' ? 'What success looks like' : 'What this milestone covers'}">${esc(m[k])}</textarea>`;
@@ -340,18 +442,16 @@ const CARD_DATES = [["evmStart", "EVM start date"], ["evmFinish", "EVM finish da
 const STATUSES = ["Not started", "In progress", "Complete", "On hold"];
 const setOpt = (o, k, v) => { if (v) o[k] = v; else delete o[k]; };
 function openCard(p, n) {
-  const s = sysOf(p), I = info(s.nodes), W = dfs(I).filter(x => x.t === "w");
-  const parents = `<option value="">(system root)</option>` + W.map(w => `<option value="${w.id}" ${w.id === n.p ? "selected" : ""}>${I.code[w.id]} ${esc(w.name)}</option>`).join("");
-  $("#cardbody").innerHTML = `<h3 style="margin:0 0 8px">Deliverable ${I.code[n.id]} <span class="lv">L7 · ${esc(s.name)}</span></h3>
-    <div class="cgrid">
-      <label>Name<input id="cname" value="${esc(n.name)}"></label>
-      <label>WBS parent<select id="cpar">${parents}</select></label>
-      ${CARD_TEXT.map(([k, l]) => `<label>${l}<input id="c_${k}" value="${esc(n[k])}"></label>`).join("")}
-      ${CARD_DATES.map(([k, l]) => `<label>${l}<input type="date" id="c_${k}" value="${esc(n[k])}"></label>`).join("")}
-      <label>Status<select id="c_status"><option value="">(not set)</option>${STATUSES.map(x => `<option ${n.status === x ? "selected" : ""}>${x}</option>`).join("")}</select></label>
-    </div>
-    <label>Milestone<select id="cms"><option value="">(none)</option>${S.milestones.map(m => `<option value="${m.id}" ${n.ms === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>
-    <label>Notes<textarea id="cnote" rows="3">${esc(n.note)}</textarea></label>`;
+  const s = sysOf(p), I = info(s.nodes), W = dfs(I).filter(x => x.t === "w" && x.id !== n.id);
+  const parents = `<option value="" ${!n.p ? "selected" : ""}>(system root)</option>` + W.map(w => `<option value="${w.id}" ${w.id === n.p ? "selected" : ""}>${I.code[w.id]} ${esc(w.name)}</option>`).join("");
+  const head = `<h3 style="margin:0 0 8px">${n.t === "w" ? "WBS element" : "Deliverable"} ${I.code[n.id]} <span class="lv">L${I.lvl[n.id]} · ${esc(s.name)}</span></h3>`;
+  const name = `<label>Name<input id="cname" value="${esc(n.name)}"></label><label>WBS parent<select id="cpar">${parents}</select></label>`;
+  const notes = `<label>Notes<textarea id="cnote" rows="3">${esc(n.note)}</textarea></label>`;
+  $("#cardbody").innerHTML = n.t === "w"
+    ? head + `<div class="cgrid">${name}<label>Control Account Manager (CAM)<input id="c_cam" value="${esc(n.cam)}"></label></div>` + notes
+    : head + `<div class="cgrid">${name}${CARD_TEXT.map(([k, l]) => `<label>${l}<input id="c_${k}" value="${esc(n[k])}"></label>`).join("")}${CARD_DATES.map(([k, l]) => `<label>${l}<input type="date" id="c_${k}" value="${esc(n[k])}"></label>`).join("")}
+      <label>Status<select id="c_status"><option value="">(not set)</option>${STATUSES.map(x => `<option ${n.status === x ? "selected" : ""}>${x}</option>`).join("")}</select></label></div>
+      <label>Milestone<select id="cms"><option value="">(none)</option>${S.milestones.map(m => `<option value="${m.id}" ${n.ms === m.id ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></label>` + notes + (n.t === "d" ? `<p class="lv" style="margin:6px 0 0">Last updated: ${esc(fmtStamp(n.updated))}</p>` : "");
   card.dataset.sys = s.id; card.dataset.node = n.id;
   card.showModal(); $("#cname").select();
 }
@@ -362,13 +462,16 @@ function saveCard() {
   const np = $("#cpar").value;
   if (np !== (n.p || "") && !ok(s.nodes, n, np)) return alert(NO); // e.g. the parent cannot be a deliverable
   const val = id => $("#" + id).value.trim();
-  const name = val("cname"), ms = val("cms");
+  const name = val("cname");
   if (name) n.name = name;
   n.p = np;
   n.note = $("#cnote").value.trim();
-  for (const [k] of CARD_TEXT.concat(CARD_DATES)) setOpt(n, k, val("c_" + k));
-  setOpt(n, "status", val("c_status"));
-  if (ms) n.ms = ms; else delete n.ms;
+  if (n.t === "w") setOpt(n, "cam", val("c_cam"));
+  else {
+    for (const [k] of CARD_TEXT.concat(CARD_DATES)) setOpt(n, k, val("c_" + k));
+    setOpt(n, "status", val("c_status"));
+    setOpt(n, "ms", val("cms"));
+  }
   commit();
 }
 const ask = (msg, val) => new Promise(r => { $('#dl').textContent = msg; $('#di').value = val; dlg.returnValue = ''; dlg.onclose = () => r(dlg.returnValue === 'ok' ? $('#di').value.trim() : null); dlg.showModal(); $('#di').select(); });
@@ -399,6 +502,7 @@ async function run(act, a) {
       if (!nm) return;
       s.nodes.push({ id: uid(), p: pe.querySelector('.newp').value, t: 'd', name: nm, note: '' }); break;
     }
+    case 'dview': p.dview = a.dataset.v; break;
     case 'addms': {
       const nm = pe.querySelector('.newms').value.trim();
       if (!nm) return;
@@ -437,12 +541,17 @@ document.addEventListener('click', e => {
   if (!a || /^(SELECT|INPUT)$/.test(a.tagName) || e.target.tagName === 'INPUT') return;
   // Double-click on an element starts a rename. The first click already re-rendered the pane (so the browser
   // no longer sees a dblclick on the row); the second click arrives with detail 2.
-  if (e.detail === 2 && a.dataset.act === 'sel' && a.dataset.id && S.tab === 'wbs') {
+  if (e.detail === 2 && a.dataset.act === 'card' && a.dataset.id) { // card in the Deliverables list view
+    const pe = a.closest('[data-pane]'), p = S.panes[+pe.dataset.pane], n = sysOf(p).nodes.find(x => x.id === a.dataset.id);
+    if (n) openCard(p, n);
+    return;
+  }
+  if (e.detail === 2 && a.dataset.act === 'sel' && a.dataset.id && S.tab === 'wbs') { // double-click: open the card
     const pe = a.closest('[data-pane]'), p = S.panes[+pe.dataset.pane];
     if (a.dataset.sys) p.sys = a.dataset.sys;
     const n = sysOf(p).nodes.find(x => x.id === a.dataset.id);
-    if (n?.t === 'd') { p.sel = n.id; render(); return openCard(p, n); } // deliverables open a metadata card
-    p.sel = p.edit = a.dataset.id; return render();
+    if (n) { p.sel = n.id; render(); return openCard(p, n); }
+    return;
   }
   run(a.dataset.act, a);
 });
@@ -463,6 +572,12 @@ document.addEventListener('change', e => {
   if (t.dataset.msName !== undefined) { // rename a milestone
     const m = S.milestones.find(x => x.id === t.dataset.msName);
     if (m && t.value.trim()) m.name = t.value.trim();
+    return commit();
+  }
+  if (t.dataset.dq !== undefined) { p.dq = t.value.trim(); return commit(); }
+  if (t.dataset.k !== undefined) { // spreadsheet cell
+    const n = sysOf(p).nodes.find(x => x.id === t.dataset.id), v = t.value.trim();
+    if (n) { if (v) n[t.dataset.k] = v; else delete n[t.dataset.k]; }
     return commit();
   }
   const f = t.dataset.f, n = f && sysOf(p).nodes.find(x => x.id === t.dataset.id);
@@ -573,7 +688,7 @@ document.addEventListener('drop', e => {
   const bad = validate(S);
   if (bad.length) alert('Problems in the saved data (nothing was changed):\n' + bad.slice(0, 8).join('\n'));
   S.panes.forEach(p => p._seen = null);
-  commit();
+  track(); save(); render();
   api.onReload(j => { synced = j; applyState(j); resetHist(); if (!/^(INPUT|SELECT)$/.test(document.activeElement.tagName)) render(); }); // don't re-render under a field being typed in // outside edit (Claude/cli.js): refresh data, keep UI state
 })();
 </script>
