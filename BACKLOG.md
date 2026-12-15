@@ -11,6 +11,10 @@
 - [ ] Diagram view: a collapsed node has no + button to expand it again
 - [ ] Double-click or Enter on a selected element starts a rename
 - [ ] MCP query: list deliverables not updated recently (uses each deliverable's last updated time)
+- [ ] Performance: skip the save when only the selection or view changed (today every click saves the whole database)
+- [ ] Performance: save only the rows that changed, not the whole database (about 0.4 s per save at 5,000 deliverables)
+- [ ] Performance: redraw only the changed row in the spreadsheet and tree (today every edit redraws the whole view)
+- [ ] Performance: store baselines as changes from the previous baseline, not full copies (each baseline copies every row)
 
 ## Future / open
 - [ ] In-app chat panel (app calls the Claude API; needs an API key, billed per token)
