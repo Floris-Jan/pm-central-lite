@@ -57,7 +57,9 @@ td input,td select{width:100%}
 .bh span{font-weight:400;color:#667}
 .bb{padding:8px;overflow:auto}
 .sheetwrap{overflow:auto;max-height:calc(100vh - 230px);border:1px solid #aab2c0;background:#fff}
-.sheet{border-collapse:separate;border-spacing:0;font-size:12px}
+.sheet{border-collapse:separate;border-spacing:0;font-size:12px;table-layout:fixed}
+.sheet .grip{position:absolute;top:0;right:-3px;width:7px;height:100%;cursor:col-resize;z-index:4}
+.sheet .grip:hover{background:#2f6df6}
 .sheet th,.sheet td{border-right:1px solid #d9dde5;border-bottom:1px solid #d9dde5;padding:0;white-space:nowrap;min-width:96px}
 .sheet th{position:sticky;top:0;z-index:2;background:#eef1f6;text-align:left;font-weight:600;color:#334;padding:4px 6px;border-bottom:1px solid #aab2c0}
 .sheet th .ci{display:block;font-size:10px;color:#889;font-weight:400;line-height:1.1}
@@ -334,15 +336,19 @@ function delHTML(p, s) {
   const I = info(s.nodes), W = dfs(I).filter(n => n.t === "w"), ds = dfs(I).filter(n => n.t === "d" && showN(p, n) && matchQ(p.dq, n, I));
   const view = p.dview || "sheet";
   const bar = `<div class="tb" style="border:0;padding:0 0 8px">${showSelect(p)}<label>Search <input type="search" data-dq placeholder="name, person, status, date…" value="${esc(p.dq || "")}" style="width:220px"></label><span>|</span><button data-act="dview" data-v="sheet" style="${view === "sheet" ? "background:#dbe7ff" : ""}">Spreadsheet</button><button data-act="dview" data-v="list" style="${view === "list" ? "background:#dbe7ff" : ""}">Cards by level 2</button></div>`;
-  return `<div class="pb">${bar}${view === "list" ? listHTML(s, I, ds) : sheetHTML(I, W, ds)}</div>`;
+  return `<div class="pb">${bar}${view === "list" ? listHTML(s, I, ds) : sheetHTML(I, W, ds, p)}</div>`;
 }
-function sheetHTML(I, W, ds) {
+// Default column widths in px (17 columns: row number, 15 fields, actions). Saved per pane when you drag a header edge.
+const SHEET_W = [40, 70, 220, 170, 130, 140, 140, 140, 140, 120, 120, 120, 120, 130, 260, 170, 40];
+function sheetHTML(I, W, ds, p) {
+  const colw = i => (p.colw && p.colw[i]) || SHEET_W[i];
   const parents = sel => `<option value="">(system root)</option>` + W.map(w => `<option value="${w.id}" ${w.id === sel ? "selected" : ""}>${I.code[w.id]} ${esc(w.name)}</option>`).join("");
   const msOpts = sel => `<option value="">(none)</option>` + S.milestones.map(m => `<option value="${m.id}" ${m.id === sel ? "selected" : ""}>${esc(m.name)}</option>`).join("");
   const stOpts = sel => `<option value="">(not set)</option>` + STATUS_LIST.map(x => `<option ${x === sel ? "selected" : ""}>${x}</option>`).join("");
   const txt = (n, k, type = "text") => `<td><input type="${type}" data-k="${k}" data-id="${n.id}" value="${esc(n[k])}"></td>`;
   const cols = ["Code", "Deliverable", "WBS parent", "Milestone", "Manager", "Preparer", "Reviewer", "Approver", "EVM start", "EVM finish", "Planned start", "Planned finish", "Status", "Notes", "Last updated"];
-  const head = `<tr><th class="rn"></th>${cols.map((c, i) => `<th><span class="ci">${String.fromCharCode(65 + i)}</span>${c}</th>`).join("")}<th></th></tr>`;
+  const head = `<tr><th class="rn"></th>${cols.map((c, i) => `<th><span class="ci">${String.fromCharCode(65 + i)}</span>${c}<span class="grip" data-grip="${i + 1}" title="Drag to resize"></span></th>`).join("")}<th></th></tr>`;
+  const colgroup = `<colgroup>${SHEET_W.map((_, i) => `<col style="width:${colw(i)}px">`).join("")}</colgroup>`;
   const rows = ds.map((n, i) => `<tr><td class="rn">${i + 1}</td><td class="cc">${I.code[n.id]}</td>
       <td><input data-f="name" data-id="${n.id}" value="${esc(n.name)}"></td>
       <td><select data-f="p" data-id="${n.id}">${parents(n.p)}</select></td>
@@ -353,8 +359,31 @@ function sheetHTML(I, W, ds) {
       <td class="ro">${esc(fmtStamp(n.updated))}</td>
       <td><button data-act="rmd" data-id="${n.id}">✕</button></td></tr>`).join("");
   const add = `<tr><td class="rn">+</td><td class="cc">new</td><td><input class="newname" placeholder="Deliverable name"></td><td><select class="newp">${parents("")}</select></td>${"<td></td>".repeat(12)}<td><button data-act="addd2">Add</button></td></tr>`;
-  return `<div class="sheetwrap"><table class="sheet"><thead>${head}</thead><tbody>${rows}${add}</tbody></table></div>`;
+  return `<div class="sheetwrap"><table class="sheet">${colgroup}<thead>${head}</thead><tbody>${rows}${add}</tbody></table></div>`;
 }
+// Column resize: drag a header's right edge. The width shows while dragging and is saved to the pane on release.
+let colDrag = null;
+document.addEventListener("mousedown", e => {
+  const g = e.target.closest?.("[data-grip]");
+  if (!g) return;
+  e.preventDefault();
+  const pe = g.closest("[data-pane]"), table = g.closest("table"), i = +g.dataset.grip;
+  const col = table.querySelectorAll("col")[i];
+  colDrag = { pane: +pe.dataset.pane, i, col, x0: e.clientX, w0: col.getBoundingClientRect().width, w: col.getBoundingClientRect().width };
+});
+document.addEventListener("mousemove", e => {
+  if (!colDrag) return;
+  colDrag.w = Math.max(50, colDrag.w0 + e.clientX - colDrag.x0);
+  colDrag.col.style.width = colDrag.w + "px";
+});
+document.addEventListener("mouseup", () => {
+  if (!colDrag) return;
+  const p = S.panes[colDrag.pane];
+  p.colw = p.colw || SHEET_W.slice();
+  p.colw[colDrag.i] = Math.round(colDrag.w);
+  colDrag = null;
+  commit();
+});
 // Cards grouped under each level-2 element. Deliverables above level 2 group under their L1 element (or the system root).
 function listHTML(s, I, ds) {
   if (!ds.length) return '<div class="empty">No deliverables match the Show filter.</div>';
