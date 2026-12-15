@@ -511,6 +511,11 @@ document.addEventListener('keydown', e => {
   commit();
 });
 
+// Enter in the new-milestone name box adds the milestone (same as the Add milestone button)
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.classList?.contains('newms')) { e.preventDefault(); run('addms', e.target); }
+});
+
 // Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y redo. Text fields keep their own undo.
 document.addEventListener('keydown', e => {
   if (!(e.metaKey || e.ctrlKey) || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
