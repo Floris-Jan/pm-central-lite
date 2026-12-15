@@ -2,7 +2,11 @@
 
 Electron app (index.html + main.js + preload.js). Single-user, local. Data = normalized SQLite tables (schema 4)
 in `pmcl.db` (OS app-data folder, `pm-central-lite/`). `store.js` maps them to the state object below. Do not touch the db directly; use `cli.js`.
-For a dev run on a copy of the data, set `PMCL_DATA=<folder>` (both the app and `cli.js` honor it).
+Two data sets, kept apart so code work and live work never overlap:
+- **Live** = `pm-central-lite/` (the installed app and `cli.js`). Only the live app and `cli.js` change it.
+- **Dev** = `pm-central-lite-dev/` (`npm start`). Made once, as a copy of live, on the first dev run. Dev never writes to live. To refresh dev from live, delete the dev folder and run `npm start` again.
+- `PMCL_DATA=<folder>` overrides either (the app and `cli.js` both honour it).
+Working in the live app while developing: code changes go on a branch and ship only when the user agrees (ship = merge, tag, install, which closes the live app), so tell the live user before shipping.
 
 ## Operating the data
 1. `node cli.js get > /tmp/state.json`  (always read first, the user may have edited in the app)

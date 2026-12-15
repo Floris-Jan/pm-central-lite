@@ -1,10 +1,15 @@
 const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path'), fs = require('fs'), backup = require('./backup'), store = require('./store');
 
-// Same folder in dev and packaged builds, so cli.js can find it. PMCL_DATA overrides it (dev runs on a copy of the data).
-app.setPath('userData', process.env.PMCL_DATA || path.join(app.getPath('appData'), 'pm-central-lite'));
+// Live data: the packaged app and cli.js use the 'pm-central-lite' folder.
+// Dev runs (npm start) use 'pm-central-lite-dev', a separate copy made once from live, so development never writes to live data.
+// PMCL_DATA overrides both (cli.js honours it too).
+const live = path.join(app.getPath('appData'), 'pm-central-lite'), dev = path.join(app.getPath('appData'), 'pm-central-lite-dev');
+app.setPath('userData', process.env.PMCL_DATA || (app.isPackaged ? live : dev));
 app.whenReady().then(() => {
   const file = path.join(app.getPath('userData'), 'pmcl.db'), old = path.join(__dirname, 'pmcl.db');
+  if (!app.isPackaged && !process.env.PMCL_DATA && !fs.existsSync(file) && fs.existsSync(path.join(live, 'pmcl.db')))
+    fs.copyFileSync(path.join(live, 'pmcl.db'), file); // first dev run: copy live data, then never write to it
   if (!fs.existsSync(file) && fs.existsSync(old)) fs.copyFileSync(old, file); // one-time import of the pre-Electron db
   backup(file, 'daily');
   const db = store.open(file); // migrates a schema-1 db on first open
