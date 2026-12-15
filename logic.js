@@ -42,26 +42,119 @@ function diff(a, b) {
   };
 }
 
-// Returns a list of problems (empty = ok)
+// Change log: one entry per change between baseline nodes (a) and current nodes (b). Entry = {at, item, code, name, kind, field, old, new}.
+// kind: added | removed | moved (field 'parent') | reordered (field 'order') | changed (field = the node key, e.g. 'name', 'plannedStart', 'ms').
+// old/new are display text, null when empty. `at` is kept from prev while the same change (item, kind, field, old, new) is still there;
+// otherwise it is now. `updated` (the deliverable stamp) and `id` are not changes.
+const CHG_SKIP = new Set(['id', 'p', 'updated']);
+const blankV = v => (v === undefined || v === null || v === '' ? null : typeof v === 'string' ? v : JSON.stringify(v));
+function changesOf(a, b, prev = [], now = '') {
+  const d = diff(a, b), { A, B, IA, IB } = d, out = [];
+  const lab = (I, M, id) => (id ? `${I.code[id]} ${M[id].name}` : '(system root)');
+  const put = (n, code, kind, field, old, nw) => out.push({ item: n.id, code, name: n.name ?? '', kind, field, old, new: nw });
+  d.added.forEach(n => put(n, IB.code[n.id], 'added', null, null, null));
+  d.removed.forEach(n => put(n, IA.code[n.id], 'removed', null, null, null));
+  d.mov.forEach(n => put(n, IB.code[n.id], 'moved', 'parent', lab(IA, A, A[n.id].p), lab(IB, B, n.p)));
+  const pos = (I, id, pid) => (I.kids[pid] || []).findIndex(x => x.id === id) + 1;
+  d.reo.forEach(n => put(n, IB.code[n.id], 'reordered', 'order', `position ${pos(IA, n.id, n.p)}`, `position ${pos(IB, n.id, n.p)}`));
+  for (const n of b) {
+    const o = A[n.id];
+    if (!o) continue;
+    for (const k of new Set([...Object.keys(o), ...Object.keys(n)])) {
+      if (CHG_SKIP.has(k) || blankV(o[k]) === blankV(n[k])) continue;
+      put(n, IB.code[n.id], 'changed', k, blankV(o[k]), blankV(n[k]));
+    }
+  }
+  const was = new Map(prev.map(e => [[e.item, e.kind, e.field].join('|'), e]));
+  return out.map(e => {
+    const o = was.get([e.item, e.kind, e.field].join('|'));
+    return { at: o && o.old === e.old && o.new === e.new ? o.at : now, ...e };
+  });
+}
+// The pending change log of one system: changes since its last baseline (none before the first baseline).
+const pendingOf = (sys, now = '') => { const last = sys.baselines.at(-1); return last ? changesOf(last.nodes, sys.nodes, sys.changes || [], now) : []; };
+
+// Schema-5 deliverable fields (#41). Blank or absent is fine; anything else must be a listed status or a real YYYY-MM-DD date.
+const DELIV_STATUSES = ['Not started', 'In progress', 'Complete', 'On hold'], DATE_KEYS = ['evmStart', 'evmFinish', 'plannedStart', 'plannedFinish'];
+const isDate = v => { if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false; const d = new Date(v + 'T00:00:00Z'); return !isNaN(d) && d.toISOString().slice(0, 10) === v; };
+const BASE_KEYS = new Set(['id', 'p', 't', 'name', 'note', 'ms']);
+
+// Checks one list of nodes (a system's WBS, or one baseline). `current` = the live list: its milestone tags must exist.
+function checkNodes(label, nodes, msIds, bad, current) {
+  if (nodes.some(n => !n || typeof n !== 'object')) { bad.push(`${label}: a node is not an object`); return; }
+  const m = new Map();
+  for (const n of nodes) {
+    if (m.has(n.id)) bad.push(`${label}: duplicate id ${n.id}`);
+    m.set(n.id, n);
+    if (n.t !== 'w' && n.t !== 'd') bad.push(`${label}: "${n.name}" has a bad type`);
+    for (const k of Object.keys(n)) if (!BASE_KEYS.has(k) && n[k] !== undefined && typeof n[k] !== 'string') bad.push(`${label}: "${n.name}" has a field that is not text (${k})`);
+    if (n.ms !== undefined && n.ms !== null && n.ms !== '') {
+      if (typeof n.ms !== 'string') bad.push(`${label}: "${n.name}" has a bad milestone tag`);
+      else if (current && !msIds.has(n.ms)) bad.push(`${label}: "${n.name}" is tagged with a milestone that does not exist (${n.ms})`);
+    }
+    if (n.t === 'd') {
+      if (n.status && !DELIV_STATUSES.includes(n.status)) bad.push(`${label}: "${n.name}" has a bad status "${n.status}"`);
+      for (const k of DATE_KEYS) if (n[k] && !(typeof n[k] === 'string' && isDate(n[k]))) bad.push(`${label}: "${n.name}" has a bad date in ${k} (${n[k]})`);
+    }
+  }
+  for (const n of nodes) {
+    if (n.p !== '' && !m.has(n.p)) { bad.push(`${label}: "${n.name}" has a missing parent (${n.p})`); continue; }
+    if (n.p && m.get(n.p).t !== 'w') bad.push(`${label}: "${n.name}" is under a deliverable`);
+    let d = 0, q = n;
+    while (q && q.p !== '' && d < 50) { q = m.get(q.p); d++; }
+    if (d >= 50) bad.push(`${label}: "${n.name}" is in a cycle`);
+    else if (n.t === 'w' && d + 1 > 6) bad.push(`${label}: "${n.name}" is deeper than level 6`);
+  }
+}
+
+// Returns a list of problems (empty = ok). Checks each system's WBS and baselines, and the milestone tags of the WBS.
 function validate(S) {
   const bad = [];
   if (!S || !Array.isArray(S.systems)) return ['state needs a systems array'];
+  if (!S.systems.length) return ['state needs at least one system'];
+  const msIds = new Set(Array.isArray(S.milestones) ? S.milestones.map(m => m && m.id) : []);
   for (const s of S.systems) {
-    const m = new Map();
-    for (const n of s.nodes) {
-      if (m.has(n.id)) bad.push(`${s.name}: duplicate id ${n.id}`);
-      m.set(n.id, n);
-      if (n.t !== 'w' && n.t !== 'd') bad.push(`${s.name}: "${n.name}" has a bad type`);
-    }
-    for (const n of s.nodes) {
-      if (n.p !== '' && !m.has(n.p)) { bad.push(`${s.name}: "${n.name}" has a missing parent (${n.p})`); continue; }
-      if (n.p && m.get(n.p).t !== 'w') bad.push(`${s.name}: "${n.name}" is under a deliverable`);
-      let d = 0, q = n;
-      while (q && q.p !== '' && d < 50) { q = m.get(q.p); d++; }
-      if (d >= 50) bad.push(`${s.name}: "${n.name}" is in a cycle`);
-      else if (n.t === 'w' && d + 1 > 6) bad.push(`${s.name}: "${n.name}" is deeper than level 6`);
+    if (!s || typeof s !== 'object') { bad.push('a system is not an object'); continue; }
+    if (!Array.isArray(s.nodes)) bad.push(`${s.name}: has no nodes list`);
+    else checkNodes(s.name, s.nodes, msIds, bad, true);
+    const bases = s.baselines ?? [];
+    if (!Array.isArray(bases)) { bad.push(`${s.name}: baselines is not a list`); continue; }
+    for (const b of bases) {
+      if (!b || !Array.isArray(b.nodes)) bad.push(`${s.name}: a baseline has no nodes list`);
+      else checkNodes(`${s.name}, baseline ${b.rev}`, b.nodes, msIds, bad, false);
     }
   }
   return bad;
 }
-if (typeof module !== 'undefined') module.exports = { info, dfs, ok, diff, validate };
+// cli.js set: a system or baseline whose file has no `changes` list keeps what is stored (approved changes match by rev);
+// a system without one gets its pending log worked out from the data. A list in the file replaces the stored one (#42).
+function keepChanges(S, stored = [], now = '') {
+  for (const s of S.systems) {
+    s.baselines ??= [];
+    const ps = stored.find(x => x.id === s.id) ?? {};
+    for (const b of s.baselines) if (!b.changes) b.changes = (ps.baselines ?? []).find(x => x.rev === b.rev)?.changes ?? [];
+    if (!s.changes) s.changes = pendingOf({ ...s, changes: ps.changes ?? [] }, now);
+  }
+  return S;
+}
+// "Last updated" on deliverables: a deliverable whose content differs from its earlier copy (matched by system and id) gets
+// updated = now. Key order is ignored; an existing stamp is ignored. Mutates nextSystems. Returns how many were stamped.
+function stampChanged(prevSystems, nextSystems, now) {
+  const canon = o => { const x = { ...o }; delete x.updated; return JSON.stringify(Object.keys(x).sort().map(k => [k, x[k]])); };
+  const was = {};
+  for (const s of prevSystems || []) for (const n of s.nodes) was[s.id + '|' + n.id] = n;
+  let count = 0;
+  for (const s of nextSystems) for (const n of s.nodes) {
+    if (n.t !== 'd') continue;
+    const o = was[s.id + '|' + n.id];
+    if (!o || canon(o) !== canon(n)) { n.updated = now; count++; }
+  }
+  return count;
+}
+// CSV text for a table (rows of values). Fields with commas, quotes or line breaks are quoted. A byte-order mark lets Excel read accents.
+function toCsv(rows) {
+  // A cell starting with = + - @ or a tab would run as a formula in Excel, so it gets a leading apostrophe (negative numbers too)
+  const cell = v => { let s = v == null ? '' : String(v); if (/^[=+\-@\t]/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  return '\uFEFF' + rows.map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
+}
+if (typeof module !== 'undefined') module.exports = { info, dfs, ok, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges };

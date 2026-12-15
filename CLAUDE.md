@@ -24,14 +24,14 @@ Do not run `cli.js` from the code folder against live data. Its code can be on a
 - Status: `_base` and `PMCL_ALLOW_MIGRATE` are on fix/review-bugs and are **not on `main` yet**. Until that ships, `get` adds no `_base`, `set` checks nothing, and `cli.js` will migrate whatever it opens. Treat the live data with extra care until then.
 
 ## State shape
-`{milestones:[{id,name,description?,goal?}], systems:[{id,name,nodes:[Node],baselines:[{rev,date,note,nodes:[Node]}]}], panes, tab}` — leave `panes`/`tab` alone. `cli.js get` adds `_base` (see above); `set` removes it.
+`{milestones:[{id,name,description?,goal?}], systems:[{id,name,nodes:[Node],baselines:[{rev,date,note,nodes:[Node],changes:[Change]}],changes:[Change]}], panes, tab}`. `changes` on a system is its pending change log (changes since the last baseline); on a baseline it is the changes that baseline approved. Both are worked out from the data (`changesOf`/`pendingOf` in `logic.js`), never typed by hand. A Change is `{at, item, code, name, kind, field, old, new}`. — leave `panes`/`tab` alone. `cli.js get` adds `_base` (see above); `set` removes it.
 Milestones are global (Milestones tab). One WBS per system; all deliverables are in it. A deliverable has one milestone: `ms: milestoneId` (omit when none). Milestone ids must exist in `milestones` (validate() does not check this yet; ERROR_LOG #30).
 Node = `{id, p, t, name, note?, ms?, ...extra}`: `p` = parent id (`''` = system root), `t` = `'w'` WBS element or `'d'` deliverable. Deliverables may also carry `manager`, `preparer`, `reviewer`, `approver`, `evmStart`, `evmFinish`, `plannedStart`, `plannedFinish` (`YYYY-MM-DD`) and `status` (Not started, In progress, Complete, On hold); omit when empty.
-Storage (schema 5, `store.js`): tables `meta` (schema, milestones, panes, tab), `systems`, `nodes`, `baselines`, `baseline_nodes`. Any node key other than `id, p, t, name, note, ms` is kept as JSON in the node's `props` column, so a new field needs no schema change and no migration.
+Storage (schema 6, `store.js`): tables `meta` (schema, milestones, panes, tab), `systems`, `nodes`, `baselines`, `baseline_nodes`, `changes` (rev 0 = a system's pending changes; rev n = the changes baseline n approved). Any node key other than `id, p, t, name, note, ms` is kept as JSON in the node's `props` column, so a new field needs no schema change and no migration.
 - Array order = sibling order. Codes (1, 1.1, ...) and levels are derived, never stored.
 - Rules: WBS max 6 levels deep; deliverables (`t:'d'`, always L7) can hang off any WBS node or the root and have no children; WBS nodes can't be children of deliverables.
 - ids: unique 7-char alphanumeric strings.
-- Snap a baseline: push `{rev: baselines.length+1, date: new Date().toISOString(), note, nodes: deep copy of nodes}` onto `baselines`. Nothing is locked; diffs are computed by id.
+- Snap a baseline in the app (Baseline control, "Approve as baseline"), which also records the approved changes. A baseline written by hand must still carry `changes: []`, or its history shows no changes. Nothing is locked; diffs are computed by id.
 
 ## Backlog
 Software tasks live in `BACKLOG.md` (checkbox list). Add/tick items there when asked; keep entries one line.
