@@ -69,6 +69,7 @@ td input,td select{width:100%}
 .sheet td input:focus,.sheet td select:focus{outline:2px solid #2f6df6;outline-offset:-2px;background:#fff}
 .sheet tbody tr:nth-child(even) td{background:#fafbfd}
 .sheet tbody tr:hover td{background:#eef4ff}
+.sheet td.ro{color:#556;padding:4px 6px;white-space:nowrap}
 .dcards{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0}
 .dcard{width:250px;border:1px solid #d5d8e0;border-radius:6px;padding:8px 10px;background:#fff;font-size:12px}
 .dcard:hover{border-color:#2f6df6}
@@ -122,9 +123,25 @@ const save = () => {
 const hist = { undo: [], redo: [], last: null };
 const resetHist = () => Object.assign(hist, { undo: [], redo: [], last: null }); // after outside changes, old steps no longer apply
 const snap = () => JSON.stringify([S.systems, S.milestones]);
+// "Last updated" on a deliverable: set when its content changes. Selection and view changes do not count.
+const sameContent = (a, b) => { const x = { ...a }, y = { ...b }; delete x.updated; delete y.updated; return JSON.stringify(x) === JSON.stringify(y); };
+function stampChanged(prevSystems) {
+  const was = {};
+  for (const s of prevSystems) for (const n of s.nodes) was[s.id + "|" + n.id] = n;
+  const now = new Date().toISOString();
+  for (const s of S.systems) for (const n of s.nodes) {
+    if (n.t !== "d") continue;
+    const o = was[s.id + "|" + n.id];
+    if (!o || !sameContent(o, n)) n.updated = now;
+  }
+}
 function track() {
-  const j = snap();
-  if (hist.last !== null && j !== hist.last) { hist.undo.push(hist.last); if (hist.undo.length > 100) hist.undo.shift(); hist.redo = []; }
+  let j = snap();
+  if (hist.last !== null && j !== hist.last) {
+    stampChanged(JSON.parse(hist.last)[0]);
+    j = snap();
+    hist.undo.push(hist.last); if (hist.undo.length > 100) hist.undo.shift(); hist.redo = [];
+  }
   hist.last = j;
 }
 const commit = () => { track(); save(); render(); };
@@ -306,6 +323,7 @@ function baseHTML(p, s) {
 }
 
 const STATUS_LIST = ["Not started", "In progress", "Complete", "On hold"];
+const fmtStamp = t => (t ? new Date(t).toLocaleString() : "—");
 // Search box on the Deliverables tab: matches the code, name, any card field, and the milestone name (case-insensitive)
 function matchQ(q, n, I) {
   if (!q) return true;
@@ -323,7 +341,7 @@ function sheetHTML(I, W, ds) {
   const msOpts = sel => `<option value="">(none)</option>` + S.milestones.map(m => `<option value="${m.id}" ${m.id === sel ? "selected" : ""}>${esc(m.name)}</option>`).join("");
   const stOpts = sel => `<option value="">(not set)</option>` + STATUS_LIST.map(x => `<option ${x === sel ? "selected" : ""}>${x}</option>`).join("");
   const txt = (n, k, type = "text") => `<td><input type="${type}" data-k="${k}" data-id="${n.id}" value="${esc(n[k])}"></td>`;
-  const cols = ["Code", "Deliverable", "WBS parent", "Milestone", "Manager", "Preparer", "Reviewer", "Approver", "EVM start", "EVM finish", "Planned start", "Planned finish", "Status", "Notes"];
+  const cols = ["Code", "Deliverable", "WBS parent", "Milestone", "Manager", "Preparer", "Reviewer", "Approver", "EVM start", "EVM finish", "Planned start", "Planned finish", "Status", "Notes", "Last updated"];
   const head = `<tr><th class="rn"></th>${cols.map((c, i) => `<th><span class="ci">${String.fromCharCode(65 + i)}</span>${c}</th>`).join("")}<th></th></tr>`;
   const rows = ds.map((n, i) => `<tr><td class="rn">${i + 1}</td><td class="cc">${I.code[n.id]}</td>
       <td><input data-f="name" data-id="${n.id}" value="${esc(n.name)}"></td>
@@ -332,8 +350,9 @@ function sheetHTML(I, W, ds) {
       ${txt(n, "manager")}${txt(n, "preparer")}${txt(n, "reviewer")}${txt(n, "approver")}${txt(n, "evmStart", "date")}${txt(n, "evmFinish", "date")}${txt(n, "plannedStart", "date")}${txt(n, "plannedFinish", "date")}
       <td><select data-k="status" data-id="${n.id}">${stOpts(n.status)}</select></td>
       <td><input data-f="note" data-id="${n.id}" value="${esc(n.note)}"></td>
+      <td class="ro">${esc(fmtStamp(n.updated))}</td>
       <td><button data-act="rmd" data-id="${n.id}">✕</button></td></tr>`).join("");
-  const add = `<tr><td class="rn">+</td><td class="cc">new</td><td><input class="newname" placeholder="Deliverable name"></td><td><select class="newp">${parents("")}</select></td>${"<td></td>".repeat(11)}<td><button data-act="addd2">Add</button></td></tr>`;
+  const add = `<tr><td class="rn">+</td><td class="cc">new</td><td><input class="newname" placeholder="Deliverable name"></td><td><select class="newp">${parents("")}</select></td>${"<td></td>".repeat(12)}<td><button data-act="addd2">Add</button></td></tr>`;
   return `<div class="sheetwrap"><table class="sheet"><thead>${head}</thead><tbody>${rows}${add}</tbody></table></div>`;
 }
 // Cards grouped under each level-2 element. Deliverables above level 2 group under their L1 element (or the system root).
@@ -355,7 +374,8 @@ function dcard(n, I) {
     <div><b class="code">${I.code[n.id]}</b> ${esc(n.name)}</div>
     <div class="dmeta">${n.ms ? `<span class="bd ms">${esc(msName(n.ms))}</span>` : '<span class="bd r">Untagged</span>'} ${n.status ? `<span class="bd">${esc(n.status)}</span>` : ""}</div>
     <div class="dmeta">Manager: ${esc(n.manager || "—")} · Preparer: ${esc(n.preparer || "—")}</div>
-    <div class="dmeta">Planned: ${esc(n.plannedStart || "—")} → ${esc(n.plannedFinish || "—")}</div></div>`;
+    <div class="dmeta">Planned: ${esc(n.plannedStart || "—")} → ${esc(n.plannedFinish || "—")}</div>
+    <div class="dmeta">Last updated: ${esc(fmtStamp(n.updated))}</div></div>`;
 }
 function msHTML() {
   const count = m => S.systems.reduce((c, s) => c + s.nodes.filter(n => n.t === 'd' && n.ms === m.id).length, 0);
@@ -407,7 +427,7 @@ function openCard(p, n) {
     ? head + `<div class="cgrid">${name}<label>Control Account Manager (CAM)<input id="c_cam" value="${esc(n.cam)}"></label></div>` + notes
     : head + `<div class="cgrid">${name}${CARD_TEXT.map(([k, l]) => `<label>${l}<input id="c_${k}" value="${esc(n[k])}"></label>`).join("")}${CARD_DATES.map(([k, l]) => `<label>${l}<input type="date" id="c_${k}" value="${esc(n[k])}"></label>`).join("")}
       <label>Status<select id="c_status"><option value="">(not set)</option>${STATUSES.map(x => `<option ${n.status === x ? "selected" : ""}>${x}</option>`).join("")}</select></label></div>
-      <label>Milestone<select id="cms"><option value="">(none)</option>${S.milestones.map(m => `<option value="${m.id}" ${n.ms === m.id ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></label>` + notes;
+      <label>Milestone<select id="cms"><option value="">(none)</option>${S.milestones.map(m => `<option value="${m.id}" ${n.ms === m.id ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></label>` + notes + (n.t === "d" ? `<p class="lv" style="margin:6px 0 0">Last updated: ${esc(fmtStamp(n.updated))}</p>` : "");
   card.dataset.sys = s.id; card.dataset.node = n.id;
   card.showModal(); $("#cname").select();
 }
