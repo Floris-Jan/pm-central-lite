@@ -64,6 +64,10 @@ td input,td select{width:100%}
 .side .grp.warn>b{color:#8a6100}
 .side ul{margin:2px 0 0;padding-left:16px}
 .side a{cursor:pointer;color:#2f6df6}
+#card{width:440px;border:1px solid #c5c9d3;border-radius:8px;padding:16px}
+#card label{display:block;margin:8px 0;font-size:13px}
+#card input,#card select,#card textarea{width:100%;margin-top:3px}
+#card fieldset{border:1px solid #e3e6ec;border-radius:4px;margin:8px 0}
 </style>
 <header>
   <b>PM-Central Lite</b>
@@ -77,6 +81,7 @@ td input,td select{width:100%}
 </header>
 <main id="main"></main>
 <dialog id="dlg"><form method="dialog"><p id="dl"></p><input id="di"> <button value="ok">OK</button> <button value="" formnovalidate>Cancel</button></form></dialog>
+<dialog id="card"><form method="dialog" id="cardform"><div id="cardbody"></div><p><button value="save">Save</button> <button value="cancel" formnovalidate>Cancel</button></p></form></dialog>
 <script src="logic.js"></script>
 <script>
 const $ = s => document.querySelector(s), main = $('#main');
@@ -324,6 +329,32 @@ function render() {
 
 // ---- events ----
 // Electron has no prompt(), so use a <dialog>
+// ---- deliverable card: double-click a deliverable to see and edit its metadata; Save applies, Cancel/Esc discards ----
+const card = $('#card');
+function openCard(p, n) {
+  const s = sysOf(p), I = info(s.nodes), W = dfs(I).filter(x => x.t === 'w');
+  const parents = `<option value="">(system root)</option>` + W.map(w => `<option value="${w.id}" ${w.id === n.p ? 'selected' : ''}>${I.code[w.id]} ${esc(w.name)}</option>`).join('');
+  $('#cardbody').innerHTML = `<h3 style="margin:0 0 8px">Deliverable ${I.code[n.id]} <span class="lv">L7 · ${esc(s.name)}</span></h3>
+    <label>Name<input id="cname" value="${esc(n.name)}"></label>
+    <label>WBS parent<select id="cpar">${parents}</select></label>
+    <fieldset><legend>Milestones</legend>${S.milestones.length ? S.milestones.map(m => `<label style="display:inline-block;margin-right:10px"><input type="checkbox" class="cms" value="${m.id}" ${(n.ms || []).includes(m.id) ? 'checked' : ''}> ${esc(m.name)}</label>`).join('') : '<p class="empty" style="padding:4px 0">No milestones yet (Milestones tab).</p>'}</fieldset>
+    <label>Notes<textarea id="cnote" rows="4">${esc(n.note)}</textarea></label>`;
+  card.dataset.sys = s.id; card.dataset.node = n.id;
+  card.showModal(); $('#cname').select();
+}
+card.addEventListener('close', () => { if (card.returnValue === 'save') saveCard(); });
+function saveCard() {
+  const s = S.systems.find(x => x.id === card.dataset.sys), n = s?.nodes.find(x => x.id === card.dataset.node);
+  if (!n) return;
+  const np = $('#cpar').value;
+  if (np !== (n.p || '') && !ok(s.nodes, n, np)) return alert(NO); // e.g. the parent cannot be a deliverable
+  const name = $('#cname').value.trim(), ms = [...document.querySelectorAll('.cms:checked')].map(c => c.value);
+  if (name) n.name = name;
+  n.p = np;
+  n.note = $('#cnote').value.trim();
+  if (ms.length) n.ms = ms; else delete n.ms;
+  commit();
+}
 const ask = (msg, val) => new Promise(r => { $('#dl').textContent = msg; $('#di').value = val; dlg.returnValue = ''; dlg.onclose = () => r(dlg.returnValue === 'ok' ? $('#di').value.trim() : null); dlg.showModal(); $('#di').select(); });
 async function run(act, a) {
   const pe = a.closest('[data-pane]'), p = pe && S.panes[+pe.dataset.pane], id = a.dataset.id, s = p && sysOf(p);
@@ -390,6 +421,8 @@ document.addEventListener('click', e => {
   if (e.detail === 2 && a.dataset.act === 'sel' && a.dataset.id && S.tab === 'wbs') {
     const pe = a.closest('[data-pane]'), p = S.panes[+pe.dataset.pane];
     if (a.dataset.sys) p.sys = a.dataset.sys;
+    const n = sysOf(p).nodes.find(x => x.id === a.dataset.id);
+    if (n?.t === 'd') { p.sel = n.id; render(); return openCard(p, n); } // deliverables open a metadata card
     p.sel = p.edit = a.dataset.id; return render();
   }
   run(a.dataset.act, a);
