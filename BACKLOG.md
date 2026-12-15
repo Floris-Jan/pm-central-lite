@@ -9,6 +9,7 @@
 - [x] Show multiple systems stacked on top of each other in one diagram view (v0.3.0)
 - [x] Design milestones: top-bar dropdown, per-milestone WBS, deliverables and baselines (v0.3.0)
 - [ ] Diagram view: a collapsed node has no + button to expand it again
+- [ ] Double-click or Enter on a selected element starts a rename
 
 ## Future / open
 - [ ] In-app chat panel (app calls the Claude API; needs an API key, billed per token)
