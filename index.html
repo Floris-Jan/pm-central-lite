@@ -208,7 +208,7 @@ function mapBox(p, s, I, B) {
   let edges = '', nodes = '';
   const all = [{ id: '', name: s.name, root: 1 }, ...dfs(I).filter(n => pos[n.id])];
   for (const n of all) {
-    const [x, y] = xy(n.id), k = kidsOf(n.id).length;
+    const [x, y] = xy(n.id), k = (I.kids[n.id] || []).filter(c => showN(p, c)).length; // count children even when collapsed, so the + shows
     if (n.id) { const [px, py] = xy(n.p); edges += `<path d="M${px + 200} ${py + 15}C${px + 225} ${py + 15} ${x - 25} ${y + 15} ${x} ${y + 15}" fill="none" stroke="#b9c3da"/>`; }
     nodes += `<div class="nd ${n.root ? 'root' : ''} ${n.t === 'd' ? 'del' : ''} ${p.sel === n.id ? 'sel' : ''}" ${n.root ? '' : 'draggable="true"'} data-act="sel" data-sys="${s.id}" data-id="${n.id}" style="left:${x}px;top:${y}px">
       ${n.root ? '' : `<b class="code">${I.code[n.id]}</b>`}${p.edit === n.id ? editor(n) : `<span class="nm" title="${esc(n.name)}">${esc(n.name)}</span>`}${n.root ? '' : badge(B, n.id)}
