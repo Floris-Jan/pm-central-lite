@@ -24,4 +24,39 @@ assert(d.reo.some(n => n.id === 'c'), 'reorder detected');
 assert.deepEqual(validate({ systems: [{ name: 'S', nodes: nodes.concat(withD.slice(6)) }] }), []);
 assert(validate({ systems: [{ name: 'S', nodes: [N('o', 'missing', 'w')] }] }).length, 'orphan flagged');
 assert(validate({ systems: [{ name: 'S', nodes: [N('o', '', 'w'), N('o', '', 'w')] }] }).length, 'duplicate id flagged');
+
+// Storage (store.js): round trip, and migration of a schema-1 db (one JSON blob in table `state`)
+const os = require('os'), fs = require('fs'), path = require('path'), { DatabaseSync } = require('node:sqlite'), store = require('./store.js');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pmcl-test-'));
+const state = () => ({
+  systems: [
+    { id: 's1', name: 'Sys', nodes: [{ id: 'w1', p: '', t: 'w', name: 'Root', note: 'hi' }, { id: 'd1', p: 'w1', t: 'd', name: 'Deliv' }],
+      baselines: [{ rev: 1, date: '2026-01-01T00:00:00.000Z', nodes: [{ id: 'w1', p: '', t: 'w', name: 'Root' }] }] },
+    { id: 's2', name: 'Empty', nodes: [], baselines: [] },
+  ],
+  panes: [{ edit: null, collapsed: { x: true }, view: 'tree', sys: 's1', sel: null }], tab: 'wbs', fp: 0,
+});
+let db = store.open(path.join(dir, 'new.db'));
+assert.equal(store.load(db), null, 'nothing saved loads as null');
+store.save(db, state());
+assert.deepEqual(store.load(db), state(), 'save then load gives the same state');
+db.close();
+
+const legacy = path.join(dir, 'legacy.db');
+let old = new DatabaseSync(legacy);
+old.exec('create table state(id integer primary key, json text)');
+old.prepare('insert into state values(1,?)').run(JSON.stringify(state()));
+old.close();
+db = store.open(legacy);
+assert.deepEqual(store.load(db), state(), 'schema-1 blob migrates to tables');
+db.close();
+assert(fs.readdirSync(path.join(dir, 'backups')).length >= 1, 'migration backs up first');
+
+const bad = path.join(dir, 'bad.db');
+old = new DatabaseSync(bad);
+old.exec('create table state(id integer primary key, json text)');
+old.prepare('insert into state values(1,?)').run(JSON.stringify({ systems: [{ id: 's', name: 'S', nodes: [N('o', 'missing', 'w')], baselines: [] }] }));
+old.close();
+assert.throws(() => store.open(bad), /Migration refused/, 'invalid blob is refused, not migrated');
+fs.rmSync(dir, { recursive: true, force: true });
 console.log('all tests passed');

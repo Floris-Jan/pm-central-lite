@@ -24,6 +24,12 @@ Found by code review. Severity: High = loses data or breaks a feature, Med = wro
 | 18 | Low | No automated tests. | `npm test` runs `test.js` (level rules, cycles, diff, validation). Passing. |
 | 19 | Low | Stray files, no `.gitignore`. | Removed stray files; added `.gitignore`. |
 
+## Open
+
+| # | Sev | Issue | Status |
+|---|-----|-------|--------|
+| 20 | Med | Dev launch with `PMCL_DATA` set to a copy migrated the real db (14:17:29, before the migration was confirmed). Cause not found: the env var reached the Electron process, and that run's backups went to the copy. Real db restored from the pre-migration backup, then migrated on purpose via `cli.js`. | Open: reproduce with a `PMCL_DATA` launch on a schema-1 copy and check the real path. |
+
 ## Won't fix (for now)
 
 | # | Issue | Why |

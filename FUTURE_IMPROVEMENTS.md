@@ -25,7 +25,7 @@ Ordered roughly by value for a one-person tool. Items already in `BACKLOG.md` ar
 - Show deliverable counts and roll-ups on parent elements.
 
 ## Data model
-- Move from one JSON blob to real tables (systems, nodes, baselines, baseline_nodes) so it can be queried and so a save writes only what changed. Needed before baselines get large.
+- ~~Move from one JSON blob to real tables~~ done: schema 2 (systems, nodes, baselines, baseline_nodes; see `store.js`). Still open: a save rewrites all rows; writing only what changed needs a later change. Needed before baselines get large.
 - Store baselines as diffs rather than full copies.
 - Per-system files, or a project picker, if you ever want to share or archive one system.
 
