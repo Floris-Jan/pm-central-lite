@@ -15,6 +15,7 @@
 - [ ] Performance: save only the rows that changed, not the whole database (about 0.4 s per save at 5,000 deliverables)
 - [ ] Performance: redraw only the changed row in the spreadsheet and tree (today every edit redraws the whole view)
 - [ ] Performance: store baselines as changes from the previous baseline, not full copies (each baseline copies every row)
+- [ ] Schedule: dependencies between deliverables (at least one per deliverable), durations, and a working calendar that skips weekends and holidays; Gantt view
 
 ## Future / open
 - [ ] In-app chat panel (app calls the Claude API; needs an API key, billed per token)
