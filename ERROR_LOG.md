@@ -57,6 +57,8 @@ Found by code review. Severity: High = loses data or breaks a feature, Med = wro
 | 56 | Low | A refused schema-1 migration creates the new tables (store.js:103, `db.exec(DDL5)`) before it checks the blob (store.js:105), so the file changes while the error says "database unchanged". Reproduced by `test-known-bugs.js` (#42): only `state` should remain. | A refused schema-1 migration validates before creating tables; the file is unchanged (fix/data). |
 | 57 | Low | `validate()` throws "s.nodes is not iterable" for a system with no `nodes` array (logic.js:49), instead of returning a problem. `cli.js set` then crashes with a stack trace; nothing is written (validate runs before the backup). Reproduced by `test-known-bugs.js` (#43). | validate() reports missing node or baseline lists instead of throwing (fix/data). |
 | 54 | Low | CLAUDE.md's state shape omitted milestone description and goal, and the change lists. | CLAUDE.md updated (state shape, schema 6, change lists) (release/0.7.0, 1ecd22e). |
+| 31 | Low | Every commit saved the whole database, including selection-only moves. | Save writes only the rows that changed, in one transaction, still guarded by saveIf (`feature/save-changed-rows`, merged to main `f8afc84`, not shipped). Selection and view changes did not save before. |
+| 58 | Med | `cli.js set` kept the pending change log from the file, so a file with a wrong log stored it, while the app and MCP recompute it from the data. | `cli.js set` recomputes the pending log after each write, as the app does (`fix/open-items`, not merged). Covered by a test in `test-cli.js`. |
 
 ## Open
 
@@ -64,7 +66,6 @@ Found by code review. Severity: High = loses data or breaks a feature, Med = wro
 |---|-----|-------|--------|
 | 20 | Med | Dev launch with `PMCL_DATA` set to a copy migrated the real db (14:17:29, before the migration was confirmed). Cause not found: the env var reached the Electron process, and that run's backups went to the copy. Real db restored from the pre-migration backup, then migrated on purpose via `cli.js`. | Partly fixed: cli.js and the app refuse live migrations unless requested (fix/data). Root cause still not reproduced. |
 | 24 | Med | Startup refusal or error gave no window and no message. | Fixed on release/0.7.0 (fix/data, startup in try with a message and quit). Not yet tried in Electron. |
-| 31 | Low | Every commit saved the whole database, including selection-only moves. | Open, tracked as a backlog feature (save only changed rows). Selection and view changes no longer save. |
 
 ## Won't fix (for now)
 
@@ -73,3 +74,4 @@ Found by code review. Severity: High = loses data or breaks a feature, Med = wro
 | 14 | `uid()` has no collision check. | About 36^7 ids for one user's data; `validate()` would flag a duplicate. |
 | 17 | Mac build is unsigned and Intel-only. | Signing needs an Apple Developer account; arm64 isn't needed on this Mac. First launch: right-click, Open. |
 | 44 | feature/last-updated (b51c894 and later) changes double-click on a WBS element from rename to opening its card (line 548 on that branch; main lines 444-445). Double-click rename is on main (fix/double-click-rename, `9ccd633`, merged). F2 and Enter still rename. Confirmed by reading. | Intended: double-click on a WBS element opens its card (confirmed by the user). F2 and Enter rename. |
+| 59 | Baseline and change rows are keyed by position, so inserting or moving a row renumbers the rows after it and those get rewritten. Data is correct; only write cost. | A key change to id would be a schema change, which needs your approval first. Revisit with the next schema change. |

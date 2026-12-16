@@ -10,6 +10,7 @@ const L = require('./logic.js'), store = require('./store.js'), backup = require
 
 const appBase = { darwin: path.join(os.homedir(), 'Library/Application Support'), win32: process.env.APPDATA }[process.platform] || path.join(os.homedir(), '.config');
 const DEV_FILE = path.join(appBase, 'pm-central-lite-dev', 'pmcl.db');
+const LIVE_FILE = path.join(appBase, 'pm-central-lite', 'pmcl.db');
 const defaultFile = () => (process.env.PMCL_DATA ? path.join(process.env.PMCL_DATA, 'pmcl.db') : DEV_FILE);
 
 class ToolError extends Error {}
@@ -20,6 +21,8 @@ const ALNUM = 'abcdefghijklmnopqrstuvwxyz0123456789';
 // ---- data access (store.js only) ----
 function openDb(ctx) {
   const file = ctx.file || defaultFile();
+  // Live data is refused unless the MCP is started with PMCL_MCP_ALLOW_LIVE=1 (set that only after ship).
+  if (path.resolve(file) === path.resolve(LIVE_FILE) && !process.env.PMCL_MCP_ALLOW_LIVE) fail('This is the live database. The MCP refuses it unless PMCL_MCP_ALLOW_LIVE=1 is set.');
   try { return { file, db: store.open(file, { allowMigrate: false }) }; } // an older db is not migrated from here (use cli.js in the dev folder)
   catch (e) { fail(e.message); }
 }
@@ -42,8 +45,8 @@ function write(ctx, mutate) {
         result = mutate(stored, now);
         const bad = L.validate(stored);
         if (bad.length) fail('Refused, nothing written:\n' + bad.join('\n'));
-        stored.systems.forEach(s => { s.changes = L.pendingOf(s, now); }); // the app refreshes the pending log after every change
         L.stampChanged(prev.systems, stored.systems, now);              // Last updated on deliverables that changed
+        stored.systems.forEach(s => { s.changes = L.pendingOf(s, now); }); // the app refreshes the pending log after every change
         backup(file, 'mcp');
         return stored;
       });
@@ -217,4 +220,4 @@ function callTool(name, args = {}, ctx = {}) {
   catch (e) { return { ok: false, error: e instanceof ToolError ? e.message : `Unexpected error: ${e.message}` }; }
 }
 
-module.exports = { tools, callTool, DEV_FILE, ToolError };
+module.exports = { tools, callTool, DEV_FILE, LIVE_FILE, ToolError };

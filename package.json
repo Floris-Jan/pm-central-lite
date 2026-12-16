@@ -6,8 +6,9 @@
     "start": "electron .",
     "dist:mac": "electron-builder --mac",
     "dist:win": "electron-builder --win",
-    "test": "node test.js && node test-cli.js && node test-page.js",
-    "install:mac": "sh install-mac.sh"
+    "test": "node test.js && node test-cli.js && node test-page.js && node test-mcp.js",
+    "install:mac": "sh install-mac.sh",
+    "mcp": "node mcp-server.js"
   },
   "build": {
     "appId": "local.pmcentral.lite",

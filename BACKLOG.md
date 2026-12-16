@@ -21,16 +21,13 @@
 
 ### Other
 1. [ ] Contracts tab: active contracts, deliverable dates and budgets, the WBS each attaches to, and linking contracts to existing deliverables
-2. [ ] MCP server so Claude calls app tools (add_element, move, snap_baseline, ...) and reads milestone criteria and the not-updated query (build after the data model)
-3. [ ] Show/hide deliverables button on the WBS page
+2. [ ] MCP server so Claude calls app tools (add_element, move, snap_baseline, ...) and reads milestone criteria and the not-updated query. Tool layer merged (550b2fe); stdio server on fix/open-items, not merged; milestone criteria not started
 4. [ ] Allow hiding columns in the deliverable table (an attempt on feature/hide-columns stopped before changing anything; not built)
-5. [ ] Performance: save only the rows that changed, not the whole database
 6. [ ] Performance: redraw only the changed row in the spreadsheet and tree
 7. [ ] Export/import state as JSON from inside the app
 8. [ ] Decide whether the app should migrate an older database when it opens it (ERROR_LOG #36; the CLI guard is on fix/review-bugs, the app has none)
 9. [ ] Ship order: merge fix/review-bugs first, then rebase each feature branch onto the new main before its ship (the feature branches are based on older commits)
 10. [ ] Diagram zoom
-11. [ ] WBS page: button to collapse all items to a chosen WBS level
 12. [ ] Add new projects at the top level, and log out and log into a different project
 13. [ ] Automated tests for baseline approve, reject, undo and history in the Baseline control tab (the page tests cover the change log logic only)
 
@@ -48,6 +45,10 @@
 11. [x] Resizable spreadsheet columns, with widths saved per pane (v0.7.0)
 12. [x] Bug fixes #20 (partly), #21, #22, #23, #24, #29 and #35 (v0.7.0; #20 partly, #24 not yet tried in Electron)
 13. [x] Baseline change tracking: change log of every change since the last baseline; approve, reject, and history per baseline (v0.7.0, schema 6)
+14. [x] WBS view controls: hide/show deliverables toggle and collapse to level N (merged to main 4778b4e, not shipped)
+15. [x] Save only the rows that changed (merged to main f8afc84, not shipped; ERROR_LOG #31)
+16. [x] MCP tool layer: list, read, add, rename, move and snap_baseline, with the guarded write path (merged to main 550b2fe, not shipped)
+17. [x] MCP stdio server with a live-folder guard, and cli.js set recomputes the pending change log (fix/open-items, not merged; ERROR_LOG #58)
 
 ## Future / open
 1. [ ] In-app chat panel (app calls the Claude API; needs an API key, billed per token)

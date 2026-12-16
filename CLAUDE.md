@@ -48,6 +48,7 @@ Software tasks live in `BACKLOG.md` (checkbox list). Add/tick items there when a
 
 ## Run
 `npm start` (dev, dev data) · `npm run dist:mac` / `npm run dist:win` (installers; Windows builds need a Windows machine) · `npm run install:mac` (build, copy to `/Applications`, add to Dock).
+- `npm run mcp` (MCP server, stdio, no dependency). Dev data by default; the live database is refused unless `PMCL_MCP_ALLOW_LIVE=1` is set (set only after ship).
 
 ## Feature workflow (every feature, in order)
 0. Refresh dev data only if the user asks. Read `BACKLOG.md` and `ERROR_LOG.md`.
