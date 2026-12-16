@@ -462,4 +462,15 @@ fs.rmSync(dir, { recursive: true, force: true });
   a.close(); other.close();
   fs.rmSync(sdir, { recursive: true, force: true });
 }
+// WBS view controls: collapse to level N (collapseIds) collapses the WBS elements at level N that have children
+{
+  const { collapseIds } = require('./logic.js');
+  const T = [N('a', '', 'w'), N('a1', 'a', 'w'), N('a1x', 'a1', 'w'), N('a1y', 'a1x', 'd'), N('a2', 'a', 'w'), N('b', '', 'w'), N('bd', 'b', 'd')];
+  assert.deepEqual(collapseIds(T, 1).sort(), ['a', 'b'].sort(), 'level 1: top-level elements with children');
+  assert.deepEqual(collapseIds(T, 2), ['a1'], 'level 2: a2 has no children so it is not listed');
+  assert.deepEqual(collapseIds(T, 3), ['a1x'], 'level 3');
+  assert.deepEqual(collapseIds(T, 4), [], 'a level with no elements gives nothing');
+  assert.deepEqual(collapseIds(T, 7), [], 'deliverables are never collapsed');
+  assert.deepEqual(collapseIds([], 1), [], 'empty system');
+}
 console.log('all tests passed');

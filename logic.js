@@ -12,6 +12,8 @@ function info(nodes) {
   return { kids, code, lvl };
 }
 const dfs = I => { const o = [], w = pid => (I.kids[pid] || []).forEach(n => { o.push(n); w(n.id); }); w(''); return o; };
+// Collapse to level N: ids of WBS elements at level N that have children (collapsing them hides everything deeper)
+const collapseIds = (nodes, N) => { const I = info(nodes); return nodes.filter(n => n.t === 'w' && I.lvl[n.id] === N && (I.kids[n.id] || []).length).map(n => n.id); };
 
 // May node n (already in nodes) be placed under np? (WBS max 6 levels, deliverables are leaves, no cycles)
 function ok(nodes, n, np) {
@@ -157,4 +159,4 @@ function toCsv(rows) {
   const cell = v => { let s = v == null ? '' : String(v); if (/^[=+\-@\t]/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   return '\uFEFF' + rows.map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
 }
-if (typeof module !== 'undefined') module.exports = { info, dfs, ok, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges };
+if (typeof module !== 'undefined') module.exports = { info, dfs, collapseIds, ok, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges };
