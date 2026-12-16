@@ -91,7 +91,7 @@ function migrateV5(db) {
       s.baselines.forEach((b, i) => { b.changes = i ? changesOf(s.baselines[i - 1].nodes, b.nodes, [], b.date) : []; });
       s.changes = pendingOf(s, now);
     }
-    writeChanges(db, S);
+    writeChanged(db, S); // only the change rows differ from what is stored
     db.exec('commit');
   } catch (e) { db.exec('rollback'); throw e; }
 }
@@ -177,33 +177,62 @@ function save(db, S) {
   try { writeAll(db, S); db.exec('commit'); } catch (e) { db.exec('rollback'); throw e; }
 }
 
-function writeAll(db, S) {
-  for (const t of TABLES) db.exec(`delete from ${t}`);
-  const insMeta = db.prepare('insert into meta values(?,?)');
-  insMeta.run('schema', SCHEMA);
-  for (const [k, v] of Object.entries(S)) if (k !== 'systems') insMeta.run(k, JSON.stringify(v));
-  const insSys = db.prepare('insert into systems values(?,?,?)');
-  const insNode = db.prepare('insert into nodes values(?,?,?,?,?,?,?,?,?)');
-  const insBase = db.prepare('insert into baselines values(?,?,?,?,?)');
-  const insBN = db.prepare('insert into baseline_nodes values(?,?,?,?,?,?,?,?,?,?)');
+// Column names and primary-key width of each table. The primary key is always the first columns of a row.
+const COLS = {
+  meta: ['key', 'value'], systems: ['id', 'pos', 'name'],
+  nodes: ['system_id', 'id', 'pos', 'parent_id', 'type', 'name', 'note', 'ms', 'props'],
+  baselines: ['system_id', 'rev', 'pos', 'date', 'note'],
+  baseline_nodes: ['system_id', 'rev', 'pos', 'id', 'parent_id', 'type', 'name', 'note', 'ms', 'props'],
+  changes: ['system_id', 'rev', 'pos', 'at', 'item', 'code', 'name', 'kind', 'field', 'old_val', 'new_val'],
+};
+const PK = { meta: 1, systems: 1, nodes: 2, baselines: 2, baseline_nodes: 3, changes: 3 };
+
+// The rows a state is stored as: table -> Map(primary key text -> row values, in COLS order). Both writes use this.
+// Change rows: rev 0 = the pending changes of a system; a baseline's approved changes are under its rev.
+function rowsOf(S) {
+  const R = Object.fromEntries(TABLES.map(t => [t, new Map()]));
+  const put = (t, row) => R[t].set(JSON.stringify(row.slice(0, PK[t])), row);
+  put('meta', ['schema', SCHEMA]);
+  for (const [k, v] of Object.entries(S)) if (k !== 'systems') put('meta', [k, JSON.stringify(v)]);
   const tags = n => (n.ms ? JSON.stringify(n.ms) : null);
   const BASE = new Set(['id', 'p', 't', 'name', 'note', 'ms']);
   const props = n => { const o = Object.fromEntries(Object.entries(n).filter(([k]) => !BASE.has(k))); return Object.keys(o).length ? JSON.stringify(o) : null; };
+  const changeRows = (sid, rev, list = []) => list.forEach((c, i) => put('changes', [sid, rev, i, c.at, c.item, c.code ?? null, c.name, c.kind, c.field ?? null, c.old ?? null, c.new ?? null]));
   S.systems.forEach((s, si) => {
-    insSys.run(s.id, si, s.name);
-    s.nodes.forEach((n, i) => insNode.run(s.id, n.id, i, n.p, n.t, n.name, n.note ?? null, tags(n), props(n)));
+    put('systems', [s.id, si, s.name]);
+    s.nodes.forEach((n, i) => put('nodes', [s.id, n.id, i, n.p, n.t, n.name, n.note ?? null, tags(n), props(n)]));
     s.baselines.forEach((b, bi) => {
-      insBase.run(s.id, b.rev, bi, b.date, b.note ?? null);
-      b.nodes.forEach((n, i) => insBN.run(s.id, b.rev, i, n.id, n.p, n.t, n.name, n.note ?? null, tags(n), props(n)));
+      put('baselines', [s.id, b.rev, bi, b.date, b.note ?? null]);
+      b.nodes.forEach((n, i) => put('baseline_nodes', [s.id, b.rev, i, n.id, n.p, n.t, n.name, n.note ?? null, tags(n), props(n)]));
+      changeRows(s.id, b.rev, b.changes);
     });
+    changeRows(s.id, 0, s.changes);
   });
-  writeChanges(db, S);
+  return R;
 }
-// Change rows (see the header): the pending log is rev 0, a baseline's approved changes are under its rev
-function writeChanges(db, S) {
-  const ins = db.prepare('insert into changes values(?,?,?,?,?,?,?,?,?,?,?)');
-  const put = (sid, rev, list = []) => list.forEach((c, i) => ins.run(sid, rev, i, c.at, c.item, c.code ?? null, c.name, c.kind, c.field ?? null, c.old ?? null, c.new ?? null));
-  for (const s of S.systems) { put(s.id, 0, s.changes); for (const b of s.baselines) put(s.id, b.rev, b.changes); }
+
+// Full write: replaces everything (save, and the migrations).
+function writeAll(db, S) {
+  const R = rowsOf(S);
+  for (const t of TABLES) {
+    db.exec(`delete from ${t}`);
+    const ins = db.prepare(`insert into ${t}(${COLS[t].join(',')}) values(${COLS[t].map(() => '?').join(',')})`);
+    for (const row of R[t].values()) ins.run(...row);
+  }
+}
+
+// Changed-rows write (saveIf): compares the stored rows with the new state and writes only the difference, in the caller's
+// transaction. Unchanged rows are not touched, and a state equal to the stored one writes nothing. The result equals writeAll's.
+function writeChanged(db, S) {
+  const next = rowsOf(S);
+  for (const t of TABLES) {
+    const cols = COLS[t].join(',');
+    const old = new Map(db.prepare(`select ${cols} from ${t}`).all().map(r => { const row = COLS[t].map(c => r[c]); return [JSON.stringify(row.slice(0, PK[t])), row]; }));
+    const keyCols = COLS[t].slice(0, PK[t]);
+    for (const [k, row] of old) if (!next[t].has(k)) db.prepare(`delete from ${t} where ${keyCols.map(c => `${c}=?`).join(' and ')}`).run(...row.slice(0, PK[t]));
+    const ups = db.prepare(`insert or replace into ${t}(${cols}) values(${COLS[t].map(() => '?').join(',')})`);
+    for (const [k, row] of next[t]) if (JSON.stringify(old.get(k)) !== JSON.stringify(row)) ups.run(...row);
+  }
 }
 
 // Fingerprint of a state (the same canonical form load() gives; null for an empty database, which has one too (#37)).
@@ -219,7 +248,7 @@ function saveIf(db, isCurrent, build) {
   try {
     const stored = load(db);
     if (!isCurrent(stored)) { db.exec('rollback'); return false; }
-    writeAll(db, build(stored));
+    writeChanged(db, build(stored));
     db.exec('commit');
     return true;
   } catch (e) { db.exec('rollback'); throw e; }

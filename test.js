@@ -473,4 +473,48 @@ fs.rmSync(dir, { recursive: true, force: true });
   assert.deepEqual(collapseIds(T, 7), [], 'deliverables are never collapsed');
   assert.deepEqual(collapseIds([], 1), [], 'empty system');
 }
+// store.saveIf writes only the rows that changed (save only changed rows). total_changes() counts rows written by this connection.
+{
+  const sdir = fs.mkdtempSync(path.join(os.tmpdir(), 'pmcl-rows-'));
+  const f = path.join(sdir, 'pmcl.db');
+  const conn = store.open(f);
+  const written = () => conn.prepare('select total_changes() n').get().n;
+  const save = mut => { const cur = store.load(conn); mut(cur); const before = written(); const r = store.saveIf(conn, () => true, () => cur); return [r, written() - before]; };
+  const three = () => ({ milestones: [], systems: [{ id: 's1', name: 'Sys', nodes: [
+    { id: 'a', p: '', t: 'w', name: 'A' }, { id: 'b', p: '', t: 'w', name: 'B' }, { id: 'c', p: '', t: 'w', name: 'C' }], changes: [], baselines: [] }] });
+  store.save(conn, three());
+  // an unchanged state writes nothing
+  assert.deepEqual(save(() => {}), [true, 0], 'an unchanged state writes nothing');
+  // a rename writes one row
+  assert.deepEqual(save(cur => { cur.systems[0].nodes[1].name = 'B2'; }), [true, 1], 'a rename writes one row');
+  // an add writes one row
+  assert.deepEqual(save(cur => { cur.systems[0].nodes.push({ id: 'd', p: '', t: 'd', name: 'New', ms: undefined }); }), [true, 1], 'an add writes one row');
+  // a delete writes one row
+  assert.deepEqual(save(cur => { cur.systems[0].nodes = cur.systems[0].nodes.filter(n => n.id !== 'd'); }), [true, 1], 'a delete removes one row');
+  // a move: [a,b,c] -> [b,c,a] renumbers the three positions
+  assert.deepEqual(save(cur => { const n = cur.systems[0].nodes; cur.systems[0].nodes = [n[1], n[2], n[0]]; }), [true, 3], 'a reorder writes only the rows whose position moved');
+  assert.deepEqual(store.load(conn).systems[0].nodes.map(n => n.id), ['b', 'c', 'a'], 'the reorder is stored');
+  // a stale base is still refused, and nothing is written
+  const base = store.fingerprint(store.load(conn));
+  const outside = store.open(f); const o = store.load(outside); o.systems[0].nodes[0].name = 'Outside'; store.save(outside, o); outside.close();
+  const beforeStale = written();
+  assert.equal(store.saveIf(conn, cur => store.fingerprint(cur) === base, () => three()), false, 'a stale base is refused');
+  assert.equal(written(), beforeStale, 'a refused write touches no rows');
+  assert.equal(store.load(conn).systems[0].nodes[0].name, 'Outside', 'the outside edit is kept');
+  // the row-level save gives the same tables as a full save of the same state
+  const target = state(); target.systems[0].nodes[2].name = 'Target';
+  target.systems[0].changes.push({ at: '2026-04-01T00:00:00.000Z', item: 'd2', code: '2', name: 'Untagged', kind: 'renamed', field: 'name', old: 'X', new: 'Untagged' });
+  const full = store.open(path.join(sdir, 'full.db')); store.save(full, target);
+  store.save(conn, three()); // start both from the same plain state
+  store.save(full, three());
+  store.saveIf(conn, () => true, () => target);
+  store.save(full, target);
+  const dump = d => Object.fromEntries(['meta', 'systems', 'nodes', 'baselines', 'baseline_nodes', 'changes'].map(t =>
+    [t, d.prepare(`select * from ${t}`).all().map(r => JSON.stringify(r)).sort()]));
+  assert.deepEqual(dump(conn), dump(full), 'a row-level save leaves the same rows as a full save');
+  assert.deepEqual(store.load(conn), store.load(full), 'and loads the same state');
+  assert.deepEqual(store.load(conn), withChanges(target), 'which is the state that was saved');
+  full.close(); conn.close();
+  fs.rmSync(sdir, { recursive: true, force: true });
+}
 console.log('all tests passed');
