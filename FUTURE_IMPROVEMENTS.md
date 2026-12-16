@@ -9,10 +9,16 @@ Ordered roughly by value for a one-person tool. Items already in `BACKLOG.md` ar
 - Soft-delete (confirm is done); add a "restore" from the last baseline.
 
 ## Claude integration
-- **MCP server** exposing tools like `add_element`, `move`, `rename`, `snap_baseline`, `list_systems` so Claude doesn't edit raw JSON (backlog).
+- **MCP server** (backlog #2). Status on `main` (not shipped):
+  - Built: tool layer `mcp-tools.js` (list_systems, get_system, add_element, rename, move, snap_baseline; no delete tool) merged in `550b2fe`.
+  - Built: stdio server `mcp-server.js`, run with `npm run mcp`, no new dependency (merged in `2ff05f7`). Covered by `test-mcp.js`.
+  - Writes use the same guard as `cli.js set` (fingerprint check, validate, backup, one transaction). Both the MCP and `cli.js` can edit the project; both are kept until you choose a path.
+  - Data: dev copy by default. The live database is refused unless `PMCL_MCP_ALLOW_LIVE=1` is set; set it only after a ship.
+  - Not yet done: tried with a real MCP client (only tested over pipes); a tool to read milestone criteria (passing criteria not started); the decision on which path to keep (MCP or cli.js) and whether MCP may write live data.
+  - Dependency note: the server is hand-written, so the MCP SDK (`@modelcontextprotocol/sdk`) has not been added. Adding it needs your approval.
 - Embedded terminal pane running Claude Code inside the window (backlog, future).
 - In-app chat panel using the Claude API; needs an API key and is billed per token (backlog, future).
-- Make `cli.js` do operations (`cli.js add ...`) so common edits need no JSON handling.
+- Make `cli.js` do operations (`cli.js add ...`) so common edits need no JSON handling. Open; the MCP tools cover the same edits for now, and the choice between them is open.
 
 ## Scope features
 - Export/import: ~~CSV of the Deliverables tab~~ done on feature/csv-export (backlog Done, not shipped). Still open: JSON export/import of the state (backlog), Excel (backlog, reporting), and a system as JSON or a template.
@@ -23,10 +29,12 @@ Ordered roughly by value for a one-person tool. Items already in `BACKLOG.md` ar
 - Search/filter box: the Deliverables search box is on feature/deliverables-sheet, not shipped. The "leaf WBS with no deliverables" check is still open.
 - ~~Drag to the top level via empty space~~ done (ERROR_LOG #13). Multi-select move/delete still open.
 - Show deliverable counts and roll-ups on parent elements.
+- WBS view controls: hide/show deliverables and collapse to level N are built and merged (`4778b4e`). Still open: the Summary panel ignores the hide toggle, and the Diagram view follows the same collapse state.
 
 ## Data model
 - ~~Move from one JSON blob to real tables~~ done: schema 2, now schema 5 (see `store.js` and CLAUDE.md). Still open: a save rewrites all rows (backlog: save only changed rows; ERROR_LOG #31). Needed before baselines get large.
 - Store baselines as diffs rather than full copies (backlog, Priority 1).
+- Save only the rows that changed is built and merged (`f8afc84`, ERROR_LOG #31). Baseline and change rows are still keyed by position, so an insert renumbers and rewrites the rows after it (ERROR_LOG #59, won't fix for now; a key change would be a schema change).
 - Per-system files, or a project picker, if you ever want to share or archive one system.
 
 ## Desktop app and distribution
