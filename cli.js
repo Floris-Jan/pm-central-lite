@@ -2,7 +2,7 @@
 // whose data changed since its get: the file carries a _base fingerprint that set checks and removes)
 // Reads/writes the same SQLite db the app uses; a running app live-reloads on `set`. Backups: <data folder>/backups
 const path = require('path'), os = require('os'), fs = require('fs');
-const { validate, stampChanged, keepChanges } = require('./logic.js'), backup = require('./backup.js'), store = require('./store.js');
+const { validate, stampChanged, keepChanges, pendingOf } = require('./logic.js'), backup = require('./backup.js'), store = require('./store.js');
 const base = { darwin: path.join(os.homedir(), 'Library/Application Support'), win32: process.env.APPDATA }[process.platform] || path.join(os.homedir(), '.config');
 const liveFolder = path.join(base, 'pm-central-lite');
 const file = process.env.PMCL_DATA ? path.join(process.env.PMCL_DATA, 'pmcl.db') : path.join(liveFolder, 'pmcl.db');
@@ -22,7 +22,9 @@ else if (process.argv[2] === 'set') {
   // The base check, the stamps and the write are one transaction (#38); the backup is taken only once the check has passed.
   const saved = store.saveIf(db, cur => store.fingerprint(cur) === _base, cur => {
     keepChanges(S, cur?.systems, new Date().toISOString()); // a change log the file leaves out is kept (#42)
-    stampChanged(cur?.systems ?? [], S.systems, new Date().toISOString()); // Last updated for what changed
+    const now = new Date().toISOString();
+    stampChanged(cur?.systems ?? [], S.systems, now); // Last updated for what changed
+    S.systems.forEach(s => { s.changes = pendingOf(s, now); }); // the pending log is worked out from the data, as the app does (never trusted from the file)
     backup(file, 'set');
     return S;
   });

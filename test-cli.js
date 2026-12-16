@@ -205,5 +205,23 @@ const S = () => ({
     assert.equal(schemaOf(path.join(dir, 'pmcl.db')), '6');
     fs.rmSync(dir, { recursive: true, force: true });
   });
+  await run('set recomputes the pending change log from the data, ignoring the file (#pending-log)', async () => {
+    const dir = tmp();
+    const seeded = S();
+    seeded.systems[0].baselines = [{ rev: 1, date: '2026-01-01', note: 'first', changes: [], nodes: JSON.parse(JSON.stringify(seeded.systems[0].nodes)) }];
+    const db = store.open(path.join(dir, 'pmcl.db')); store.save(db, seeded); db.close();
+    const got = JSON.parse(cli(['get'], dir).stdout);
+    got.systems[0].nodes[0].name = 'Root renamed';
+    got.systems[0].changes = [{ at: '2001-01-01T00:00:00.000Z', item: 'zz', code: '9', name: 'Bogus', kind: 'added', field: null, old: null, new: null }];
+    const r = cli(['set'], dir, JSON.stringify(got));
+    assert.equal(r.status, 0, r.stderr);
+    const after = store.open(path.join(dir, 'pmcl.db'));
+    const pending = store.load(after).systems[0].changes;
+    after.close();
+    assert.equal(pending.length, 1, 'one pending change, from the data');
+    assert.equal(pending[0].item, 'w1', 'the rename, not the bogus entry from the file');
+    assert.equal(pending[0].kind, 'changed');
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
   finish();
 })();
