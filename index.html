@@ -166,7 +166,7 @@ const hist = { undo: [], redo: [], last: null };
 const resetHist = () => Object.assign(hist, { undo: [], redo: [], last: snap() });
 const snap = () => JSON.stringify([S.systems, S.milestones]);
 // "Last updated" on a deliverable: set when its content changes. Selection and view changes do not count.
-// "Last updated" uses stampChanged() from logic.js (shared with cli.js)
+// "Last updated" uses stampChanged() from logic.js (shared with the command-line tool)
 // Pending change log (systems[].changes): the changes since each system's last baseline. Worked out from the data,
 // so it is recomputed after every data change, outside edit or reload (never by hand). Timestamps are kept while a change stays the same.
 function refreshChanges() {
@@ -785,7 +785,7 @@ document.addEventListener('drop', e => {
   refreshChanges(); track();
   if (!bad.length) save(); // with problems the data stays as loaded: nothing is written back (#27)
   render();
-  api.onReload(j => { // outside edit (Claude/cli.js): refresh data, keep UI state
+  api.onReload(j => { // outside edit (Claude or the command-line tool): refresh data, keep UI state
     reloads++;
     synced = j; applyState(j); resetHist();
     if (JSON.stringify(S.systems) !== JSON.stringify(JSON.parse(j).systems)) save(); // the change log was re-worked from the new data: store it
