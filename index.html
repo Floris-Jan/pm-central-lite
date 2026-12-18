@@ -100,6 +100,7 @@ td input,td select{width:100%}
   <span class="sp"></span>
   <button data-act="undo" title="Ctrl/Cmd+Z">Undo</button><button data-act="redo" title="Ctrl/Cmd+Shift+Z">Redo</button>
   <button data-act="split">Side by side</button>
+  <button data-act="export" title="Save the whole project as a JSON file">Export JSON</button><button data-act="import" title="Replace the whole project with a JSON file (a backup is written first)">Import JSON</button>
 </header>
 <main id="main"></main>
 <dialog id="dlg"><form method="dialog"><p id="dl"></p><input id="di"> <button value="ok">OK</button> <button value="" formnovalidate>Cancel</button></form></dialog>
@@ -108,7 +109,7 @@ td input,td select{width:100%}
 <script>
 // Browser mode (Edge or Chrome, no Electron): the data is one JSON file the user picks. Electron supplies window.api instead.
 const fileApi = (() => {
-  let fh = null, known = null, cb = null;
+  let fh = null, known = null, cb = null, dir = null;
   const text = async () => { const t = (await (await fh.getFile()).text()).trim(); return t ? JSON.stringify(readFile(t)) : null; }; // the page's form: schemaVersion stripped, older files migrated
   return {
     pick: async create => {
@@ -124,6 +125,12 @@ const fileApi = (() => {
       return { ok: true, json };
     },
     onReload: f => { cb = f; setInterval(async () => { const j = await text(); if (j !== null && j !== known) { known = j; cb(j); } }, 2000); },
+    importFile: async () => { const [h] = await showOpenFilePicker({ types: [{ description: 'PM-Central export', accept: { 'application/json': ['.json'] } }] }); return (await h.getFile()).text(); },
+    backupNow: async text => { // asks for a backup folder once per run (Chrome drops folder access between sessions)
+      dir ||= await showDirectoryPicker({ mode: 'readwrite' });
+      const f = await dir.getFileHandle(`pmcl-backup-${new Date().toISOString().replace(/[:.]/g, '-')}.json`, { create: true });
+      const w = await f.createWritable(); await w.write(text); await w.close();
+    },
     exportCsv: (name, t) => { Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([t], { type: 'text/csv' })), download: name }).click(); return true; },
   };
 })();
@@ -538,6 +545,8 @@ async function run(act, a) {
   const pe = a.closest('[data-pane]'), p = pe && S.panes[+pe.dataset.pane], id = a.dataset.id, s = p && sysOf(p);
   if (p) S.fp = +pe.dataset.pane;
   switch (act) {
+    case 'export': return api.exportCsv(`pm-central-${new Date().toISOString().slice(0, 10)}.json`, exportText(S, new Date().toISOString())); // exportCsv is a generic save-text-as-file
+    case 'import': return importProject();
     case 'undo': return undo();
     case 'redo': return redo();
     case 'tab': S.tab = a.dataset.v; break;
@@ -760,6 +769,24 @@ document.addEventListener('drop', e => {
   const sibs = info(sysOf(p).nodes).kids[T.p], nx = sibs[sibs.indexOf(T) + 1];
   move(p, id, T.p, z === 'before' ? T.id : nx?.id ?? null);
 });
+
+// Import: replace the whole project with an export file. Nothing changes unless the file reads, validates and the backup is written.
+async function importProject() {
+  try {
+    const text = await api.importFile(); if (text == null) return;
+    const J = readFile(text), bad = validate(J); // refuses newer files and bad data with a message
+    if (bad.length) throw new Error('The file has problems:\n' + bad.slice(0, 8).join('\n'));
+    const exportedAt = JSON.parse(text).exportedAt || '', now = countsOf(S), inc = countsOf(J), late = lastChangeAt(S);
+    const f = c => `${c.systems} systems, ${c.elements} WBS elements, ${c.deliverables} deliverables, ${c.baselines} baselines`;
+    let msg = `Replace ALL current data with this file?\n\nNow: ${f(now)}\nFile: ${f(inc)}${exportedAt ? ' (exported ' + exportedAt.slice(0, 16).replace('T', ' ') + ')' : ''}`;
+    if (late && (!exportedAt || late > exportedAt)) msg += `\n\nWARNING: this project has changes (latest ${late.slice(0, 16).replace('T', ' ')}) newer than the file. They will be overwritten.`;
+    if (!confirm(msg + '\n\nA backup of the current data is written first.')) return;
+    await api.backupNow(exportText(S, new Date().toISOString())); // if this fails, nothing is replaced
+    S.systems = J.systems; S.milestones = J.milestones || [];
+    S.panes.forEach(p => { p.sys = S.systems[0].id; p.sel = null; p.collapsed = {}; });
+    fixFilters(); refreshChanges(); resetHist(); save(); render();
+  } catch (e) { if (e.name !== 'AbortError') alert('Import stopped, nothing was changed:\n' + e.message); }
+}
 
 (async () => {
   if (!globalThis.api) await new Promise(res => { // browser: choose the data file first (a click is needed for file access)

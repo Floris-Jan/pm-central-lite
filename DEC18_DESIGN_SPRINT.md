@@ -21,13 +21,18 @@
 **Recommended, confirm before building** (Mac and Windows round trip)
 - The JSON file is the interchange format. No `cli.js` route and no merging.
 - One master at a time. To move work from Windows to Mac: export on Windows, import in the Mac app (replace, with backup and preview).
-- The file carries `exportedAt` and a fingerprint of the data it was exported from. On import, if the target data changed since that export, the preview warns that those changes will be overwritten.
+- The file carries `exportedAt`. On import, if the target has a change or baseline newer than that, the preview warns that it will be overwritten (built; no fingerprint, it uses the change timestamps already stored; edits made before a project's first baseline are not seen).
 - The Mac app gets Export/Import JSON as the same feature (BACKLOG item 7), not a second one.
 
 **Still open**
-- Concurrent edits in the browser (two tabs, or a sync tool): needs a check that the file did not change on disk since it was loaded, like the Electron outside-edit check.
 - Backup retention (how many copies to keep).
 - When `feature/browser-file` is merged.
+
+**Progress (branch feature/schema-version, built on feature/browser-file, not merged)**
+- Step 2 done (`0c5cf97`): `readFile`/`writeFile`, migration runner, newer files refused, tests.
+- Step 3 built: Export JSON and Import JSON buttons (Electron and browser), preview with counts, backup before replace (Electron: db copy in `backups/`; browser: asks for a folder), tests for the helpers. Not tried in a window.
+- Step 4: the browser file already checks the disk text against the page's base on every save and polls every 2s, so a second tab's edit is caught and the page resyncs. Not tried with two tabs.
+- Step 5: logic measured at 5,610 items with a baseline copy: validate 19 ms, diff 50 ms, save stringify 2 ms. Page rendering at that size is not measured (needs a browser).
 
 **Order of work**
 1. Manual test of the browser package (Mac, then Windows).
