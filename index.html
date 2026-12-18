@@ -106,6 +106,28 @@ td input,td select{width:100%}
 <dialog id="card"><form method="dialog" id="cardform"><div id="cardbody"></div><p><button value="save">Save</button> <button value="cancel" formnovalidate>Cancel</button></p></form></dialog>
 <script src="logic.js"></script>
 <script>
+// Browser mode (Edge or Chrome, no Electron): the data is one JSON file the user picks. Electron supplies window.api instead.
+const fileApi = (() => {
+  let fh = null, known = null, cb = null;
+  const text = async () => { const t = await (await fh.getFile()).text(); return t.trim() ? t : null; };
+  return {
+    pick: async create => {
+      const types = [{ description: 'PM-Central data', accept: { 'application/json': ['.json'] } }];
+      fh = create ? await showSaveFilePicker({ suggestedName: 'pmcl.json', types }) : (await showOpenFilePicker({ types }))[0];
+    },
+    load: async () => (known = await text()),
+    save: async ({ json, base }) => {
+      const cur = await text();
+      if (cur !== base) return { ok: false, json: cur }; // changed outside the page: caller resyncs, as with Electron
+      const w = await fh.createWritable(); await w.write(json); await w.close();
+      known = json;
+      return { ok: true, json };
+    },
+    onReload: f => { cb = f; setInterval(async () => { const j = await text(); if (j !== null && j !== known) { known = j; cb(j); } }, 2000); },
+    exportCsv: (name, t) => { Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([t], { type: 'text/csv' })), download: name }).click(); return true; },
+  };
+})();
+const api = globalThis.api || fileApi; // Electron's preload sets api; the browser has none
 const $ = s => document.querySelector(s), main = $('#main');
 let S; // loaded from SQLite via Electron (main.js) at startup, see init at bottom
 let synced; // raw json string we believe is on disk; sent with each save as its conflict-check base
@@ -144,7 +166,7 @@ const hist = { undo: [], redo: [], last: null };
 const resetHist = () => Object.assign(hist, { undo: [], redo: [], last: snap() });
 const snap = () => JSON.stringify([S.systems, S.milestones]);
 // "Last updated" on a deliverable: set when its content changes. Selection and view changes do not count.
-// "Last updated" uses stampChanged() from logic.js (shared with cli.js)
+// "Last updated" uses stampChanged() from logic.js (shared with the command-line tool)
 // Pending change log (systems[].changes): the changes since each system's last baseline. Worked out from the data,
 // so it is recomputed after every data change, outside edit or reload (never by hand). Timestamps are kept while a change stays the same.
 function refreshChanges() {
@@ -740,6 +762,14 @@ document.addEventListener('drop', e => {
 });
 
 (async () => {
+  if (!globalThis.api) await new Promise(res => { // browser: choose the data file first (a click is needed for file access)
+    const box = Object.assign(document.createElement('div'), { style: 'position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#fff;font:16px system-ui' });
+    box.innerHTML = '<h2>PM-Central Lite</h2><p>Open your data file, or create a new one.</p><p><button id="op">Open data file</button> <button id="nw">New data file</button></p>';
+    document.body.append(box);
+    const go = create => fileApi.pick(create).then(() => { box.remove(); res(); }, e => { if (e.name !== 'AbortError') alert('Could not open the file: ' + e.message); });
+    box.querySelector('#op').onclick = () => go(false);
+    box.querySelector('#nw').onclick = () => go(true);
+  });
   const loaded = await api.load(); // raw json string on disk, or null if nothing saved yet
   synced = loaded;
   S = JSON.parse(loaded || 'null') || { systems: [], milestones: [], panes: [{}], tab: 'wbs' };
@@ -755,7 +785,7 @@ document.addEventListener('drop', e => {
   refreshChanges(); track();
   if (!bad.length) save(); // with problems the data stays as loaded: nothing is written back (#27)
   render();
-  api.onReload(j => { // outside edit (Claude/cli.js): refresh data, keep UI state
+  api.onReload(j => { // outside edit (Claude or the command-line tool): refresh data, keep UI state
     reloads++;
     synced = j; applyState(j); resetHist();
     if (JSON.stringify(S.systems) !== JSON.stringify(JSON.parse(j).systems)) save(); // the change log was re-worked from the new data: store it

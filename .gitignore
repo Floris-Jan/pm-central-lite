@@ -5,3 +5,4 @@ pmcl.db
 
 # Agent worktrees (sub-agents work here)
 .claude/
+dist-browser/
