@@ -27,19 +27,10 @@ app.whenReady().then(() => {
     finally { app.quit(); }
     return;
   }
-  // The stored form of the state, or null when nothing is saved yet. The page compares its base with this text.
-  const read = () => { const S = store.load(db); return S ? JSON.stringify(S) : null; };
-  let last = read(); // last state we know of; a different value on disk means an outside edit (cli.js / Claude)
-  ipcMain.handle('load', () => last = read());
-  ipcMain.handle('save', (_, { json, base }) => {
-    const S = JSON.parse(json);
-    if (!Array.isArray(S.systems)) throw new Error('bad state');
-    // check and write in one transaction, so a cli.js set cannot land between them (#55)
-    const saved = store.saveIf(db, cur => (cur ? JSON.stringify(cur) : null) === base, () => S);
-    if (!saved) { last = read(); return { ok: false, json: last }; } // this save wasn't built on the current disk value: reject, caller resyncs
-    last = read();
-    return { ok: true, json: last }; // the stored form, which the page adopts as its base
-  });
+  let last = store.storedText(db); // last state we know of; a different value on disk means an outside edit (cli.js / Claude)
+  ipcMain.handle('load', () => last = store.storedText(db));
+  // check and write in one transaction, so a cli.js set cannot land between them (#55); store.saveFromPage holds the rule
+  ipcMain.handle('save', (_, { json, base }) => { const r = store.saveFromPage(db, json, base); last = r.json; return r; });
   ipcMain.handle('exportCsv', async (_, { name, text }) => { // save dialog, then write the file (no page downloads needed)
     const r = await dialog.showSaveDialog({ defaultPath: name, filters: [{ name: path.extname(name).slice(1).toUpperCase(), extensions: [path.extname(name).slice(1)] }] });
     if (r.canceled || !r.filePath) return false;
@@ -56,7 +47,7 @@ app.whenReady().then(() => {
   win.loadFile('index.html');
   // A poll that fails (for example, the database is locked by a cli.js set) is logged and retried on the next tick (#50).
   fs.watchFile(file, { interval: 300 }, () => {
-    try { const j = read(); if (j !== last) { last = j; win.webContents.send('reload', j); } }
+    try { const j = store.storedText(db); if (j !== last) { last = j; win.webContents.send('reload', j); } }
     catch (e) { console.error('reload check failed, retrying:', e && e.message); }
   });
 });

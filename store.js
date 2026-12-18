@@ -263,4 +263,15 @@ function commitGuarded(db, file, base, mutate, label) {
   });
 }
 
-module.exports = { open, load, save, saveIf, commitGuarded, GuardError, revision, fingerprint, dataFolder };
+// The stored form of the state (JSON text), or null when nothing is saved yet. The page compares its base with this text.
+const storedText = db => { const S = load(db); return S ? JSON.stringify(S) : null; };
+// The app's save (main.js 'save'): writes the page's state only if its base is still the stored text (#55). Returns the stored text
+// after the call, and whether it was written; on false the page takes that text and resyncs.
+function saveFromPage(db, json, base) {
+  const S = JSON.parse(json);
+  if (!Array.isArray(S.systems)) throw new Error('bad state');
+  const ok = saveIf(db, cur => (cur ? JSON.stringify(cur) : null) === base, () => S);
+  return { ok, json: storedText(db) };
+}
+
+module.exports = { open, load, save, saveIf, commitGuarded, GuardError, saveFromPage, storedText, revision, fingerprint, dataFolder };

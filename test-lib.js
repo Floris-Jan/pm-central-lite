@@ -1,4 +1,4 @@
-// Shared helpers for test-page.js, test-cli.js and test-known-bugs.js (not a test file itself).
+// Shared helpers for test-page.js and test-cli.js (not a test file itself).
 // loadPage() runs index.html's own script (and logic.js) in a vm context with a small fake DOM and a fake api,
 // so the page's pure functions and handlers can be called from node. Nothing here launches Electron.
 const fs = require('fs'), path = require('path'), vm = require('vm');

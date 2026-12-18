@@ -1,6 +1,7 @@
 // Page logic from index.html, run through test-lib.js's loader. Run: node test-page.js
-const assert = require('assert');
+const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path');
 const { run, finish, loadPage, sample, MS } = require('./test-lib.js');
+const store = require('./store.js');
 // element-like object for run(act, a): a.closest('[data-pane]') returns the pane
 const A = (id, extra = '') => `({dataset:{id:${JSON.stringify(id)}${extra}}, closest:()=>({dataset:{pane:'0'}, querySelector:()=>null})})`;
 
@@ -384,6 +385,25 @@ const A = (id, extra = '') => `({dataset:{id:${JSON.stringify(id)}${extra}}, clo
     assert.equal(p.host.saves.length, n, 'the queued save did not run');
     assert(p.host.alerts.some(m => m.includes('was not saved')), 'alert says the edits were not saved');
     assert.equal(p.ev('S.systems[0].name'), 'Outside', 'the view is the disk data');
+    assert.equal(p.ev('S.systems[0].nodes.length'), 6);
+  });
+
+  // ---- the real save path (main.js 'save' is store.saveFromPage) on a fresh db ----
+  await run('fresh db: the second save after the first is accepted, and both nodes reach the db (#21)', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pmcl-page-')), db = store.open(path.join(dir, 'pmcl.db'));
+    const p = await loadPage({ loaded: null, saveResult: q => store.saveFromPage(db, q.json, q.base) });
+    p.ev("add(S.panes[0], '', 'w', null)");
+    await new Promise(r => setImmediate(r));
+    p.ev("add(S.panes[0], '', 'w', null)");
+    await new Promise(r => setImmediate(r));
+    assert.equal(store.load(db).systems[0].nodes.length, 2, 'both saves reached the db');
+    db.close(); fs.rmSync(dir, { recursive: true, force: true });
+  });
+  await run('first change after an outside reload can be undone (#26)', async () => {
+    const p = await loadPage({ loaded: sample() });
+    p.host.reload(sample());
+    p.ev("add(S.panes[0], '', 'w', null)");
+    p.ev('undo()');
     assert.equal(p.ev('S.systems[0].nodes.length'), 6);
   });
 
