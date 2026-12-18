@@ -129,13 +129,13 @@ function validate(S) {
   return bad;
 }
 // cli.js set: a system or baseline whose file has no `changes` list keeps what is stored (approved changes match by rev);
-// a system without one gets its pending log worked out from the data. A list in the file replaces the stored one (#42).
-function keepChanges(S, stored = [], now = '') {
+// a system without one keeps its stored pending log, which pendingOf() then refreshes (it seeds the timestamps). A list in the file replaces the stored one (#42).
+function keepChanges(S, stored = []) {
   for (const s of S.systems) {
     s.baselines ??= [];
     const ps = stored.find(x => x.id === s.id) ?? {};
     for (const b of s.baselines) if (!b.changes) b.changes = (ps.baselines ?? []).find(x => x.rev === b.rev)?.changes ?? [];
-    if (!s.changes) s.changes = pendingOf({ ...s, changes: ps.changes ?? [] }, now);
+    s.changes ??= ps.changes ?? [];
   }
   return S;
 }

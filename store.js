@@ -10,8 +10,10 @@
 //   schema 5 = no change log; migration adds table `changes` and fills it (see migrateV5)
 // Change log (schema 6): one row per change. rev 0 = the pending changes of a system (since its last baseline);
 // rev n = the changes that baseline n approved. Each entry: at, item (node id), code, name, kind, field, old, new.
-const { DatabaseSync } = require('node:sqlite'), { createHash } = require('node:crypto');
+const { DatabaseSync } = require('node:sqlite'), { createHash } = require('node:crypto'), path = require('path'), os = require('os');
 const { validate, changesOf, pendingOf } = require('./logic.js'), backup = require('./backup.js');
+// The data folder for a db name: 'pm-central-lite' (live) or 'pm-central-lite-dev' (dev). Used by cli.js and mcp-tools.js. main.js uses Electron's appData.
+const dataFolder = name => path.join({ darwin: path.join(os.homedir(), 'Library/Application Support'), win32: process.env.APPDATA }[process.platform] || path.join(os.homedir(), '.config'), name);
 const SCHEMA = '6', TABLES = ['meta', 'systems', 'nodes', 'baselines', 'baseline_nodes', 'changes'];
 
 // schema 4 layout (no props column), used by the migrations
@@ -144,7 +146,7 @@ function migrateV1(db, S) {
   db.exec('begin');
   try {
     db.exec(DDL6);
-    if (S) writeAll(db, { milestones: [], ...S });
+    if (S) writeChanged(db, { milestones: [], ...S });
     db.exec('alter table state rename to legacy_state');
     db.exec('commit');
   } catch (e) { db.exec('rollback'); throw e; }
@@ -171,10 +173,9 @@ function load(db) {
   return S;
 }
 
-// Replaces all stored data with S in one transaction. Array order is kept as position.
+// Replaces all stored data with S (tests and helpers). Same write as saveIf, with no check.
 function save(db, S) {
-  db.exec('begin');
-  try { writeAll(db, S); db.exec('commit'); } catch (e) { db.exec('rollback'); throw e; }
+  saveIf(db, () => true, () => S);
 }
 
 // Column names and primary-key width of each table. The primary key is always the first columns of a row.
@@ -211,18 +212,8 @@ function rowsOf(S) {
   return R;
 }
 
-// Full write: replaces everything (save, and the migrations).
-function writeAll(db, S) {
-  const R = rowsOf(S);
-  for (const t of TABLES) {
-    db.exec(`delete from ${t}`);
-    const ins = db.prepare(`insert into ${t}(${COLS[t].join(',')}) values(${COLS[t].map(() => '?').join(',')})`);
-    for (const row of R[t].values()) ins.run(...row);
-  }
-}
-
-// Changed-rows write (saveIf): compares the stored rows with the new state and writes only the difference, in the caller's
-// transaction. Unchanged rows are not touched, and a state equal to the stored one writes nothing. The result equals writeAll's.
+// Changed-rows write (saveIf, save, the migrations): compares the stored rows with the new state and writes only the difference,
+// in the caller's transaction. Unchanged rows are not touched, and a state equal to the stored one writes nothing.
 function writeChanged(db, S) {
   const next = rowsOf(S);
   for (const t of TABLES) {
@@ -254,4 +245,4 @@ function saveIf(db, isCurrent, build) {
   } catch (e) { db.exec('rollback'); throw e; }
 }
 
-module.exports = { open, load, save, saveIf, revision, fingerprint };
+module.exports = { open, load, save, saveIf, revision, fingerprint, dataFolder };

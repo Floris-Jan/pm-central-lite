@@ -500,7 +500,7 @@ function render() {
 // ---- events ----
 // Electron has no prompt(), so use a <dialog>
 // ---- deliverable card: double-click a deliverable to see and edit its metadata; Save applies, Cancel/Esc discards ----
-const card = $('#card');
+const card = $('#card'), dlg = $('#dlg');
 // card fields: text, dates and status are stored on the deliverable (node) only when set
 const CARD_TEXT = [["manager", "Responsible manager"], ["preparer", "Preparer"], ["reviewer", "Reviewer"], ["approver", "Approver"]];
 const CARD_DATES = [["evmStart", "EVM start date"], ["evmFinish", "EVM finish date"], ["plannedStart", "Planned start"], ["plannedFinish", "Planned finish"]];

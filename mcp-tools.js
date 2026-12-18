@@ -5,12 +5,11 @@
 // with fresh state; if it is stale again, the call is refused and nothing is written. Writes run validate() (logic.js) and
 // the same stamps the app uses (Last updated, pending change log).
 // Data: the dev copy by default, never live. PMCL_DATA=<folder> points it elsewhere (as for cli.js); ctx.file overrides both.
-const path = require('path'), os = require('os'), crypto = require('crypto');
+const path = require('path'), crypto = require('crypto');
 const L = require('./logic.js'), store = require('./store.js'), backup = require('./backup.js');
 
-const appBase = { darwin: path.join(os.homedir(), 'Library/Application Support'), win32: process.env.APPDATA }[process.platform] || path.join(os.homedir(), '.config');
-const DEV_FILE = path.join(appBase, 'pm-central-lite-dev', 'pmcl.db');
-const LIVE_FILE = path.join(appBase, 'pm-central-lite', 'pmcl.db');
+const DEV_FILE = path.join(store.dataFolder('pm-central-lite-dev'), 'pmcl.db');
+const LIVE_FILE = path.join(store.dataFolder('pm-central-lite'), 'pmcl.db');
 const defaultFile = () => (process.env.PMCL_DATA ? path.join(process.env.PMCL_DATA, 'pmcl.db') : DEV_FILE);
 
 class ToolError extends Error {}

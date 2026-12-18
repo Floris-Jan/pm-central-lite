@@ -404,16 +404,20 @@ fs.rmSync(dir, { recursive: true, force: true });
 {
   const stored = [{ id: 's', changes: [{ item: 'p' }], baselines: [{ rev: 1, changes: [{ item: 'x' }] }, { rev: 2, changes: [{ item: 'y' }] }] }];
   const file = { systems: [{ id: 's', name: 'S', nodes: [N('x', '', 'w')], baselines: [{ rev: 1, nodes: [] }, { rev: 2, nodes: [] }] }] };
-  keepChanges(file, stored, 'T');
+  keepChanges(file, stored);
   assert.deepEqual(file.systems[0].baselines.map(b => b.changes), [[{ item: 'x' }], [{ item: 'y' }]], 'approved changes kept by rev');
-  assert.deepEqual(file.systems[0].changes.map(c => [c.kind, c.item]), [['added', 'x']], 'pending log recomputed from the data');
+  assert.deepEqual(file.systems[0].changes, [{ item: 'p' }], 'the stored pending log is kept as the seed');
+  assert.deepEqual(pendingOf(file.systems[0], 'T').map(c => [c.kind, c.item]), [['added', 'x']], 'cli set then recomputes the pending log from the data');
   const kept = { systems: [{ id: 's', name: 'S', nodes: [], baselines: [{ rev: 1, nodes: [], changes: [] }], changes: [] }] };
-  keepChanges(kept, stored, 'T');
+  keepChanges(kept, stored);
   assert.deepEqual(kept.systems[0].baselines[0].changes, [], 'a list in the file (even empty) replaces the stored one');
   const fresh = { systems: [{ id: 'new', name: 'N', nodes: [], baselines: [{ rev: 1, nodes: [] }] }] };
-  keepChanges(fresh, stored, 'T');
+  keepChanges(fresh, stored);
   assert.deepEqual([fresh.systems[0].baselines[0].changes, fresh.systems[0].changes], [[], []], 'a system not stored before starts empty');
 }
+// store.dataFolder: live and dev folders are siblings under one app-data base (cli.js and mcp-tools.js use it)
+assert.equal(path.basename(store.dataFolder('pm-central-lite')), 'pm-central-lite');
+assert.equal(path.dirname(store.dataFolder('pm-central-lite')), path.dirname(store.dataFolder('pm-central-lite-dev')), 'live and dev share a base folder');
 // store: refused opens change nothing and take no backup (#32, #36, #56)
 {
   const sdir = fs.mkdtempSync(path.join(os.tmpdir(), 'pmcl-open-'));
