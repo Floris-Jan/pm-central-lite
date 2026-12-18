@@ -374,15 +374,26 @@ function baseHTML(p, s) {
     <h3>History</h3>${hist || '<p class="empty">No baselines snapped.</p>'}</div>`;
 }
 
-const STATUS_LIST = ["Not started", "In progress", "Complete", "On hold"];
+// The deliverable columns: one list for the sheet and the CSV (#7). w = sheet width in px. get(n, ctx) is the value (CSV, and the sheet's
+// display text); cell(n, ctx) is the sheet's editable cell. The edit handlers read data-f (name, note, WBS parent) and data-k (the rest).
+const textCol = (label, k, w, type = "text") => ({ label, w, get: n => n[k], cell: n => `<td><input type="${type}" data-k="${k}" data-id="${n.id}" value="${esc(n[k])}"></td>` });
+const COLUMNS = [
+  { label: "Code", w: 70, get: (n, c) => c.I.code[n.id], cell: (n, c) => `<td class="cc">${c.I.code[n.id]}</td>` },
+  { label: "Deliverable", w: 220, get: n => n.name, cell: n => `<td><input data-f="name" data-id="${n.id}" value="${esc(n.name)}"></td>` },
+  { label: "WBS parent", w: 170, get: (n, c) => (n.p ? `${c.I.code[n.p]} ${c.byId[n.p].name}` : "(system root)"), cell: (n, c) => `<td><select data-f="p" data-id="${n.id}">${c.parents(n.p)}</select></td>` },
+  { label: "Milestone", w: 130, get: n => (n.ms ? msName(n.ms) : ""), cell: (n, c) => `<td><select data-k="ms" data-id="${n.id}">${c.msOpts(n.ms)}</select></td>` },
+  textCol("Manager", "manager", 140), textCol("Preparer", "preparer", 140), textCol("Reviewer", "reviewer", 140), textCol("Approver", "approver", 140),
+  textCol("EVM start", "evmStart", 120, "date"), textCol("EVM finish", "evmFinish", 120, "date"), textCol("Planned start", "plannedStart", 120, "date"), textCol("Planned finish", "plannedFinish", 120, "date"),
+  { label: "Status", w: 130, get: n => n.status, cell: (n, c) => `<td><select data-k="status" data-id="${n.id}">${c.stOpts(n.status)}</select></td>` },
+  { label: "Notes", w: 260, get: n => n.note, cell: n => `<td><input data-f="note" data-id="${n.id}" value="${esc(n.note)}"></td>` },
+  { label: "Last updated", w: 170, get: n => n.updated, cell: n => `<td class="ro">${esc(fmtStamp(n.updated))}</td>` },
+];
 const fmtStamp = t => (t ? new Date(t).toLocaleString() : "—");
 // Export the deliverables listed on the tab (Show filter and search applied) to a CSV file
 function exportCsv(p, s) {
   const I = info(s.nodes), byId = Object.fromEntries(s.nodes.map(n => [n.id, n]));
   const ds = dfs(I).filter(n => n.t === "d" && showN(p, n) && matchQ(p.dq, n, I));
-  const head = ["Code", "Deliverable", "WBS parent", "Milestone", "Manager", "Preparer", "Reviewer", "Approver", "EVM start", "EVM finish", "Planned start", "Planned finish", "Status", "Notes", "Last updated"];
-  const rows = [head, ...ds.map(n => [I.code[n.id], n.name, n.p ? `${I.code[n.p]} ${byId[n.p].name}` : "(system root)", n.ms ? msName(n.ms) : "",
-    n.manager, n.preparer, n.reviewer, n.approver, n.evmStart, n.evmFinish, n.plannedStart, n.plannedFinish, n.status, n.note, n.updated])];
+  const rows = [COLUMNS.map(c => c.label), ...ds.map(n => COLUMNS.map(c => c.get(n, { I, byId })))];
   return io.exportCsv(`${s.name} deliverables.csv`, toCsv(rows));
 }
 // Search box on the Deliverables tab: matches the code, name, any card field, and the milestone name (case-insensitive)
@@ -398,26 +409,18 @@ function delHTML(p, s) {
   return `<div class="pb">${bar}${view === "list" ? listHTML(s, I, ds) : sheetHTML(I, W, ds, p)}</div>`;
 }
 // Default column widths in px (17 columns: row number, 15 fields, actions). Saved per pane when you drag a header edge.
-const SHEET_W = [40, 70, 220, 170, 130, 140, 140, 140, 140, 120, 120, 120, 120, 130, 260, 170, 40];
+const SHEET_W = [40, ...COLUMNS.map(c => c.w), 40];
 function sheetHTML(I, W, ds, p) {
   const colw = i => (p.colw && p.colw[i]) || SHEET_W[i];
   const parents = sel => `<option value="">(system root)</option>` + W.map(w => `<option value="${w.id}" ${w.id === sel ? "selected" : ""}>${I.code[w.id]} ${esc(w.name)}</option>`).join("");
   const msOpts = sel => `<option value="">(none)</option>` + S.milestones.map(m => `<option value="${m.id}" ${m.id === sel ? "selected" : ""}>${esc(m.name)}</option>`).join("");
-  const stOpts = sel => `<option value="">(not set)</option>` + STATUS_LIST.map(x => `<option ${x === sel ? "selected" : ""}>${x}</option>`).join("");
-  const txt = (n, k, type = "text") => `<td><input type="${type}" data-k="${k}" data-id="${n.id}" value="${esc(n[k])}"></td>`;
-  const cols = ["Code", "Deliverable", "WBS parent", "Milestone", "Manager", "Preparer", "Reviewer", "Approver", "EVM start", "EVM finish", "Planned start", "Planned finish", "Status", "Notes", "Last updated"];
-  const head = `<tr><th class="rn"></th>${cols.map((c, i) => `<th><span class="ci">${String.fromCharCode(65 + i)}</span>${c}<span class="grip" data-grip="${i + 1}" title="Drag to resize"></span></th>`).join("")}<th></th></tr>`;
+  const stOpts = sel => `<option value="">(not set)</option>` + DELIV_STATUSES.map(x => `<option ${x === sel ? "selected" : ""}>${x}</option>`).join("");
+  const ctx = { I, parents, msOpts, stOpts };
+  const head = `<tr><th class="rn"></th>${COLUMNS.map((c, i) => `<th><span class="ci">${String.fromCharCode(65 + i)}</span>${c.label}<span class="grip" data-grip="${i + 1}" title="Drag to resize"></span></th>`).join("")}<th></th></tr>`;
   const colgroup = `<colgroup>${SHEET_W.map((_, i) => `<col style="width:${colw(i)}px">`).join("")}</colgroup>`;
-  const rows = ds.map((n, i) => `<tr><td class="rn">${i + 1}</td><td class="cc">${I.code[n.id]}</td>
-      <td><input data-f="name" data-id="${n.id}" value="${esc(n.name)}"></td>
-      <td><select data-f="p" data-id="${n.id}">${parents(n.p)}</select></td>
-      <td><select data-k="ms" data-id="${n.id}">${msOpts(n.ms)}</select></td>
-      ${txt(n, "manager")}${txt(n, "preparer")}${txt(n, "reviewer")}${txt(n, "approver")}${txt(n, "evmStart", "date")}${txt(n, "evmFinish", "date")}${txt(n, "plannedStart", "date")}${txt(n, "plannedFinish", "date")}
-      <td><select data-k="status" data-id="${n.id}">${stOpts(n.status)}</select></td>
-      <td><input data-f="note" data-id="${n.id}" value="${esc(n.note)}"></td>
-      <td class="ro">${esc(fmtStamp(n.updated))}</td>
+  const rows = ds.map((n, i) => `<tr><td class="rn">${i + 1}</td>${COLUMNS.map(c => c.cell(n, ctx)).join("")}
       <td><button data-act="rmd" data-id="${n.id}">✕</button></td></tr>`).join("");
-  const add = `<tr><td class="rn">+</td><td class="cc">new</td><td><input class="newname" placeholder="Deliverable name"></td><td><select class="newp">${parents("")}</select></td>${"<td></td>".repeat(12)}<td><button data-act="addd2">Add</button></td></tr>`;
+  const add = `<tr><td class="rn">+</td><td class="cc">new</td><td><input class="newname" placeholder="Deliverable name"></td><td><select class="newp">${parents("")}</select></td>${"<td></td>".repeat(COLUMNS.length - 3)}<td><button data-act="addd2">Add</button></td></tr>`;
   return `<div class="sheetwrap"><table class="sheet">${colgroup}<thead>${head}</thead><tbody>${rows}${add}</tbody></table></div>`;
 }
 // Column resize: drag a header's right edge. The width shows while dragging and is saved to the pane on release.
@@ -504,7 +507,6 @@ const card = $('#card'), dlg = $('#dlg');
 // card fields: text, dates and status are stored on the deliverable (node) only when set
 const CARD_TEXT = [["manager", "Responsible manager"], ["preparer", "Preparer"], ["reviewer", "Reviewer"], ["approver", "Approver"]];
 const CARD_DATES = [["evmStart", "EVM start date"], ["evmFinish", "EVM finish date"], ["plannedStart", "Planned start"], ["plannedFinish", "Planned finish"]];
-const STATUSES = ["Not started", "In progress", "Complete", "On hold"];
 const setOpt = (o, k, v) => { if (v) o[k] = v; else delete o[k]; };
 function openCard(p, n) {
   const s = sysOf(p), I = info(s.nodes), W = dfs(I).filter(x => x.t === "w" && x.id !== n.id);
@@ -515,7 +517,7 @@ function openCard(p, n) {
   $("#cardbody").innerHTML = n.t === "w"
     ? head + `<div class="cgrid">${name}<label>Control Account Manager (CAM)<input id="c_cam" value="${esc(n.cam)}"></label></div>` + notes
     : head + `<div class="cgrid">${name}${CARD_TEXT.map(([k, l]) => `<label>${l}<input id="c_${k}" value="${esc(n[k])}"></label>`).join("")}${CARD_DATES.map(([k, l]) => `<label>${l}<input type="date" id="c_${k}" value="${esc(n[k])}"></label>`).join("")}
-      <label>Status<select id="c_status"><option value="">(not set)</option>${STATUSES.map(x => `<option ${n.status === x ? "selected" : ""}>${x}</option>`).join("")}</select></label></div>
+      <label>Status<select id="c_status"><option value="">(not set)</option>${DELIV_STATUSES.map(x => `<option ${n.status === x ? "selected" : ""}>${x}</option>`).join("")}</select></label></div>
       <label>Milestone<select id="cms"><option value="">(none)</option>${S.milestones.map(m => `<option value="${m.id}" ${n.ms === m.id ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></label>` + notes + (n.t === "d" ? `<p class="lv" style="margin:6px 0 0">Last updated: ${esc(fmtStamp(n.updated))}</p>` : "");
   card.dataset.sys = s.id; card.dataset.node = n.id;
   card.returnValue = ''; // a save from an earlier open must not make this Esc save too (#25)

@@ -388,6 +388,25 @@ const A = (id, extra = '') => `({dataset:{id:${JSON.stringify(id)}${extra}}, clo
     assert.equal(p.ev('S.systems[0].nodes.length'), 6);
   });
 
+  // ---- one column list for the sheet and the CSV (#7), one status list (#8) ----
+  await run('the sheet headers and the CSV header are the same columns, in the same order (#7)', async () => {
+    const p = await loadPage({ loaded: sample() });
+    const pane = "{ sys:'s1', view:'tree', collapsed:{}, sel:null, msf:'', dq:'' }";
+    const sheetLabels = [...p.ev(`delHTML(${pane}, S.systems[0])`).matchAll(/<th><span class="ci">[A-Z]<\/span>([^<]+)<span/g)].map(m => m[1]);
+    p.ev("CAP = null; io.exportCsv = (n, t) => { CAP = t; return true; }");
+    p.ev(`exportCsv(${pane}, S.systems[0])`);
+    const csvHeader = p.ev('CAP').replace(/^\uFEFF/, '').split('\r\n')[0].split(',');
+    assert.deepEqual(sheetLabels, csvHeader);
+    assert.equal(sheetLabels.length, p.ev('COLUMNS.length'));
+  });
+  await run('status choices come from logic.js: the sheet and the card offer the same four (#8)', async () => {
+    const p = await loadPage({ loaded: sample() });
+    const list = p.ev('DELIV_STATUSES.join("|")');
+    assert.equal(list, 'Not started|In progress|Complete|On hold');
+    const sheet = p.ev(`delHTML({ sys:'s1', view:'tree', collapsed:{}, sel:null, msf:'', dq:'' }, S.systems[0])`);
+    assert(sheet.includes('>Not started</option>') && sheet.includes('>On hold</option>'), 'the sheet offers the statuses');
+  });
+
   // ---- the real save path (main.js 'save' is store.saveFromPage) on a fresh db ----
   await run('fresh db: the second save after the first is accepted, and both nodes reach the db (#21)', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pmcl-page-')), db = store.open(path.join(dir, 'pmcl.db'));
