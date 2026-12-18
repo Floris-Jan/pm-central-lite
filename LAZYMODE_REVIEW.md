@@ -48,6 +48,30 @@ Lens: over-engineering. Items marked **ask** change behaviour or the UI, so they
 
 Each phase is a branch from `main` (`feature/<name>`, per CLAUDE.md). Each branch runs `npm test`, then a dev run (`npm start`, dev data), then waits for your confirmation. No merge without "merge", no ship without "ship". Dev data is not refreshed unless you ask.
 
+### Status (2026-12-18, implemented; nothing merged or shipped)
+
+Branches are stacked in this order, each on the one before. `npm test` passes on every one (test.js, test-cli.js, test-page.js, test-mcp.js).
+
+| Phase | Branch | Commit | Items done |
+|---|---|---|---|
+| docs | docs/lazymode-review | 1b4bdaf | this review |
+| 1 | feature/lazy-cleanup-1 | e541f1d | #1, #10, #13, #14 (one commit, not four: the items share files) |
+| 2 | feature/lazy-guard-2 | 58d26ea | #9 (`logic.why`), #2 (`store.commitGuarded`, `GuardError`) |
+| 3 | feature/lazy-tests-3 | 24b57ac | #12: harness removed; #21 and #26 moved to test-page.js; save rule now `store.saveFromPage` |
+| 4 | feature/lazy-migrations-4 | 6ea0a4d | #3 (schemas 1-3 and the blob refused, not migrated), #4 (one literal DDL), N1, N2 |
+| 5 | feature/lazy-ui-5 | c66e68b | #7 (`COLUMNS`), #8 (`DELIV_STATUSES`); CSV byte-identical and sheet identical before and after |
+| 6 | feature/lazy-tests-baseline-6 | 99cef7b | BACKLOG "Other" 13: baseline control tests |
+
+Not done, with reasons (all in BACKLOG "Needs your input"):
+- #11 (`main.js:19`): waits for your yes. No such file exists on this machine.
+- #15 (A5): deferred by you.
+- #5 and #6: dropped (you kept Side by side and all view options).
+- ERROR_LOG #20 and #24: need a check in the app; no code change.
+
+Deviations from the plan:
+- `cli.js set` now runs the base check before validation (the message for a stale base shows first). Before, validation ran first. Both messages are unchanged.
+- `store.saveFromPage` was added (not in the plan) so the #21 test runs the real save rule and `main.js` no longer carries a copy.
+
 ### Decisions (answered 2026-12-18)
 
 - **A1 (#3): no old databases.** Cut schema 1–3 migrations and the legacy blob path. Unblocked.
