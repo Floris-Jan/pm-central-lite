@@ -638,4 +638,6 @@ fs.rmSync(dir, { recursive: true, force: true });
     assert.equal(lastChangeAt({ systems: [{ nodes: [] }] }), '', 'no history means no changes seen');
   }
 }
+// Electron's preload defines window.api; a top-level `const/let/var api` in the page is a SyntaxError next to it and leaves the window blank.
+assert(!/^\s*(const|let|var|function)\s+api\b/m.test(require('fs').readFileSync(require('path').join(__dirname, 'index.html'), 'utf8')), 'index.html must not declare a top-level `api`');
 console.log('all tests passed');

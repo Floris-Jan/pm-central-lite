@@ -134,7 +134,7 @@ const fileApi = (() => {
     exportCsv: (name, t) => { Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([t], { type: 'text/csv' })), download: name }).click(); return true; },
   };
 })();
-const api = globalThis.api || fileApi; // Electron's preload sets api; the browser has none
+const io = globalThis.api || fileApi; // Electron's preload sets window.api; the browser has none. Not named `api`: a top-level const of that name is a SyntaxError next to the preload's, and the window stays blank.
 const $ = s => document.querySelector(s), main = $('#main');
 let S; // loaded from SQLite via Electron (main.js) at startup, see init at bottom
 let synced; // raw json string we believe is on disk; sent with each save as its conflict-check base
@@ -156,7 +156,7 @@ const save = () => {
 };
 const doSave = () => {
   const json = JSON.stringify(S), base = synced, gen = reloads;
-  return api.save({ json, base }).then(r => {
+  return io.save({ json, base }).then(r => {
     if (gen !== reloads) { // an outside reload came meanwhile and already took disk's data as the view and as synced: this older reply must not overwrite it (#39)
       if (!r.ok) alert(NOT_SAVED);
       return;
@@ -383,7 +383,7 @@ function exportCsv(p, s) {
   const head = ["Code", "Deliverable", "WBS parent", "Milestone", "Manager", "Preparer", "Reviewer", "Approver", "EVM start", "EVM finish", "Planned start", "Planned finish", "Status", "Notes", "Last updated"];
   const rows = [head, ...ds.map(n => [I.code[n.id], n.name, n.p ? `${I.code[n.p]} ${byId[n.p].name}` : "(system root)", n.ms ? msName(n.ms) : "",
     n.manager, n.preparer, n.reviewer, n.approver, n.evmStart, n.evmFinish, n.plannedStart, n.plannedFinish, n.status, n.note, n.updated])];
-  return api.exportCsv(`${s.name} deliverables.csv`, toCsv(rows));
+  return io.exportCsv(`${s.name} deliverables.csv`, toCsv(rows));
 }
 // Search box on the Deliverables tab: matches the code, name, any card field, and the milestone name (case-insensitive)
 function matchQ(q, n, I) {
@@ -545,7 +545,7 @@ async function run(act, a) {
   const pe = a.closest('[data-pane]'), p = pe && S.panes[+pe.dataset.pane], id = a.dataset.id, s = p && sysOf(p);
   if (p) S.fp = +pe.dataset.pane;
   switch (act) {
-    case 'export': return api.exportCsv(`pm-central-${new Date().toISOString().slice(0, 10)}.json`, exportText(S, new Date().toISOString())); // exportCsv is a generic save-text-as-file
+    case 'export': return io.exportCsv(`pm-central-${new Date().toISOString().slice(0, 10)}.json`, exportText(S, new Date().toISOString())); // exportCsv is a generic save-text-as-file
     case 'import': return importProject();
     case 'undo': return undo();
     case 'redo': return redo();
@@ -773,7 +773,7 @@ document.addEventListener('drop', e => {
 // Import: replace the whole project with an export file. Nothing changes unless the file reads, validates and the backup is written.
 async function importProject() {
   try {
-    const text = await api.importFile(); if (text == null) return;
+    const text = await io.importFile(); if (text == null) return;
     const J = readFile(text), bad = validate(J); // refuses newer files and bad data with a message
     if (bad.length) throw new Error('The file has problems:\n' + bad.slice(0, 8).join('\n'));
     const exportedAt = JSON.parse(text).exportedAt || '', now = countsOf(S), inc = countsOf(J), late = lastChangeAt(S);
@@ -781,7 +781,7 @@ async function importProject() {
     let msg = `Replace ALL current data with this file?\n\nNow: ${f(now)}\nFile: ${f(inc)}${exportedAt ? ' (exported ' + exportedAt.slice(0, 16).replace('T', ' ') + ')' : ''}`;
     if (late && (!exportedAt || late > exportedAt)) msg += `\n\nWARNING: this project has changes (latest ${late.slice(0, 16).replace('T', ' ')}) newer than the file. They will be overwritten.`;
     if (!confirm(msg + '\n\nA backup of the current data is written first.')) return;
-    await api.backupNow(exportText(S, new Date().toISOString())); // if this fails, nothing is replaced
+    await io.backupNow(exportText(S, new Date().toISOString())); // if this fails, nothing is replaced
     S.systems = J.systems; S.milestones = J.milestones || [];
     S.panes.forEach(p => { p.sys = S.systems[0].id; p.sel = null; p.collapsed = {}; });
     fixFilters(); refreshChanges(); resetHist(); save(); render();
@@ -798,7 +798,7 @@ async function importProject() {
     box.querySelector('#nw').onclick = () => go(true);
   });
   let loaded; // raw json string on disk, or null if nothing saved yet
-  try { loaded = await api.load(); } catch (e) { document.body.innerHTML = ''; return alert(e.message); } // e.g. a file from a newer build: nothing is touched
+  try { loaded = await io.load(); } catch (e) { document.body.innerHTML = ''; return alert(e.message); } // e.g. a file from a newer build: nothing is touched
   synced = loaded;
   S = JSON.parse(loaded || 'null') || { systems: [], milestones: [], panes: [{}], tab: 'wbs' };
   S.milestones ||= [];
@@ -813,7 +813,7 @@ async function importProject() {
   refreshChanges(); track();
   if (!bad.length) save(); // with problems the data stays as loaded: nothing is written back (#27)
   render();
-  api.onReload(j => { // outside edit (Claude or the command-line tool): refresh data, keep UI state
+  io.onReload(j => { // outside edit (Claude or the command-line tool): refresh data, keep UI state
     reloads++;
     synced = j; applyState(j); resetHist();
     if (JSON.stringify(S.systems) !== JSON.stringify(JSON.parse(j).systems)) save(); // the change log was re-worked from the new data: store it
