@@ -6,7 +6,7 @@
 // the same stamps the app uses (Last updated, pending change log).
 // Data: the dev copy by default, never live. PMCL_DATA=<folder> points it elsewhere (as for cli.js); ctx.file overrides both.
 const path = require('path'), crypto = require('crypto');
-const L = require('./logic.js'), store = require('./store.js'), backup = require('./backup.js');
+const L = require('./logic.js'), store = require('./store.js');
 
 const DEV_FILE = path.join(store.dataFolder('pm-central-lite-dev'), 'pmcl.db');
 const LIVE_FILE = path.join(store.dataFolder('pm-central-lite'), 'pmcl.db');
@@ -38,18 +38,17 @@ function write(ctx, mutate) {
       const base = store.fingerprint(cur); // what cli.js get would have printed as _base
       if (ctx.beforeCommit) ctx.beforeCommit(attempt, db); // test hook: lets a test change the data between read and write
       let result;
-      const saved = store.saveIf(db, now => store.fingerprint(now) === base, stored => {
-        if (!stored) fail('The database has no data yet.');
-        const now = new Date().toISOString(), prev = structuredClone(stored);
-        result = mutate(stored, now);
-        const bad = L.validate(stored);
-        if (bad.length) fail('Refused, nothing written:\n' + bad.join('\n'));
-        L.stampChanged(prev.systems, stored.systems, now);              // Last updated on deliverables that changed
-        stored.systems.forEach(s => { s.changes = L.pendingOf(s, now); }); // the app refreshes the pending log after every change
-        backup(file, 'mcp');
-        return stored;
-      });
-      if (saved) return result;
+      try {
+        const saved = store.commitGuarded(db, file, base, (S, now) => {
+          if (!S) fail('The database has no data yet.');
+          result = mutate(S, now);
+          return S;
+        }, 'mcp');
+        if (saved) return result;
+      } catch (e) {
+        if (e instanceof store.GuardError) fail('Refused, nothing written:\n' + e.problems.join('\n'));
+        throw e;
+      }
     } finally { db.close(); }
   }
   fail('The data changed while this write was running, so nothing was written. Run the call again.');
@@ -72,14 +71,6 @@ function newId(S) {
     const id = [...crypto.randomBytes(7)].map(x => ALNUM[x % ALNUM.length]).join('');
     if (!used.has(id)) return id;
   }
-}
-// Why a node cannot go under np (only called when L.ok() says no). Same rules as logic.js.
-function placeErr(nodes, n, np) {
-  if (L.ok(nodes, n, np)) return null;
-  const up = q => { for (; q; q = nodes.find(x => x.id === q)?.p) if (q === n.id) return true; return false; };
-  if (np === n.id || up(np)) return 'That would put an element under itself (a cycle).';
-  if (np && nodes.find(x => x.id === np).t === 'd') return 'A deliverable cannot have children. Put it under a WBS element or the root.';
-  return 'WBS is max 6 levels deep: that placement goes below level 6 (use a deliverable for level 7).';
 }
 const shapeTree = sys => {
   const I = L.info(sys.nodes);
@@ -143,7 +134,7 @@ const tools = [
         const n = { id: newId(S), p: parent, t, name };
         if (args.note) n.note = args.note;
         if (args.ms) n.ms = args.ms;
-        const why = placeErr(s.nodes, n, parent);
+        const why = L.why(s.nodes, n, parent);
         if (why) fail(why);
         s.nodes.push(n);
         return { id: n.id, code: L.info(s.nodes).code[n.id], type: args.type, system: s.name };
@@ -179,7 +170,7 @@ const tools = [
         if (parent !== '' && !s.nodes.some(x => x.id === parent)) fail(`No node ${parent} in "${s.name}" (use '' for the root).`);
         const b = args.before ? s.nodes.find(x => x.id === args.before) : null;
         if (args.before && (!b || b.p !== parent || b.id === n.id)) fail(`before must be a sibling under the new parent (${args.before}).`);
-        const why = placeErr(s.nodes, n, parent);
+        const why = L.why(s.nodes, n, parent);
         if (why) fail(why);
         s.nodes.splice(s.nodes.indexOf(n), 1);
         n.p = parent;

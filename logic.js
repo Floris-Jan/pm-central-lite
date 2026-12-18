@@ -15,15 +15,15 @@ const dfs = I => { const o = [], w = pid => (I.kids[pid] || []).forEach(n => { o
 // Collapse to level N: ids of WBS elements at level N that have children (collapsing them hides everything deeper)
 const collapseIds = (nodes, N) => { const I = info(nodes); return nodes.filter(n => n.t === 'w' && I.lvl[n.id] === N && (I.kids[n.id] || []).length).map(n => n.id); };
 
-// May node n (already in nodes) be placed under np? (WBS max 6 levels, deliverables are leaves, no cycles)
-function ok(nodes, n, np) {
-  if (np === n.id) return false;
-  for (let q = np; q; q = nodes.find(x => x.id === q).p) if (q === n.id) return false;
-  if (np && nodes.find(x => x.id === np).t !== 'w') return false;
-  if (n.t === 'd') return true;
+// Why node n (already in nodes) cannot go under np: the reason text, or null if it may. WBS max 6 levels, deliverables are leaves, no cycles.
+function why(nodes, n, np) {
+  for (let q = np; q; q = nodes.find(x => x.id === q).p) if (q === n.id) return 'That would put an element under itself (a cycle).';
+  if (np && nodes.find(x => x.id === np).t !== 'w') return 'A deliverable cannot have children. Put it under a WBS element or the root.';
+  if (n.t === 'd') return null;
   const I = info(nodes), below = id => Math.max(0, ...(I.kids[id] || []).filter(k => k.t === 'w').map(k => 1 + below(k.id)));
-  return (np ? I.lvl[np] : 0) + 1 + below(n.id) <= 6;
+  return (np ? I.lvl[np] : 0) + 1 + below(n.id) <= 6 ? null : 'WBS is max 6 levels deep: that placement goes below level 6 (use a deliverable for level 7).';
 }
+const ok = (nodes, n, np) => why(nodes, n, np) === null;
 
 // Baseline diff by id: a = older nodes, b = newer nodes
 function diff(a, b) {
@@ -185,4 +185,4 @@ const countsOf = S => {
 // Latest recorded change or baseline time, or '' if none. An import file older than this would overwrite newer work.
 // ponytail: only changes logged after a first baseline are seen; edits before any baseline are not. Add a project-level saved-at if that bites.
 const lastChangeAt = S => (S.systems || []).flatMap(s => [...(s.changes || []), ...(s.baselines || []).flatMap(b => [{ at: b.date }, ...(b.changes || [])])]).reduce((m, c) => (c.at && c.at > m ? c.at : m), '');
-if (typeof module !== 'undefined') module.exports = { info, dfs, collapseIds, ok, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges, FILE_SCHEMA, readFile, writeFile, exportText, countsOf, lastChangeAt };
+if (typeof module !== 'undefined') module.exports = { info, dfs, collapseIds, ok, why, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges, FILE_SCHEMA, readFile, writeFile, exportText, countsOf, lastChangeAt };

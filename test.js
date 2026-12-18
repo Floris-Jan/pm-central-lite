@@ -1,5 +1,5 @@
 // Run: node test.js
-const assert = require('assert'), { info, dfs, ok, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges } = require('./logic.js');
+const assert = require('assert'), { info, dfs, ok, why, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges } = require('./logic.js');
 const N = (id, p, t, name = id) => ({ id, p, t, name });
 let nodes = [], par = '';
 for (let i = 1; i <= 6; i++) { nodes.push(N('w' + i, par, 'w')); par = 'w' + i; }
@@ -418,6 +418,34 @@ fs.rmSync(dir, { recursive: true, force: true });
 // store.dataFolder: live and dev folders are siblings under one app-data base (cli.js and mcp-tools.js use it)
 assert.equal(path.basename(store.dataFolder('pm-central-lite')), 'pm-central-lite');
 assert.equal(path.dirname(store.dataFolder('pm-central-lite')), path.dirname(store.dataFolder('pm-central-lite-dev')), 'live and dev share a base folder');
+// logic.why(): the reason ok() is built on (the MCP shows it); ok() is exactly why() === null
+{
+  const base = [N('a', '', 'w'), N('a1', 'a', 'w'), N('d1', 'a', 'd')];
+  assert(/cycle/.test(why(base, base[0], 'a1')), 'a node under its own descendant: cycle reason');
+  assert(/cycle/.test(why(base, base[0], 'a')), 'a node as its own parent: cycle reason');
+  assert(/deliverable cannot have children/.test(why([...base, N('y', '', 'w')], N('y', '', 'w'), 'd1')), 'under a deliverable: reason');
+  const chain = [N('c1', '', 'w'), N('c2', 'c1', 'w'), N('c3', 'c2', 'w'), N('c4', 'c3', 'w'), N('c5', 'c4', 'w'), N('c6', 'c5', 'w')], xw = N('x', '', 'w');
+  assert(/max 6 levels/.test(why([...chain, xw], xw, 'c6')), 'below level 6: depth reason');
+  assert.equal(why([...chain, xw], xw, 'c5'), null, 'exactly level 6 is allowed');
+  assert.equal(ok([...chain, xw], xw, 'c5'), true, 'ok() agrees with why()');
+}
+// store.commitGuarded (cli.js set and the MCP write, #38): a stale base writes nothing; an invalid state writes nothing (GuardError);
+// a good write is stamped, backed up and written
+{
+  const gdir = fs.mkdtempSync(path.join(os.tmpdir(), 'pmcl-guard-'));
+  const f = path.join(gdir, 'pmcl.db');
+  const g = store.open(f); store.save(g, state());
+  const base = store.fingerprint(store.load(g)), before = JSON.stringify(store.load(g));
+  assert.equal(store.commitGuarded(g, f, 'stale', () => state(), 'test'), false, 'a stale base is refused');
+  assert.equal(JSON.stringify(store.load(g)), before, 'a stale base writes nothing');
+  assert.throws(() => store.commitGuarded(g, f, base, S => { S.systems[0].nodes.push({ id: 'zz', p: '', t: 'x', name: 'Bad type' }); return S; }, 'test'),
+    e => e instanceof store.GuardError && e.problems.length > 0, 'an invalid state is refused with its problems');
+  assert.equal(JSON.stringify(store.load(g)), before, 'an invalid state writes nothing');
+  assert.equal(store.commitGuarded(g, f, base, S => { S.systems[0].nodes[0].name = 'Renamed'; return S; }, 'test'), true, 'a good write lands');
+  assert.equal(store.load(g).systems[0].nodes[0].name, 'Renamed', 'the renamed node is stored');
+  assert(fs.readdirSync(path.join(gdir, 'backups')).length >= 1, 'a backup is taken before the write');
+  g.close(); fs.rmSync(gdir, { recursive: true, force: true });
+}
 // store: refused opens change nothing and take no backup (#32, #36, #56)
 {
   const sdir = fs.mkdtempSync(path.join(os.tmpdir(), 'pmcl-open-'));

@@ -11,7 +11,7 @@
 // Change log (schema 6): one row per change. rev 0 = the pending changes of a system (since its last baseline);
 // rev n = the changes that baseline n approved. Each entry: at, item (node id), code, name, kind, field, old, new.
 const { DatabaseSync } = require('node:sqlite'), { createHash } = require('node:crypto'), path = require('path'), os = require('os');
-const { validate, changesOf, pendingOf } = require('./logic.js'), backup = require('./backup.js');
+const { validate, changesOf, pendingOf, stampChanged } = require('./logic.js'), backup = require('./backup.js');
 // The data folder for a db name: 'pm-central-lite' (live) or 'pm-central-lite-dev' (dev). Used by cli.js and mcp-tools.js. main.js uses Electron's appData.
 const dataFolder = name => path.join({ darwin: path.join(os.homedir(), 'Library/Application Support'), win32: process.env.APPDATA }[process.platform] || path.join(os.homedir(), '.config'), name);
 const SCHEMA = '6', TABLES = ['meta', 'systems', 'nodes', 'baselines', 'baseline_nodes', 'changes'];
@@ -245,4 +245,22 @@ function saveIf(db, isCurrent, build) {
   } catch (e) { db.exec('rollback'); throw e; }
 }
 
-module.exports = { open, load, save, saveIf, revision, fingerprint, dataFolder };
+// The write guard for cli.js set and the MCP (#38, #55), in one immediate transaction. If the stored data still has fingerprint
+// `base`, mutate(S, now) changes the stored state S and returns the state to write. It is validated (GuardError with the
+// problems, nothing written), stamped (Last updated, pending change log), backed up to `file`, and written. Returns false when `base` is stale.
+// ponytail: one immediate transaction serialises writers; fine for one user, the lock is held only for the write.
+class GuardError extends Error { constructor(problems) { super(problems.join('\n')); this.name = 'GuardError'; this.problems = problems; } }
+function commitGuarded(db, file, base, mutate, label) {
+  return saveIf(db, cur => fingerprint(cur) === base, stored => {
+    const now = new Date().toISOString(), prev = structuredClone(stored?.systems ?? []);
+    const next = mutate(stored, now);
+    const problems = validate(next);
+    if (problems.length) throw new GuardError(problems);
+    stampChanged(prev, next.systems, now);                            // Last updated on deliverables that changed
+    next.systems.forEach(s => { s.changes = pendingOf(s, now); });     // the pending log is worked out from the data, as the app does
+    backup(file, label);
+    return next;
+  });
+}
+
+module.exports = { open, load, save, saveIf, commitGuarded, GuardError, revision, fingerprint, dataFolder };
