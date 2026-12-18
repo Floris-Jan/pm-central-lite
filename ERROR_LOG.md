@@ -59,6 +59,7 @@ Found by code review. Severity: High = loses data or breaks a feature, Med = wro
 | 54 | Low | CLAUDE.md's state shape omitted milestone description and goal, and the change lists. | CLAUDE.md updated (state shape, schema 6, change lists) (release/0.7.0, 1ecd22e). |
 | 31 | Low | Every commit saved the whole database, including selection-only moves. | Save writes only the rows that changed, in one transaction, still guarded by saveIf (`feature/save-changed-rows`, merged to main `f8afc84`, not shipped). Selection and view changes did not save before. |
 | 58 | Med | `cli.js set` kept the pending change log from the file, so a file with a wrong log stored it, while the app and MCP recompute it from the data. | `cli.js set` recomputes the pending log after each write, as the app does (`fix/open-items`, not merged). Covered by a test in `test-cli.js`. |
+| 60 | High | Electron window blank on feature/browser-file: a top-level `const api` in index.html clashed with the preload's `window.api` (SyntaxError, page never started). Never on `main`. | Renamed to `io`; `test.js` fails if the page declares a top-level `api` (`ba9e6e1`, feature/schema-version). Checked in the dev app. Not shipped. |
 
 ## Open
 
