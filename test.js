@@ -612,4 +612,19 @@ fs.rmSync(dir, { recursive: true, force: true });
   }
   for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true });
 }
+{ // data files: schemaVersion, migration runner, newer files refused
+  const { FILE_SCHEMA, readFile, writeFile } = require('./logic.js');
+  const st = { systems: [{ id: 's', name: 'S', nodes: [] }], milestones: [] };
+  assert.deepEqual(readFile(writeFile(st)), st, 'round trip drops schemaVersion');
+  assert.equal(JSON.parse(writeFile(st)).schemaVersion, FILE_SCHEMA);
+  assert.deepEqual(readFile(JSON.stringify(st)), st, 'a file with no schemaVersion is current');
+  assert.throws(() => readFile(writeFile(st, FILE_SCHEMA + 1)), /schema 7.*up to schema 6/, 'newer file refused, both versions named');
+  assert.throws(() => readFile('nope'), /not a JSON/);
+  assert.throws(() => readFile('[]'), /not PM-Central/);
+  assert.throws(() => readFile(writeFile(st, 0)), /bad schemaVersion/);
+  const mig = { 6: S => ({ ...S, milestones: S.milestones.map(m => ({ ...m, name: m.title })) }), 7: S => ({ ...S, v8: true }) };
+  const old = { ...st, milestones: [{ id: 'm', title: 'T' }] };
+  assert.deepEqual(readFile(writeFile(old, 6), 8, mig), { ...st, milestones: [{ id: 'm', title: 'T', name: 'T' }], v8: true }, 'runner applies each step in order');
+  assert.throws(() => readFile(writeFile(old, 5), 8, mig), /No migration from schema 5/, 'a gap in the chain is an error');
+}
 console.log('all tests passed');

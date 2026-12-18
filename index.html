@@ -109,7 +109,7 @@ td input,td select{width:100%}
 // Browser mode (Edge or Chrome, no Electron): the data is one JSON file the user picks. Electron supplies window.api instead.
 const fileApi = (() => {
   let fh = null, known = null, cb = null;
-  const text = async () => { const t = await (await fh.getFile()).text(); return t.trim() ? t : null; };
+  const text = async () => { const t = (await (await fh.getFile()).text()).trim(); return t ? JSON.stringify(readFile(t)) : null; }; // the page's form: schemaVersion stripped, older files migrated
   return {
     pick: async create => {
       const types = [{ description: 'PM-Central data', accept: { 'application/json': ['.json'] } }];
@@ -119,7 +119,7 @@ const fileApi = (() => {
     save: async ({ json, base }) => {
       const cur = await text();
       if (cur !== base) return { ok: false, json: cur }; // changed outside the page: caller resyncs, as with Electron
-      const w = await fh.createWritable(); await w.write(json); await w.close();
+      const w = await fh.createWritable(); await w.write(writeFile(JSON.parse(json))); await w.close();
       known = json;
       return { ok: true, json };
     },
@@ -770,7 +770,8 @@ document.addEventListener('drop', e => {
     box.querySelector('#op').onclick = () => go(false);
     box.querySelector('#nw').onclick = () => go(true);
   });
-  const loaded = await api.load(); // raw json string on disk, or null if nothing saved yet
+  let loaded; // raw json string on disk, or null if nothing saved yet
+  try { loaded = await api.load(); } catch (e) { document.body.innerHTML = ''; return alert(e.message); } // e.g. a file from a newer build: nothing is touched
   synced = loaded;
   S = JSON.parse(loaded || 'null') || { systems: [], milestones: [], panes: [{}], tab: 'wbs' };
   S.milestones ||= [];
