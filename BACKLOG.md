@@ -24,7 +24,7 @@
 2. [ ] MCP server so Claude calls app tools (add_element, move, snap_baseline, ...) and reads milestone criteria and the not-updated query. Tool layer merged (550b2fe); stdio server on fix/open-items, not merged; milestone criteria not started
 4. [ ] Allow hiding columns in the deliverable table (an attempt on feature/hide-columns stopped before changing anything; not built)
 6. [ ] Performance: redraw only the changed row in the spreadsheet and tree
-7. [ ] Export/import state as JSON from inside the app
+7. [x] Export/import state as JSON from inside the app (built on feature/schema-version, not shipped)
 8. [ ] Decide whether the app should migrate an older database when it opens it (ERROR_LOG #36; the CLI guard is on fix/review-bugs, the app has none)
 9. [ ] Ship order: merge fix/review-bugs first, then rebase each feature branch onto the new main before its ship (the feature branches are based on older commits)
 10. [ ] Diagram zoom

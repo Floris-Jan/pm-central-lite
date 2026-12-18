@@ -612,4 +612,32 @@ fs.rmSync(dir, { recursive: true, force: true });
   }
   for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true });
 }
+{ // data files: schemaVersion, migration runner, newer files refused
+  const { FILE_SCHEMA, readFile, writeFile } = require('./logic.js');
+  const st = { systems: [{ id: 's', name: 'S', nodes: [] }], milestones: [] };
+  assert.deepEqual(readFile(writeFile(st)), st, 'round trip drops schemaVersion');
+  assert.equal(JSON.parse(writeFile(st)).schemaVersion, FILE_SCHEMA);
+  assert.deepEqual(readFile(JSON.stringify(st)), st, 'a file with no schemaVersion is current');
+  assert.throws(() => readFile(writeFile(st, FILE_SCHEMA + 1)), /schema 7.*up to schema 6/, 'newer file refused, both versions named');
+  assert.throws(() => readFile('nope'), /not a JSON/);
+  assert.throws(() => readFile('[]'), /not PM-Central/);
+  assert.throws(() => readFile(writeFile(st, 0)), /bad schemaVersion/);
+  const mig = { 6: S => ({ ...S, milestones: S.milestones.map(m => ({ ...m, name: m.title })) }), 7: S => ({ ...S, v8: true }) };
+  const old = { ...st, milestones: [{ id: 'm', title: 'T' }] };
+  assert.deepEqual(readFile(writeFile(old, 6), 8, mig), { ...st, milestones: [{ id: 'm', title: 'T', name: 'T' }], v8: true }, 'runner applies each step in order');
+  assert.throws(() => readFile(writeFile(old, 5), 8, mig), /No migration from schema 5/, 'a gap in the chain is an error');
+  { // export and import helpers
+    const { exportText, countsOf, lastChangeAt } = require('./logic.js');
+    const sy = { id: 's', name: 'S', nodes: [N('w', '', 'w'), N('d', 'w', 'd'), N('d2', 'w', 'd')], baselines: [{ rev: 1, date: '2026-01-02T00:00:00Z', nodes: [], changes: [{ at: '2026-01-03T00:00:00Z' }] }], changes: [{ at: '2026-01-05T00:00:00Z' }] };
+    const P = { systems: [sy], milestones: [{ id: 'm', name: 'M' }], panes: [{}], tab: 'wbs' };
+    assert.deepEqual(countsOf(P), { systems: 1, elements: 1, deliverables: 2, baselines: 1 });
+    const ex = JSON.parse(exportText(P, '2026-02-01T00:00:00Z'));
+    assert(!('panes' in ex) && !('tab' in ex), 'screen layout is not exported');
+    assert.deepEqual(readFile(exportText(P, 'x')), { milestones: P.milestones, systems: P.systems }, 'export reads back, exportedAt stripped');
+    assert.equal(lastChangeAt(P), '2026-01-05T00:00:00Z');
+    assert.equal(lastChangeAt({ systems: [{ nodes: [] }] }), '', 'no history means no changes seen');
+  }
+}
+// Electron's preload defines window.api; a top-level `const/let/var api` in the page is a SyntaxError next to it and leaves the window blank.
+assert(!/^\s*(const|let|var|function)\s+api\b/m.test(require('fs').readFileSync(require('path').join(__dirname, 'index.html'), 'utf8')), 'index.html must not declare a top-level `api`');
 console.log('all tests passed');

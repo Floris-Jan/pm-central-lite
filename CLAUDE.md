@@ -1,6 +1,6 @@
 # PM-Central Lite
 
-Electron app (index.html + main.js + preload.js). Single-user, local. Data = normalized SQLite tables (schema 5)
+Electron app (index.html + main.js + preload.js). Single-user, local. Data = normalized SQLite tables (schema 6)
 in `pmcl.db` (OS app-data folder, `pm-central-lite/`). `store.js` maps them to the state object below. Do not touch the db directly; use `cli.js`.
 
 ## Folders and data (keep code and live data apart)
@@ -28,6 +28,7 @@ Do not run `cli.js` from the code folder against live data. Its code can be on a
 Milestones are global (Milestones tab). One WBS per system; all deliverables are in it. A deliverable has one milestone: `ms: milestoneId` (omit when none). Milestone ids must exist in `milestones` (validate() does not check this yet; ERROR_LOG #30).
 Node = `{id, p, t, name, note?, ms?, ...extra}`: `p` = parent id (`''` = system root), `t` = `'w'` WBS element or `'d'` deliverable. Deliverables may also carry `manager`, `preparer`, `reviewer`, `approver`, `evmStart`, `evmFinish`, `plannedStart`, `plannedFinish` (`YYYY-MM-DD`) and `status` (Not started, In progress, Complete, On hold); omit when empty.
 Storage (schema 6, `store.js`): tables `meta` (schema, milestones, panes, tab), `systems`, `nodes`, `baselines`, `baseline_nodes`, `changes` (rev 0 = a system's pending changes; rev n = the changes baseline n approved). Any node key other than `id, p, t, name, note, ms` is kept as JSON in the node's `props` column, so a new field needs no schema change and no migration.
+- Data files (browser mode, Export/Import JSON): the state plus `schemaVersion` (= `SCHEMA`); `readFile`/`writeFile`/`MIGRATIONS` in `logic.js`; a newer file is refused. Export holds `milestones` and `systems` only, plus `exportedAt`.
 - Array order = sibling order. Codes (1, 1.1, ...) and levels are derived, never stored.
 - Rules: WBS max 6 levels deep; deliverables (`t:'d'`, always L7) can hang off any WBS node or the root and have no children; WBS nodes can't be children of deliverables.
 - ids: unique 7-char alphanumeric strings.

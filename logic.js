@@ -159,4 +159,30 @@ function toCsv(rows) {
   const cell = v => { let s = v == null ? '' : String(v); if (/^[=+\-@\t]/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   return '\uFEFF' + rows.map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
 }
-if (typeof module !== 'undefined') module.exports = { info, dfs, collapseIds, ok, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges };
+// Data files (browser mode, export/import). The file is the state plus `schemaVersion`, the same number as SCHEMA in store.js.
+// Additive changes need no migration. A rename or restructure adds MIGRATIONS[n] (turns a version-n state into n+1) and a test.
+const FILE_SCHEMA = 6, MIGRATIONS = {};
+// Text of a file -> state, migrated up to `to`. Throws a message the page can show. A file with no schemaVersion is version 6 (written before the field existed).
+function readFile(text, to = FILE_SCHEMA, mig = MIGRATIONS) {
+  let J; try { J = JSON.parse(text); } catch { throw new Error('This is not a JSON file.'); }
+  if (!J || typeof J !== 'object' || Array.isArray(J)) throw new Error('This file is not PM-Central data.');
+  let v = J.schemaVersion ?? FILE_SCHEMA;
+  if (!Number.isInteger(v) || v < 1) throw new Error(`This file has a bad schemaVersion (${J.schemaVersion}).`);
+  if (v > to) throw new Error(`This file is schema ${v}; this build reads up to schema ${to}. Open it with a newer build.`);
+  delete J.schemaVersion; delete J.exportedAt; // exportedAt is read from the text by the importer
+  for (; v < to; v++) { if (!mig[v]) throw new Error(`No migration from schema ${v} to ${v + 1}.`); J = mig[v](J); }
+  return J;
+}
+const writeFile = (state, v = FILE_SCHEMA) => JSON.stringify({ schemaVersion: v, ...state });
+// Export file: the project (systems and milestones, not the screen layout) with schemaVersion and the time it was written.
+const exportText = (S, now) => JSON.stringify({ schemaVersion: FILE_SCHEMA, exportedAt: now, milestones: S.milestones || [], systems: S.systems });
+// What an import would replace or bring in, for the preview.
+const countsOf = S => {
+  const c = { systems: 0, elements: 0, deliverables: 0, baselines: 0 };
+  for (const s of S.systems || []) { c.systems++; c.baselines += (s.baselines || []).length; for (const n of s.nodes || []) c[n.t === 'd' ? 'deliverables' : 'elements']++; }
+  return c;
+};
+// Latest recorded change or baseline time, or '' if none. An import file older than this would overwrite newer work.
+// ponytail: only changes logged after a first baseline are seen; edits before any baseline are not. Add a project-level saved-at if that bites.
+const lastChangeAt = S => (S.systems || []).flatMap(s => [...(s.changes || []), ...(s.baselines || []).flatMap(b => [{ at: b.date }, ...(b.changes || [])])]).reduce((m, c) => (c.at && c.at > m ? c.at : m), '');
+if (typeof module !== 'undefined') module.exports = { info, dfs, collapseIds, ok, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges, FILE_SCHEMA, readFile, writeFile, exportText, countsOf, lastChangeAt };
