@@ -1,13 +1,12 @@
 // Storage for PM-Central Lite (node only: main.js, cli.js, test.js). The app works on one state object (see CLAUDE.md);
-// this file maps it to SQLite tables and back. Schema 5: one WBS + deliverables list per system. Deliverables carry
+// this file maps it to SQLite tables and back. Schema 6: one WBS + deliverables list per system. Deliverables carry
 // one milestone per deliverable (node.ms = milestone id); milestones are in meta. Any other node field (owner, dates, status...)
 // is kept as JSON in the `props` column, so new fields need no schema change. Older dbs migrate on open, backup first:
-//   schema 1 = one JSON blob in table `state` (kept as `legacy_state`)
-//   schema 2 = tables without milestones (kept as `v2_*`)
-//   schema 3 = one WBS list per milestone (kept as `v3_*`); the current milestone's list becomes the WBS,
-//              refused if other milestones hold WBS rows or baselines
-//   schema 4 = no props column; migration adds it
-//   schema 5 = no change log; migration adds table `changes` and fills it (see migrateV5)
+//   schema 4 = no props column; migration 4 -> 5 adds it
+//   schema 5 = no change log; migration 5 -> 6 adds table `changes` and fills it (see migrateV5)
+// Databases older than schema 4 (the blob, schemas 1-3) are refused, not migrated: none is kept any more.
+// Change log (schema 6): one row per change. rev 0 = the pending changes of a system (since its last baseline);
+// rev n = the changes that baseline n approved. Each entry: at, item (node id), code, name, kind, field, old, new.
 // Change log (schema 6): one row per change. rev 0 = the pending changes of a system (since its last baseline);
 // rev n = the changes that baseline n approved. Each entry: at, item (node id), code, name, kind, field, old, new.
 const { DatabaseSync } = require('node:sqlite'), { createHash } = require('node:crypto'), path = require('path'), os = require('os');
@@ -16,34 +15,20 @@ const { validate, changesOf, pendingOf, stampChanged } = require('./logic.js'), 
 const dataFolder = name => path.join({ darwin: path.join(os.homedir(), 'Library/Application Support'), win32: process.env.APPDATA }[process.platform] || path.join(os.homedir(), '.config'), name);
 const SCHEMA = '6', TABLES = ['meta', 'systems', 'nodes', 'baselines', 'baseline_nodes', 'changes'];
 
-// schema 4 layout (no props column), used by the migrations
-const DDL = `
+// Current layout (schema 6), used for a new database and by migrateV5 (create-if-not-exists: only the new table is added on an older db).
+const DDL6 = `
 create table if not exists meta(key text primary key, value text not null);
 create table if not exists systems(id text primary key, pos integer not null, name text not null);
 create table if not exists nodes(system_id text not null, id text not null, pos integer not null,
-  parent_id text not null, type text not null, name text not null, note text, ms text, primary key(system_id, id));
+  parent_id text not null, type text not null, name text not null, note text, ms text, props text, primary key(system_id, id));
 create table if not exists baselines(system_id text not null, rev integer not null, pos integer not null,
   date text not null, note text, primary key(system_id, rev));
 create table if not exists baseline_nodes(system_id text not null, rev integer not null, pos integer not null,
-  id text not null, parent_id text not null, type text not null, name text not null, note text, ms text,
-  primary key(system_id, rev, pos));`;
-// schema 5 layout (props column), used by the migrations
-const DDL5 = DDL.replace('ms text, primary key(system_id, id));', 'ms text, props text, primary key(system_id, id));')
-  .replace('ms text,\n  primary key(system_id, rev, pos));', 'ms text, props text,\n  primary key(system_id, rev, pos));');
-const DDL_CHANGES = `create table if not exists changes(system_id text not null, rev integer not null, pos integer not null,
+  id text not null, parent_id text not null, type text not null, name text not null, note text, ms text, props text,
+  primary key(system_id, rev, pos));
+create table if not exists changes(system_id text not null, rev integer not null, pos integer not null,
   at text not null, item text not null, code text, name text not null, kind text not null, field text, old_val text, new_val text,
   primary key(system_id, rev, pos));`;
-// current layout
-const DDL6 = DDL5 + DDL_CHANGES;
-// schema 3 layout, used only by the migrations
-const DDL3 = `
-create table if not exists nodes(system_id text not null, ms_id text not null, id text not null, pos integer not null,
-  parent_id text not null, type text not null, name text not null, note text, primary key(system_id, ms_id, id));
-create table if not exists baselines(system_id text not null, ms_id text not null, rev integer not null, pos integer not null,
-  date text not null, note text, primary key(system_id, ms_id, rev));
-create table if not exists baseline_nodes(system_id text not null, ms_id text not null, rev integer not null, pos integer not null,
-  id text not null, parent_id text not null, type text not null, name text not null, note text,
-  primary key(system_id, ms_id, rev, pos));`;
 
 const hasTable = (db, name) => !!db.prepare("select 1 from sqlite_master where type='table' and name=?").get(name);
 // A deliverable has one milestone (node.ms = id). Rows saved before that stored a list: the first entry is kept.
@@ -51,29 +36,21 @@ const msOf = r => { if (r.ms === null) return {}; const v = JSON.parse(r.ms), id
 
 // opts.allowMigrate: false refuses to migrate an older database (cli.js and the packaged app use this on live data; #20, #36).
 // Nothing is written before the schema is known, and a backup is taken only when a migration is about to run (#32).
-const MIGRATABLE = ['2', '3', '4', '5'];
+const MIGRATABLE = ['4', '5'];
 function open(file, opts = {}) {
   const db = new DatabaseSync(file);
   try {
     const hasMeta = hasTable(db, 'meta');
-    let schema = hasMeta ? db.prepare("select value from meta where key='schema'").get()?.value ?? null : null;
+    const schema = hasMeta ? db.prepare("select value from meta where key='schema'").get()?.value ?? null : null;
     if (schema === SCHEMA) return db;
     if (schema === null && !hasTable(db, 'state')) { db.exec(DDL6); return db; } // new database
-    if (schema === null) { // schema 1: the old blob. It is checked first, so a refused blob changes nothing and takes no backup (#56)
-      refuseIf(opts, 'the old blob');
-      const row = db.prepare('select json from state where id=1').get();
-      const S = row ? JSON.parse(row.json) : null;
-      if (S) { const bad = validate({ milestones: [], ...S }); if (bad.length) throw new Error('Migration refused, database unchanged:\n' + bad.join('\n')); }
-      backup(file, 'migrate');
-      migrateV1(db, S);
-      return db;
-    }
+    // Refused before anything is written or backed up (#56). The blob and schemas 1-3 are not migrated by this build.
+    if (schema === null) throw new Error('This is a pre-schema-2 database (a JSON blob). This build does not migrate it. Nothing was changed.');
+    if (/^[1-3]$/.test(schema)) throw new Error(`This database is schema ${schema}. This build migrates from schema 4 only. Nothing was changed.`);
     if (!MIGRATABLE.includes(schema)) throw new Error(`Unknown database schema ${schema}`);
     refuseIf(opts, schema);
     backup(file, 'migrate');
-    if (schema === '2') { migrateV2(db); schema = '3'; }
-    if (schema === '3') { migrateV3(db); schema = '4'; }
-    if (schema === '4') { migrateV4(db); schema = '5'; }
+    if (schema === '4') { migrateV4(db); }
     migrateV5(db);
     return db;
   } catch (e) { db.close(); throw e; }
@@ -87,7 +64,7 @@ function refuseIf(opts, schema) {
 function migrateV5(db) {
   db.exec('begin');
   try {
-    db.exec(DDL_CHANGES + "update meta set value='6' where key='schema';");
+    db.exec(DDL6 + "update meta set value='6' where key='schema';");
     const S = load(db), now = new Date().toISOString();
     for (const s of S.systems) {
       s.baselines.forEach((b, i) => { b.changes = i ? changesOf(s.baselines[i - 1].nodes, b.nodes, [], b.date) : []; });
@@ -107,50 +84,6 @@ function migrateV4(db) {
   } catch (e) { db.exec('rollback'); throw e; }
 }
 
-// Schema 2 -> 3: old tables are renamed and kept; their rows go to milestone m1.
-function migrateV2(db) {
-  db.exec('begin');
-  try {
-    db.exec('alter table nodes rename to v2_nodes; alter table baselines rename to v2_baselines; alter table baseline_nodes rename to v2_baseline_nodes;');
-    db.exec(DDL3);
-    db.exec(`insert into nodes select system_id, 'm1', id, pos, parent_id, type, name, note from v2_nodes;
-      insert into baselines select system_id, 'm1', rev, pos, date, note from v2_baselines;
-      insert into baseline_nodes select system_id, 'm1', rev, pos, id, parent_id, type, name, note from v2_baseline_nodes;`);
-    const put = db.prepare('insert or replace into meta values(?,?)');
-    put.run('milestones', JSON.stringify([{ id: 'm1', name: 'Milestone 1' }]));
-    put.run('cur', JSON.stringify('m1'));
-    put.run('schema', '3');
-    db.exec('commit');
-  } catch (e) { db.exec('rollback'); throw e; }
-}
-
-// Schema 3 -> 4: the current milestone's WBS and baselines become the system's. Other milestones' rows block it.
-function migrateV3(db) {
-  const cur = JSON.parse(db.prepare("select value from meta where key='cur'").get()?.value ?? '"m1"');
-  db.exec('begin');
-  try {
-    db.exec('alter table nodes rename to v3_nodes; alter table baselines rename to v3_baselines; alter table baseline_nodes rename to v3_baseline_nodes;');
-    const others = db.prepare('select (select count(*) from v3_nodes where ms_id<>?) + (select count(*) from v3_baselines where ms_id<>?) c').get(cur, cur).c;
-    if (others) throw new Error('Migration refused, database unchanged: other milestones hold WBS rows or baselines.');
-    db.exec(DDL);
-    db.prepare(`insert into nodes(system_id, id, pos, parent_id, type, name, note) select system_id, id, pos, parent_id, type, name, note from v3_nodes where ms_id=?`).run(cur);
-    db.prepare(`insert into baselines(system_id, rev, pos, date, note) select system_id, rev, pos, date, note from v3_baselines where ms_id=?`).run(cur);
-    db.prepare(`insert into baseline_nodes(system_id, rev, pos, id, parent_id, type, name, note) select system_id, rev, pos, id, parent_id, type, name, note from v3_baseline_nodes where ms_id=?`).run(cur);
-    db.exec("delete from meta where key='cur'; update meta set value='4' where key='schema';");
-    db.exec('commit');
-  } catch (e) { db.exec('rollback'); throw e; }
-}
-
-// Schema 1 -> 6: the blob's systems are kept as they are (no milestones yet). open() has checked the blob already.
-function migrateV1(db, S) {
-  db.exec('begin');
-  try {
-    db.exec(DDL6);
-    if (S) writeChanged(db, { milestones: [], ...S });
-    db.exec('alter table state rename to legacy_state');
-    db.exec('commit');
-  } catch (e) { db.exec('rollback'); throw e; }
-}
 
 // Returns the state object, or null if nothing has been saved yet.
 function load(db) {
