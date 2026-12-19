@@ -59,14 +59,14 @@ Found by code review. Severity: High = loses data or breaks a feature, Med = wro
 | 54 | Low | CLAUDE.md's state shape omitted milestone description and goal, and the change lists. | CLAUDE.md updated (state shape, schema 6, change lists) (release/0.7.0, 1ecd22e). |
 | 31 | Low | Every commit saved the whole database, including selection-only moves. | Save writes only the rows that changed, in one transaction, still guarded by saveIf (`feature/save-changed-rows`, merged to main `f8afc84`, not shipped). Selection and view changes did not save before. |
 | 58 | Med | `cli.js set` kept the pending change log from the file, so a file with a wrong log stored it, while the app and MCP recompute it from the data. | `cli.js set` recomputes the pending log after each write, as the app does (`fix/open-items`, not merged). Covered by a test in `test-cli.js`. |
+| 20 | Med | Dev launch with `PMCL_DATA` set to a copy migrated the real db (14:17:29). Cause: the live guard compared folder paths, so a copy folder whose `pmcl.db` is a link to the live file was not live. The migration wrote through the link and the backups went to the copy folder. Reproduced with `cli.js` under a fake home (live schema 4 migrated to 6). | Live check uses the file after links are followed (`store.sameFile`) in cli.js, main.js and the MCP (`fix/errors-20-24`, `1c4c036`). Tests: `test.js` (sameFile), `test-cli.js` (#20 link case). |
 | 60 | High | Electron window blank on feature/browser-file: a top-level `const api` in index.html clashed with the preload's `window.api` (SyntaxError, page never started). Never on `main`. | Renamed to `io`; `test.js` fails if the page declares a top-level `api` (`ba9e6e1`, feature/schema-version). Checked in the dev app. Not shipped. |
 
 ## Open
 
 | # | Sev | Issue | Status |
 |---|-----|-------|--------|
-| 20 | Med | Dev launch with `PMCL_DATA` set to a copy migrated the real db (14:17:29, before the migration was confirmed). Cause not found: the env var reached the Electron process, and that run's backups went to the copy. Real db restored from the pre-migration backup, then migrated on purpose via `cli.js`. | Partly fixed: cli.js and the app refuse live migrations unless requested (fix/data). Root cause still not reproduced. |
-| 24 | Med | Startup refusal or error gave no window and no message. | Fixed on release/0.7.0 (fix/data, startup in try with a message and quit). Not yet tried in Electron. |
+| 24 | Med | Startup refusal or error gave no window and no message. | Fixed on release/0.7.0 (fix/data, startup in try with a message and quit). Also fixed on `fix/errors-20-24` (`1c4c036`): the stored-state read after open is inside the try. Refusal dialog checked by starting the app on a schema-99 db; the visual check is pending. |
 
 ## Won't fix (for now)
 
