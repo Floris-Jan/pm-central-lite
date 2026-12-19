@@ -54,6 +54,7 @@
 ## Future / open
 1. [ ] In-app chat panel (app calls the Claude API; needs an API key, billed per token)
 2. [ ] Embedded terminal pane running Claude Code inside the app window
+3. [ ] Windows package check in the workflow: stamp the version into dist-browser, hash the files, test the unzipped copy in Chrome on Windows (smoke list), and block the ship until it passes on the same hash
 
 ## Needs your input (left open by the lazymode run; answer and I will pick them up)
 1. [x] Lazymode #11: pre-Electron db import cut from main.js (feature/lazy-cut-import-7, not merged).
