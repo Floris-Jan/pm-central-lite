@@ -185,11 +185,58 @@ assert.deepEqual(got5.systems[0].baselines[1].changes, [{ at: '2026-02-01T00:00:
 const pend = got5.systems[0].changes;
 assert.deepEqual(pend.map(c => [c.kind, c.item, c.field, c.old, c.new, c.code]), [['changed', 'd1', 'plannedStart', '2027-01-05', '2027-02-01', '1.1']], 'pending log from the current data');
 assert(pend[0].at >= new Date(before).toISOString(), 'pending entry is timestamped on migration');
-assert.equal(db.prepare("select value from meta where key='schema'").get().value, '6', 'schema is now 6');
-assert.deepEqual(store.load(db), got5, 'opening a schema-6 db again changes nothing');
+assert.equal(db.prepare("select value from meta where key='schema'").get().value, '7', 'schema is now 7');
+assert.deepEqual(store.load(db), got5, 'opening a schema-7 db again changes nothing');
 assert(fs.readdirSync(path.join(dir, 'backups')).some(f => f.endsWith('.db')), 'migration backs up first');
 db.close();
 
+// schema 6 -> 7: contracts and critical path columns; rows, baselines and change log unchanged; contracts round trip
+{
+  const v6 = path.join(dir, 'v6.db');
+  let o = store.open(v6); store.save(o, got5); // a schema-7 db with got5's data...
+  o.exec("alter table systems drop column contracts; alter table systems drop column cp; alter table baselines drop column contracts; alter table baselines drop column cp; update meta set value='6' where key='schema'");
+  o.close(); // ...turned back into the schema-6 layout
+  assert.throws(() => store.open(v6, { allowMigrate: false }), /schema 6; the code expects 7/, 'refused without the flag');
+  o = store.open(v6);
+  assert.equal(o.prepare("select value from meta where key='schema'").get().value, '7');
+  assert.deepEqual(store.load(o), got5, 'schema 6 data reads back the same after the migration');
+  const S7 = structuredClone(got5), sy = S7.systems[0];
+  sy.contracts = [{ id: 'c1', number: 'C-1', name: 'Build', pm: 'Pat', freq: 'Monthly', lastReport: '2026-01-15', wbs: ['w1'], items: [{ id: 'i1', name: 'Report', due: '2026-03-01', links: ['d1'] }] }];
+  sy.cp = { links: [['d1', 'd1']], crit: ['d1'] };
+  sy.baselines[1].contracts = [{ id: 'c1', name: 'Build' }];
+  store.save(o, S7);
+  assert.deepEqual(store.load(o), S7, 'contracts and critical path round trip, current and baseline');
+  sy.contracts = []; delete sy.cp; store.save(o, S7);
+  assert(!('contracts' in store.load(o).systems[0]), 'an empty contracts list reads back as absent');
+  o.close();
+}
+// contracts and critical path: validation and change log
+{
+  const { extraChanges } = require('./logic.js');
+  const base = () => ({ id: 's', name: 'S', nodes: [N('w', '', 'w'), N('d', 'w', 'd')], baselines: [] });
+  const ok7 = x => validate({ systems: [x], milestones: [] });
+  const s = base(); s.contracts = [{ id: 'c', name: 'K', freq: 'Monthly', wbs: ['w'], items: [{ id: 'i', name: 'R', due: '2026-02-01', links: ['d'] }] }]; s.cp = { links: [['d', 'd']], crit: ['d'] };
+  assert.deepEqual(ok7(s), [], 'a good contract and path pass');
+  const bad = (f, re) => { const x = base(); f(x); assert(ok7(x).some(m => re.test(m)), re + ' ' + JSON.stringify(ok7(x))); };
+  bad(x => x.contracts = [{ id: 'c', freq: 'Daily' }], /bad reporting frequency/);
+  bad(x => x.contracts = [{ id: 'c', start: '2026-13-01' }], /bad date in start/);
+  bad(x => x.contracts = [{ id: 'c', wbs: ['d'] }], /linked WBS element d does not exist/);
+  bad(x => x.contracts = [{ id: 'c', items: [{ id: 'i', links: ['w'] }] }], /links to a deliverable that does not exist/);
+  bad(x => x.contracts = [{ id: 'c', items: [{ id: 'c' }] }], /duplicate id c/);
+  bad(x => x.contracts = [{ id: 'c', value: 5 }], /value is not text/);
+  bad(x => x.cp = { links: [['d', 'zz']] }, /critical path link/);
+  const a = { contracts: [{ id: 'c', number: 'C-1', name: 'K', pm: 'Ann', items: [{ id: 'i', name: 'R', due: '2026-02-01' }] }] };
+  const b = { contracts: [{ id: 'c', number: 'C-1', name: 'K', pm: 'Bo', items: [{ id: 'i', name: 'R', due: '2026-02-01' }, { id: 'j', name: 'New' }] }], cp: { links: [['d', 'e']], crit: [] } };
+  assert.deepEqual(extraChanges(a, b).map(e => [e.item, e.kind, e.field, e.old, e.new]),
+    [['c', 'changed', 'pm', 'Ann', 'Bo'], ['j', 'added', null, null, null], ['cp', 'added', null, null, null]]);
+  assert.deepEqual(extraChanges(b, a).map(e => [e.item, e.kind]), [['c', 'changed'], ['j', 'removed'], ['cp', 'removed']]);
+  assert.deepEqual(extraChanges({ contracts: [{ id: 'c', wbs: [] }] }, { contracts: [{ id: 'c' }] }), [], 'an empty list is the same as none');
+  const sys = { nodes: [], baselines: [{ rev: 1, nodes: [], ...a }], ...b, changes: [] };
+  assert.equal(pendingOf(sys, 'T').length, 3, 'the pending log includes contract and path changes');
+  assert(pendingOf(sys, 'T').every(e => e.at === 'T'));
+  sys.changes = pendingOf(sys, 'T');
+  assert(pendingOf(sys, 'LATER').every(e => e.at === 'T'), 'timestamps kept while the change stays the same');
+}
 // schemas 1-3 and the blob are refused, not migrated (none is kept): the file is byte-for-byte unchanged, no backup is taken
 {
   const refused = (name, build, msg) => {
@@ -587,7 +634,7 @@ assert.equal(path.dirname(store.dataFolder('pm-central-lite')), path.dirname(sto
   assert.deepEqual(readFile(writeFile(st)), st, 'round trip drops schemaVersion');
   assert.equal(JSON.parse(writeFile(st)).schemaVersion, FILE_SCHEMA);
   assert.deepEqual(readFile(JSON.stringify(st)), st, 'a file with no schemaVersion is current');
-  assert.throws(() => readFile(writeFile(st, FILE_SCHEMA + 1)), /schema 7.*up to schema 6/, 'newer file refused, both versions named');
+  assert.throws(() => readFile(writeFile(st, FILE_SCHEMA + 1)), /schema 8.*up to schema 7/, 'newer file refused, both versions named');
   assert.throws(() => readFile('nope'), /not a JSON/);
   assert.throws(() => readFile('[]'), /not PM-Central/);
   assert.throws(() => readFile(writeFile(st, 0)), /bad schemaVersion/);

@@ -483,6 +483,22 @@ const A = (id, extra = '') => `({dataset:{id:${JSON.stringify(id)}${extra}}, clo
     p.ev(`exportCsv(${pane}, S.systems[0])`);
     assert.equal(p.ev('CAP').trim().split('\r\n').length, 2, 'header and one row in the CSV');
   });
+  await run('schema 7 in the page: approve copies contracts and path, reject restores them, delete drops links', async () => {
+    const p = await loadPage({ loaded: sample() });
+    p.ev("S.systems[0].contracts = [{ id: 'c1', name: 'K', wbs: ['w2'], items: [{ id: 'i1', name: 'R', links: ['d1', 'd2'] }] }]; S.systems[0].cp = { links: [['d1', 'd2']], crit: ['d1', 'd1>d2'] }");
+    const pe = "({dataset:{}, closest:()=>({dataset:{pane:'0'}, querySelector:()=>({value:''})})})";
+    p.ev(`run('snap', ${pe})`);
+    assert.deepEqual(p.state().systems[0].baselines[0].contracts[0].items[0].links, ['d1', 'd2'], 'baseline holds the contracts');
+    assert.deepEqual(p.state().systems[0].baselines[0].cp.crit, ['d1', 'd1>d2'], 'baseline holds the path');
+    p.ev("S.systems[0].contracts[0].name = 'Changed'; commit()");
+    assert(p.state().systems[0].changes.some(e => e.item === 'c1' && e.field === 'name'), 'a contract edit is a pending change');
+    p.ev(`run('reject', ${pe})`);
+    assert.equal(p.state().systems[0].contracts[0].name, 'K', 'reject puts the contract back');
+    p.ev("remove(S.panes[0], 'd1', true)");
+    const s0 = p.state().systems[0];
+    assert.deepEqual(s0.contracts[0].items[0].links, ['d2']); assert.deepEqual(s0.cp, { links: [], crit: [] }, 'links to the deleted deliverable are gone');
+    assert.deepEqual(p.ev('validate(S)'), []);
+  });
   await run('first change after an outside reload can be undone (#26)', async () => {
     const p = await loadPage({ loaded: sample() });
     p.host.reload(sample());

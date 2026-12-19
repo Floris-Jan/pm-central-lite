@@ -190,7 +190,7 @@ const tools = [
         s.changes = L.pendingOf(s, now);
         s.baselines ??= [];
         const approved = s.changes;
-        s.baselines.push({ rev: s.baselines.length + 1, date: now, note, nodes: structuredClone(s.nodes), changes: approved });
+        s.baselines.push({ rev: s.baselines.length + 1, date: now, note, nodes: structuredClone(s.nodes), changes: approved, ...L.extrasOf(s) });
         s.changes = [];
         return { system: s.name, rev: s.baselines.length, changes: approved.length };
       });

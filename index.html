@@ -248,7 +248,7 @@ function remove(p, id, always) {
   w(id);
   const names = s.nodes.filter(n => gone.has(n.id)).map(n => `“${n.name}”`);
   if ((always || gone.size > 1) && !confirm(`Delete ${names.slice(0, 5).join(', ')}${names.length > 5 ? ` and ${names.length - 5} more` : ''}?`)) return;
-  s.nodes = s.nodes.filter(n => !gone.has(n.id)); p.sel = null; commit();
+  s.nodes = s.nodes.filter(n => !gone.has(n.id)); pruneLinks(s, gone); p.sel = null; commit();
 }
 const cur = p => sysOf(p).nodes.find(n => n.id === p.sel);
 const addChild = p => { const c = cur(p); add(p, c ? c.id : '', 'w', null, true); };
@@ -664,13 +664,13 @@ async function run(act, a) {
       if (!confirm(`Delete system “${s.name}” and all its baselines?`)) return;
       S.systems = S.systems.filter(x => x !== s); break;
     case 'snap': // approve: the pending changes become this baseline's changes, and the pending list is cleared
-      s.baselines.push({ rev: s.baselines.length + 1, date: new Date().toISOString(), note: pe.querySelector('.note').value.trim(), nodes: JSON.parse(JSON.stringify(s.nodes)), changes: s.changes || [] });
+      s.baselines.push({ rev: s.baselines.length + 1, date: new Date().toISOString(), note: pe.querySelector('.note').value.trim(), nodes: JSON.parse(JSON.stringify(s.nodes)), changes: s.changes || [], ...extrasOf(s) });
       s.changes = []; break;
     case 'reject': { // back to the last baseline (undo brings the changes back)
       const last = s.baselines.at(-1), n = (s.changes || []).length;
       if (!last || !n) return;
       if (!confirm(`Reject ${n} pending change${n === 1 ? '' : 's'} in “${s.name}”? The data goes back to baseline ${last.rev}.`)) return;
-      s.nodes = JSON.parse(JSON.stringify(last.nodes)); break;
+      s.nodes = JSON.parse(JSON.stringify(last.nodes)); delete s.contracts; delete s.cp; Object.assign(s, extrasOf(last)); break;
     }
     default: return;
   }

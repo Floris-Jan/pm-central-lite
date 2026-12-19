@@ -49,7 +49,7 @@ function diff(a, b) {
 // old/new are display text, null when empty. `at` is kept from prev while the same change (item, kind, field, old, new) is still there;
 // otherwise it is now. `updated` (the deliverable stamp) and `id` are not changes.
 const CHG_SKIP = new Set(['id', 'p', 'updated']);
-const blankV = v => (v === undefined || v === null || v === '' ? null : typeof v === 'string' ? v : JSON.stringify(v));
+const blankV = v => (v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length) ? null : typeof v === 'string' ? v : JSON.stringify(v));
 function changesOf(a, b, prev = [], now = '') {
   const d = diff(a, b), { A, B, IA, IB } = d, out = [];
   const lab = (I, M, id) => (id ? `${I.code[id]} ${M[id].name}` : '(system root)');
@@ -67,14 +67,42 @@ function changesOf(a, b, prev = [], now = '') {
       put(n, IB.code[n.id], 'changed', k, blankV(o[k]), blankV(n[k]));
     }
   }
+  return keepAt(out, prev, now);
+}
+// `at` of each change: kept from prev while the same change (item, kind, field, old, new) is still there, otherwise now
+function keepAt(out, prev, now) {
   const was = new Map(prev.map(e => [[e.item, e.kind, e.field].join('|'), e]));
-  return out.map(e => {
+  return out.map(({ at, ...e }) => {
     const o = was.get([e.item, e.kind, e.field].join('|'));
     return { at: o && o.old === e.old && o.new === e.new ? o.at : now, ...e };
   });
 }
-// The pending change log of one system: changes since its last baseline (none before the first baseline).
-const pendingOf = (sys, now = '') => { const last = sys.baselines.at(-1); return last ? changesOf(last.nodes, sys.nodes, sys.changes || [], now) : []; };
+// Contracts and the critical path in the change log (schema 7). Each contract, each contract deliverable and the path is one record,
+// matched by id; its fields compare as text (lists as JSON). a and b are a baseline and a system (or two baselines).
+function recsOf(x) {
+  const out = [];
+  for (const c of x.contracts || []) {
+    const { id, items, ...f } = c;
+    out.push({ id, code: c.number || '', name: `Contract ${c.name || ''}`.trim(), f });
+    for (const it of items || []) { const { id: iid, ...g } = it; out.push({ id: iid, code: c.number || '', name: `Contract deliverable ${it.name || ''}`.trim(), f: g }); }
+  }
+  if (x.cp && ((x.cp.links || []).length || (x.cp.crit || []).length)) out.push({ id: 'cp', code: '', name: 'Critical path', f: x.cp });
+  return out;
+}
+function extraChanges(a, b) {
+  const A = new Map(recsOf(a).map(r => [r.id, r])), out = [];
+  const put = (r, kind, field, old, nw) => out.push({ item: r.id, code: r.code, name: r.name, kind, field, old, new: nw });
+  for (const r of recsOf(b)) {
+    const o = A.get(r.id);
+    if (!o) { put(r, 'added', null, null, null); continue; }
+    A.delete(r.id);
+    for (const k of new Set([...Object.keys(o.f), ...Object.keys(r.f)])) if (blankV(o.f[k]) !== blankV(r.f[k])) put(r, 'changed', k, blankV(o.f[k]), blankV(r.f[k]));
+  }
+  for (const r of A.values()) put(r, 'removed', null, null, null);
+  return out;
+}
+// The pending change log of one system: changes since its last baseline (none before the first baseline): WBS, contracts, critical path.
+const pendingOf = (sys, now = '') => { const last = sys.baselines.at(-1); return last ? keepAt([...changesOf(last.nodes, sys.nodes), ...extraChanges(last, sys)], sys.changes || [], now) : []; };
 
 // Schema-5 deliverable fields (#41). Blank or absent is fine; anything else must be a listed status or a real YYYY-MM-DD date.
 const DELIV_STATUSES = ['Not started', 'In progress', 'Complete', 'On hold'], DATE_KEYS = ['evmStart', 'evmFinish', 'plannedStart', 'plannedFinish'];
@@ -109,6 +137,60 @@ function checkNodes(label, nodes, msIds, bad, current) {
   }
 }
 
+// Contracts (schema 7). Text fields, real dates, listed frequency and status, and links to items of the same list of nodes
+// (a system's WBS, or the baseline's own copy). The page drops links to an item it deletes, so a dangling link here is an outside edit.
+const FREQS = ['Weekly', 'Biweekly', 'Monthly', 'Quarterly', 'Annually', 'As required'], CONTRACT_STATUSES = ['Active', 'On hold', 'Closed'];
+const CONTRACT_TEXT = ['number', 'name', 'vendor', 'pm', 'value', 'status', 'notes', 'freq', 'start', 'end', 'lastReport'], CONTRACT_DATES = ['start', 'end', 'lastReport'];
+function checkExtras(label, x, nodes, bad) {
+  const type = new Map((Array.isArray(nodes) ? nodes : []).map(n => [n && n.id, n && n.t]));
+  if (x.contracts !== undefined) {
+    if (!Array.isArray(x.contracts)) bad.push(`${label}: contracts is not a list`);
+    else {
+      const seen = new Set();
+      for (const c of x.contracts) {
+        if (!c || typeof c !== 'object' || typeof c.id !== 'string' || !c.id) { bad.push(`${label}: a contract has no id`); continue; }
+        const cl = `${label}, contract "${c.name ?? c.id}"`, items = Array.isArray(c.items) ? c.items : [];
+        for (const k of CONTRACT_TEXT) if (c[k] !== undefined && typeof c[k] !== 'string') bad.push(`${cl}: ${k} is not text`);
+        for (const k of CONTRACT_DATES) if (c[k] && !(typeof c[k] === 'string' && isDate(c[k]))) bad.push(`${cl}: bad date in ${k} (${c[k]})`);
+        if (c.freq && !FREQS.includes(c.freq)) bad.push(`${cl}: bad reporting frequency "${c.freq}"`);
+        if (c.status && !CONTRACT_STATUSES.includes(c.status)) bad.push(`${cl}: bad status "${c.status}"`);
+        if (c.wbs !== undefined && !Array.isArray(c.wbs)) bad.push(`${cl}: wbs is not a list`);
+        else for (const w of c.wbs || []) if (type.get(w) !== 'w') bad.push(`${cl}: linked WBS element ${w} does not exist`);
+        if (c.items !== undefined && !Array.isArray(c.items)) bad.push(`${cl}: items is not a list`);
+        for (const id of [c.id, ...items.map(i => i && i.id)]) { if (seen.has(id)) bad.push(`${cl}: duplicate id ${id}`); seen.add(id); }
+        for (const it of items) {
+          if (!it || typeof it !== 'object' || typeof it.id !== 'string' || !it.id) { bad.push(`${cl}: a contract deliverable has no id`); continue; }
+          if (it.name !== undefined && typeof it.name !== 'string') bad.push(`${cl}: a contract deliverable name is not text`);
+          if (it.due && !(typeof it.due === 'string' && isDate(it.due))) bad.push(`${cl}: "${it.name}" has a bad contracted date (${it.due})`);
+          if (it.links !== undefined && !Array.isArray(it.links)) bad.push(`${cl}: "${it.name}" links is not a list`);
+          else for (const d of it.links || []) if (type.get(d) !== 'd') bad.push(`${cl}: "${it.name}" links to a deliverable that does not exist (${d})`);
+        }
+      }
+    }
+  }
+  if (x.cp !== undefined) { // critical path: links [[from, to]] between deliverables, and crit (ids, or "from>to" for a link)
+    const cp = x.cp;
+    if (!cp || typeof cp !== 'object' || !Array.isArray(cp.links ?? []) || !Array.isArray(cp.crit ?? [])) bad.push(`${label}: critical path is malformed`);
+    else {
+      for (const l of cp.links || []) if (!Array.isArray(l) || l.length !== 2 || l.some(d => type.get(d) !== 'd')) bad.push(`${label}: critical path link ${JSON.stringify(l)} names a missing deliverable`);
+      for (const c of cp.crit || []) if (typeof c !== 'string') bad.push(`${label}: critical path has an entry that is not text`);
+    }
+  }
+}
+// What a baseline copies besides the nodes (schema 7): contracts and the critical path, when there are any.
+const copy = v => JSON.parse(JSON.stringify(v));
+const extrasOf = x => ({ ...(x.contracts?.length ? { contracts: copy(x.contracts) } : {}), ...(x.cp ? { cp: copy(x.cp) } : {}) });
+// After items leave a system's WBS, drop every contract and critical-path link to them (so validate() stays clean).
+function pruneLinks(s, gone) {
+  for (const c of s.contracts || []) {
+    if (c.wbs) c.wbs = c.wbs.filter(id => !gone.has(id));
+    for (const it of c.items || []) if (it.links) it.links = it.links.filter(id => !gone.has(id));
+  }
+  if (s.cp) {
+    s.cp.links = (s.cp.links || []).filter(l => !l.some(id => gone.has(id)));
+    s.cp.crit = (s.cp.crit || []).filter(k => !k.split('>').some(id => gone.has(id)));
+  }
+}
 // Returns a list of problems (empty = ok). Checks each system's WBS and baselines, and the milestone tags of the WBS.
 function validate(S) {
   const bad = [];
@@ -119,11 +201,12 @@ function validate(S) {
     if (!s || typeof s !== 'object') { bad.push('a system is not an object'); continue; }
     if (!Array.isArray(s.nodes)) bad.push(`${s.name}: has no nodes list`);
     else checkNodes(s.name, s.nodes, msIds, bad, true);
+    checkExtras(s.name, s, s.nodes, bad);
     const bases = s.baselines ?? [];
     if (!Array.isArray(bases)) { bad.push(`${s.name}: baselines is not a list`); continue; }
     for (const b of bases) {
       if (!b || !Array.isArray(b.nodes)) bad.push(`${s.name}: a baseline has no nodes list`);
-      else checkNodes(`${s.name}, baseline ${b.rev}`, b.nodes, msIds, bad, false);
+      else { checkNodes(`${s.name}, baseline ${b.rev}`, b.nodes, msIds, bad, false); checkExtras(`${s.name}, baseline ${b.rev}`, b, b.nodes, bad); }
     }
   }
   return bad;
@@ -161,8 +244,8 @@ function toCsv(rows) {
 }
 // Data files (browser mode, export/import). The file is the state plus `schemaVersion`, the same number as SCHEMA in store.js.
 // Additive changes need no migration. A rename or restructure adds MIGRATIONS[n] (turns a version-n state into n+1) and a test.
-const FILE_SCHEMA = 6, MIGRATIONS = {};
-// Text of a file -> state, migrated up to `to`. Throws a message the page can show. A file with no schemaVersion is version 6 (written before the field existed).
+const FILE_SCHEMA = 7, MIGRATIONS = { 6: J => J }; // 6 -> 7 added contracts and cp (optional fields): nothing to change
+// Text of a file -> state, migrated up to `to`. Throws a message the page can show. A file with no schemaVersion is read as current (files without it were written at schema 6, and 6 -> 7 changes nothing).
 function readFile(text, to = FILE_SCHEMA, mig = MIGRATIONS) {
   let J; try { J = JSON.parse(text); } catch { throw new Error('This is not a JSON file.'); }
   if (!J || typeof J !== 'object' || Array.isArray(J)) throw new Error('This file is not PM-Central data.');
@@ -228,4 +311,4 @@ const ovUpcoming = (items, today, days = 30) => {
     .map(x => ({ type: 'wbs', date: x.n.plannedFinish, overdue: x.n.plannedFinish < today, item: x }))
     .sort((a, b) => a.date.localeCompare(b.date));
 };
-if (typeof module !== 'undefined') module.exports = { info, dfs, collapseIds, ok, why, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges, FILE_SCHEMA, readFile, writeFile, exportText, countsOf, lastChangeAt, localDay, addDays, isOverdue, STATUS_BUCKETS, ovItems, ovCounts, ovStale, ovUpcoming };
+if (typeof module !== 'undefined') module.exports = { info, dfs, collapseIds, ok, why, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges, FILE_SCHEMA, readFile, writeFile, exportText, countsOf, lastChangeAt, extraChanges, extrasOf, pruneLinks, FREQS, CONTRACT_STATUSES, localDay, addDays, isOverdue, STATUS_BUCKETS, ovItems, ovCounts, ovStale, ovUpcoming };
