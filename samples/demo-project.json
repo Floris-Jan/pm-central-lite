@@ -1,0 +1,2910 @@
+{
+ "schemaVersion": 7,
+ "exportedAt": "2026-12-19T12:00:00.000Z",
+ "milestones": [
+  {
+   "id": "wxem8yu",
+   "name": "Design complete (IFC)",
+   "description": "Issued-for-construction drawings and specifications for civil, mechanical and electrical work.",
+   "goal": "Contractor can mobilize with a complete, reviewed design package.",
+   "target": "2026-12-30"
+  },
+  {
+   "id": "wygtvxr",
+   "name": "Long-lead equipment on site",
+   "description": "Pumps, MCC, valves and pipe delivered and inspected.",
+   "goal": "No installation activity waits on a vendor.",
+   "target": "2027-01-31"
+  },
+  {
+   "id": "6f5welo",
+   "name": "Mechanical completion",
+   "description": "Structures, pumps, piping and electrical installed and ready for testing.",
+   "goal": "Commissioning starts on a clean turnover with an agreed punch list.",
+   "target": "2027-04-07"
+  },
+  {
+   "id": "87n40kf",
+   "name": "Handover to Operations",
+   "description": "Station tested, operators trained, documents handed over.",
+   "goal": "Operations runs the new station unaided; the bypass is removed.",
+   "target": "2027-06-12"
+  }
+ ],
+ "systems": [
+  {
+   "id": "o5b7hb6",
+   "name": "Riverside Pump Station Upgrade",
+   "nodes": [
+    {
+     "id": "mjy0222",
+     "p": "",
+     "t": "w",
+     "name": "Project Management",
+     "cam": "hilwnce"
+    },
+    {
+     "id": "wdf1czw",
+     "p": "mjy0222",
+     "t": "w",
+     "name": "Planning and Controls"
+    },
+    {
+     "id": "89fbiov",
+     "p": "wdf1czw",
+     "t": "d",
+     "name": "Project execution plan",
+     "status": "Complete",
+     "manager": "hilwnce",
+     "preparer": "gy45e9w",
+     "reviewer": "p3bbk67",
+     "approver": "hilwnce",
+     "dur": "10",
+     "plannedStart": "2026-09-21",
+     "plannedFinish": "2026-10-02",
+     "actualStart": "2026-09-21",
+     "actualFinish": "2026-10-02",
+     "updated": "2026-10-02T17:00:00.000Z"
+    },
+    {
+     "id": "cmwhrtm",
+     "p": "wdf1czw",
+     "t": "d",
+     "name": "Baseline schedule",
+     "status": "Complete",
+     "manager": "hilwnce",
+     "preparer": "gy45e9w",
+     "reviewer": "xexm8h5",
+     "approver": "hilwnce",
+     "dur": "8",
+     "plannedStart": "2026-10-05",
+     "plannedFinish": "2026-10-14",
+     "actualStart": "2026-10-05",
+     "actualFinish": "2026-10-14",
+     "updated": "2026-10-14T17:00:00.000Z"
+    },
+    {
+     "id": "2bu8zd0",
+     "p": "wdf1czw",
+     "t": "d",
+     "name": "Risk register",
+     "status": "Complete",
+     "manager": "hilwnce",
+     "preparer": "gy45e9w",
+     "reviewer": "p3bbk67",
+     "approver": "hilwnce",
+     "dur": "5",
+     "plannedStart": "2026-10-05",
+     "plannedFinish": "2026-10-09",
+     "actualStart": "2026-10-05",
+     "actualFinish": "2026-10-09",
+     "updated": "2026-10-09T17:00:00.000Z"
+    },
+    {
+     "id": "p26md7j",
+     "p": "wdf1czw",
+     "t": "d",
+     "name": "Monthly progress reports",
+     "status": "In progress",
+     "manager": "hilwnce",
+     "preparer": "gy45e9w",
+     "reviewer": "p3bbk67",
+     "approver": "hilwnce",
+     "note": "Recurring: no duration, fixed dates span the project.",
+     "plannedStart": "2026-09-21",
+     "plannedFinish": "2027-05-18",
+     "actualStart": "2026-09-21",
+     "updated": "2026-12-17T15:30:00.000Z"
+    },
+    {
+     "id": "x1er5l6",
+     "p": "mjy0222",
+     "t": "w",
+     "name": "Permits and Approvals"
+    },
+    {
+     "id": "nztb7h7",
+     "p": "x1er5l6",
+     "t": "d",
+     "name": "Environmental permit application",
+     "status": "Complete",
+     "manager": "hilwnce",
+     "preparer": "guynmke",
+     "reviewer": "p3bbk67",
+     "approver": "hilwnce",
+     "dur": "15",
+     "plannedStart": "2026-09-21",
+     "plannedFinish": "2026-10-09",
+     "actualStart": "2026-09-21",
+     "actualFinish": "2026-10-09",
+     "updated": "2026-10-09T17:00:00.000Z"
+    },
+    {
+     "id": "jd116wa",
+     "p": "x1er5l6",
+     "t": "d",
+     "name": "Building permit",
+     "status": "Complete",
+     "manager": "hilwnce",
+     "preparer": "guynmke",
+     "reviewer": "p3bbk67",
+     "approver": "hilwnce",
+     "dur": "20",
+     "plannedStart": "2026-10-12",
+     "plannedFinish": "2026-11-06",
+     "actualStart": "2026-10-12",
+     "actualFinish": "2026-11-06",
+     "updated": "2026-11-06T17:00:00.000Z"
+    },
+    {
+     "id": "37c8bgw",
+     "p": "",
+     "t": "w",
+     "name": "Engineering",
+     "cam": "p3bbk67"
+    },
+    {
+     "id": "719vfai",
+     "p": "37c8bgw",
+     "t": "w",
+     "name": "Civil and Structural"
+    },
+    {
+     "id": "dcieh7z",
+     "p": "719vfai",
+     "t": "w",
+     "name": "Site Investigation"
+    },
+    {
+     "id": "e37icdh",
+     "p": "dcieh7z",
+     "t": "d",
+     "name": "Topographic survey",
+     "status": "Complete",
+     "manager": "p3bbk67",
+     "preparer": "guynmke",
+     "reviewer": "xrcakbz",
+     "approver": "p3bbk67",
+     "dur": "5",
+     "ms": "wxem8yu",
+     "plannedStart": "2026-09-21",
+     "plannedFinish": "2026-09-25",
+     "actualStart": "2026-09-21",
+     "actualFinish": "2026-09-25",
+     "updated": "2026-09-25T17:00:00.000Z"
+    },
+    {
+     "id": "z8cs4jb",
+     "p": "dcieh7z",
+     "t": "d",
+     "name": "Geotechnical report",
+     "status": "Complete",
+     "manager": "p3bbk67",
+     "preparer": "guynmke",
+     "reviewer": "xrcakbz",
+     "approver": "p3bbk67",
+     "dur": "15",
+     "ms": "wxem8yu",
+     "plannedStart": "2026-09-28",
+     "plannedFinish": "2026-10-16",
+     "actualStart": "2026-09-28",
+     "actualFinish": "2026-10-22",
+     "updated": "2026-10-22T17:00:00.000Z"
+    },
+    {
+     "id": "kfpyke3",
+     "p": "719vfai",
+     "t": "w",
+     "name": "Structural Design"
+    },
+    {
+     "id": "6a4rbhk",
+     "p": "kfpyke3",
+     "t": "d",
+     "name": "Wet well structural design",
+     "status": "Complete",
+     "manager": "p3bbk67",
+     "preparer": "guynmke",
+     "reviewer": "xrcakbz",
+     "approver": "p3bbk67",
+     "dur": "20",
+     "ms": "wxem8yu",
+     "plannedStart": "2026-10-23",
+     "plannedFinish": "2026-11-19",
+     "actualStart": "2026-10-23",
+     "actualFinish": "2026-11-19",
+     "updated": "2026-11-19T17:00:00.000Z"
+    },
+    {
+     "id": "5wiama7",
+     "p": "kfpyke3",
+     "t": "d",
+     "name": "Pump house foundation drawings",
+     "status": "Complete",
+     "manager": "p3bbk67",
+     "preparer": "guynmke",
+     "reviewer": "xrcakbz",
+     "approver": "p3bbk67",
+     "dur": "12",
+     "ms": "wxem8yu",
+     "plannedStart": "2026-11-20",
+     "plannedFinish": "2026-12-07",
+     "actualStart": "2026-11-20",
+     "actualFinish": "2026-12-07",
+     "updated": "2026-12-07T17:00:00.000Z"
+    },
+    {
+     "id": "g0g8xi0",
+     "p": "37c8bgw",
+     "t": "w",
+     "name": "Mechanical"
+    },
+    {
+     "id": "8827b8f",
+     "p": "g0g8xi0",
+     "t": "d",
+     "name": "Pump selection and datasheets",
+     "status": "Complete",
+     "manager": "p3bbk67",
+     "preparer": "xrcakbz",
+     "reviewer": "guynmke",
+     "approver": "p3bbk67",
+     "dur": "10",
+     "ms": "wxem8yu",
+     "plannedStart": "2026-09-21",
+     "plannedFinish": "2026-10-02",
+     "actualStart": "2026-09-21",
+     "actualFinish": "2026-10-06",
+     "updated": "2026-10-06T17:00:00.000Z"
+    },
+    {
+     "id": "9s8imnr",
+     "p": "g0g8xi0",
+     "t": "d",
+     "name": "Piping and valve layout",
+     "status": "Complete",
+     "manager": "p3bbk67",
+     "preparer": "xrcakbz",
+     "reviewer": "r8udl6a",
+     "approver": "p3bbk67",
+     "dur": "15",
+     "ms": "wxem8yu",
+     "plannedStart": "2026-10-07",
+     "plannedFinish": "2026-10-27",
+     "actualStart": "2026-10-07",
+     "actualFinish": "2026-10-27",
+     "updated": "2026-10-27T17:00:00.000Z"
+    },
+    {
+     "id": "i2fwhmm",
+     "p": "g0g8xi0",
+     "t": "d",
+     "name": "Surge analysis",
+     "status": "On hold",
+     "manager": "p3bbk67",
+     "preparer": "xrcakbz",
+     "reviewer": "guynmke",
+     "approver": "p3bbk67",
+     "dur": "8",
+     "ms": "wxem8yu",
+     "note": "On hold: waiting on final pump curves from the vendor.",
+     "plannedStart": "2026-10-28",
+     "plannedFinish": "2026-11-06",
+     "updated": "2026-12-15T13:24:00.000Z"
+    },
+    {
+     "id": "hk58pof",
+     "p": "37c8bgw",
+     "t": "w",
+     "name": "Electrical and Controls"
+    },
+    {
+     "id": "3ztc3pa",
+     "p": "hk58pof",
+     "t": "w",
+     "name": "Power"
+    },
+    {
+     "id": "slw10fh",
+     "p": "3ztc3pa",
+     "t": "d",
+     "name": "Single-line diagram",
+     "status": "Complete",
+     "manager": "p3bbk67",
+     "preparer": "r8udl6a",
+     "reviewer": "xrcakbz",
+     "approver": "p3bbk67",
+     "dur": "8",
+     "ms": "wxem8yu",
+     "plannedStart": "2026-09-21",
+     "plannedFinish": "2026-09-30",
+     "actualStart": "2026-09-21",
+     "actualFinish": "2026-10-01",
+     "updated": "2026-10-01T17:00:00.000Z"
+    },
+    {
+     "id": "jvb6sv5",
+     "p": "3ztc3pa",
+     "t": "d",
+     "name": "MCC specification",
+     "status": "Complete",
+     "manager": "p3bbk67",
+     "preparer": "r8udl6a",
+     "reviewer": "xrcakbz",
+     "approver": "p3bbk67",
+     "dur": "10",
+     "ms": "wxem8yu",
+     "plannedStart": "2026-10-02",
+     "plannedFinish": "2026-10-15",
+     "actualStart": "2026-10-02",
+     "actualFinish": "2026-10-15",
+     "updated": "2026-10-15T17:00:00.000Z"
+    },
+    {
+     "id": "ea1yehs",
+     "p": "hk58pof",
+     "t": "w",
+     "name": "Controls"
+    },
+    {
+     "id": "1yna7jm",
+     "p": "ea1yehs",
+     "t": "w",
+     "name": "SCADA"
+    },
+    {
+     "id": "hs0jxg7",
+     "p": "1yna7jm",
+     "t": "d",
+     "name": "Control narrative",
+     "status": "Complete",
+     "manager": "p3bbk67",
+     "preparer": "r8udl6a",
+     "reviewer": "r8udl6a",
+     "approver": "p3bbk67",
+     "dur": "10",
+     "ms": "wxem8yu",
+     "note": "Preparer and reviewer are the same person: flagged red on purpose.",
+     "plannedStart": "2026-09-21",
+     "plannedFinish": "2026-10-02",
+     "actualStart": "2026-09-21",
+     "actualFinish": "2026-10-02",
+     "updated": "2026-10-02T17:00:00.000Z"
+    },
+    {
+     "id": "aiuftzo",
+     "p": "1yna7jm",
+     "t": "d",
+     "name": "SCADA I/O list",
+     "status": "Complete",
+     "manager": "p3bbk67",
+     "preparer": "r8udl6a",
+     "reviewer": "xrcakbz",
+     "approver": "p3bbk67",
+     "dur": "6",
+     "ms": "wxem8yu",
+     "plannedStart": "2026-10-05",
+     "plannedFinish": "2026-10-12",
+     "actualStart": "2026-10-05",
+     "actualFinish": "2026-10-12",
+     "updated": "2026-10-12T17:00:00.000Z"
+    },
+    {
+     "id": "eyl57qi",
+     "p": "37c8bgw",
+     "t": "w",
+     "name": "Design Reviews"
+    },
+    {
+     "id": "6aelve4",
+     "p": "eyl57qi",
+     "t": "d",
+     "name": "60% design review",
+     "status": "Complete",
+     "manager": "p3bbk67",
+     "preparer": "p3bbk67",
+     "reviewer": "xexm8h5",
+     "approver": "hilwnce",
+     "dur": "3",
+     "ms": "wxem8yu",
+     "plannedStart": "2026-12-08",
+     "plannedFinish": "2026-12-10",
+     "actualStart": "2026-12-08",
+     "actualFinish": "2026-12-10",
+     "updated": "2026-12-10T17:00:00.000Z"
+    },
+    {
+     "id": "dfp8g5l",
+     "p": "eyl57qi",
+     "t": "d",
+     "name": "90% design review",
+     "status": "Complete",
+     "manager": "p3bbk67",
+     "preparer": "p3bbk67",
+     "reviewer": "xexm8h5",
+     "approver": "hilwnce",
+     "dur": "3",
+     "ms": "wxem8yu",
+     "plannedStart": "2026-12-11",
+     "plannedFinish": "2026-12-15",
+     "actualStart": "2026-12-11",
+     "actualFinish": "2026-12-15",
+     "updated": "2026-12-15T17:00:00.000Z"
+    },
+    {
+     "id": "jm0iyn7",
+     "p": "eyl57qi",
+     "t": "d",
+     "name": "IFC drawing package",
+     "status": "In progress",
+     "manager": "p3bbk67",
+     "preparer": "guynmke",
+     "reviewer": "r8udl6a",
+     "approver": "hilwnce",
+     "dur": "10",
+     "ms": "wxem8yu",
+     "plannedStart": "2026-12-16",
+     "plannedFinish": "2026-12-29",
+     "actualStart": "2026-12-16",
+     "updated": "2026-12-17T15:30:00.000Z"
+    },
+    {
+     "id": "xqj9u74",
+     "p": "",
+     "t": "w",
+     "name": "Procurement",
+     "cam": "jwjir87"
+    },
+    {
+     "id": "8fctlp1",
+     "p": "xqj9u74",
+     "t": "w",
+     "name": "Major Equipment"
+    },
+    {
+     "id": "f8344he",
+     "p": "8fctlp1",
+     "t": "d",
+     "name": "Pump RFQ and award",
+     "status": "Complete",
+     "manager": "jwjir87",
+     "preparer": "jwjir87",
+     "reviewer": "xrcakbz",
+     "approver": "hilwnce",
+     "dur": "15",
+     "ms": "wygtvxr",
+     "plannedStart": "2026-10-07",
+     "plannedFinish": "2026-10-27",
+     "actualStart": "2026-10-07",
+     "actualFinish": "2026-10-27",
+     "updated": "2026-10-27T17:00:00.000Z"
+    },
+    {
+     "id": "65yocoz",
+     "p": "8fctlp1",
+     "t": "d",
+     "name": "Pump fabrication and delivery",
+     "status": "In progress",
+     "manager": "jwjir87",
+     "preparer": "i60insy",
+     "reviewer": "xrcakbz",
+     "approver": "jwjir87",
+     "dur": "60",
+     "ms": "wygtvxr",
+     "plannedStart": "2026-10-28",
+     "plannedFinish": "2027-01-19",
+     "actualStart": "2026-10-28",
+     "updated": "2026-12-17T15:30:00.000Z"
+    },
+    {
+     "id": "49oqxx7",
+     "p": "8fctlp1",
+     "t": "d",
+     "name": "MCC fabrication and delivery",
+     "status": "In progress",
+     "manager": "jwjir87",
+     "preparer": "i60insy",
+     "reviewer": "r8udl6a",
+     "approver": "jwjir87",
+     "dur": "50",
+     "ms": "wygtvxr",
+     "plannedStart": "2026-10-16",
+     "plannedFinish": "2026-12-24",
+     "actualStart": "2026-10-16",
+     "updated": "2026-12-03T15:30:00.000Z"
+    },
+    {
+     "id": "y6y2a6b",
+     "p": "8fctlp1",
+     "t": "d",
+     "name": "Valves and actuators delivery",
+     "status": "Complete",
+     "manager": "jwjir87",
+     "preparer": "i60insy",
+     "reviewer": "xrcakbz",
+     "approver": "jwjir87",
+     "dur": "35",
+     "ms": "wygtvxr",
+     "plannedStart": "2026-10-28",
+     "plannedFinish": "2026-12-15",
+     "actualStart": "2026-10-28",
+     "actualFinish": "2026-12-15",
+     "updated": "2026-12-15T17:00:00.000Z"
+    },
+    {
+     "id": "2zqft7y",
+     "p": "xqj9u74",
+     "t": "w",
+     "name": "Bulk Materials"
+    },
+    {
+     "id": "culz3eq",
+     "p": "2zqft7y",
+     "t": "d",
+     "name": "Pipe and fittings order",
+     "status": "Complete",
+     "manager": "jwjir87",
+     "preparer": "i60insy",
+     "reviewer": "xrcakbz",
+     "approver": "jwjir87",
+     "dur": "20",
+     "ms": "wygtvxr",
+     "plannedStart": "2026-10-28",
+     "plannedFinish": "2026-11-24",
+     "actualStart": "2026-10-28",
+     "actualFinish": "2026-11-24",
+     "updated": "2026-11-24T17:00:00.000Z"
+    },
+    {
+     "id": "vqb84w1",
+     "p": "",
+     "t": "w",
+     "name": "Construction",
+     "cam": "xexm8h5"
+    },
+    {
+     "id": "jlboe2y",
+     "p": "vqb84w1",
+     "t": "w",
+     "name": "Site Works"
+    },
+    {
+     "id": "m9wfczr",
+     "p": "jlboe2y",
+     "t": "d",
+     "name": "Mobilization",
+     "status": "Not started",
+     "manager": "xexm8h5",
+     "preparer": "xexm8h5",
+     "reviewer": "gy45e9w",
+     "approver": "hilwnce",
+     "dur": "5",
+     "ms": "6f5welo",
+     "plannedStart": "2026-12-30",
+     "plannedFinish": "2027-01-05",
+     "updated": "2026-11-28T10:55:00.000Z"
+    },
+    {
+     "id": "wm3vpf8",
+     "p": "jlboe2y",
+     "t": "d",
+     "name": "Temporary bypass pumping",
+     "status": "Not started",
+     "manager": "xexm8h5",
+     "preparer": "xexm8h5",
+     "reviewer": "xrcakbz",
+     "approver": "hilwnce",
+     "dur": "5",
+     "ms": "6f5welo",
+     "plannedStart": "2027-01-06",
+     "plannedFinish": "2027-01-12",
+     "updated": "2026-11-23T11:02:00.000Z"
+    },
+    {
+     "id": "n3v7r82",
+     "p": "jlboe2y",
+     "t": "d",
+     "name": "Wet well excavation and shoring",
+     "status": "Not started",
+     "manager": "xexm8h5",
+     "preparer": "xexm8h5",
+     "reviewer": "guynmke",
+     "approver": "hilwnce",
+     "dur": "18",
+     "ms": "6f5welo",
+     "plannedStart": "2027-01-13",
+     "plannedFinish": "2027-02-05",
+     "note": "Duration up from 15 to 18 days: the geotechnical report found a high water table.",
+     "updated": "2026-11-16T12:09:00.000Z"
+    },
+    {
+     "id": "sgmrt6s",
+     "p": "jlboe2y",
+     "t": "d",
+     "name": "Concrete works",
+     "status": "Not started",
+     "manager": "xexm8h5",
+     "preparer": "xexm8h5",
+     "reviewer": "guynmke",
+     "approver": "hilwnce",
+     "dur": "25",
+     "ms": "6f5welo",
+     "plannedStart": "2027-02-08",
+     "plannedFinish": "2027-03-12",
+     "updated": "2026-11-04T13:16:00.000Z"
+    },
+    {
+     "id": "bquke8e",
+     "p": "vqb84w1",
+     "t": "w",
+     "name": "Installation"
+    },
+    {
+     "id": "9skhzeq",
+     "p": "bquke8e",
+     "t": "w",
+     "name": "Mechanical Installation"
+    },
+    {
+     "id": "0nyib6r",
+     "p": "9skhzeq",
+     "t": "d",
+     "name": "Pump installation",
+     "status": "Not started",
+     "manager": "xexm8h5",
+     "preparer": "xexm8h5",
+     "reviewer": "xrcakbz",
+     "approver": "hilwnce",
+     "dur": "10",
+     "ms": "6f5welo",
+     "plannedStart": "2027-03-15",
+     "plannedFinish": "2027-03-26",
+     "updated": "2026-10-20T14:23:00.000Z"
+    },
+    {
+     "id": "ax89htc",
+     "p": "9skhzeq",
+     "t": "d",
+     "name": "Piping installation",
+     "status": "Not started",
+     "manager": "xexm8h5",
+     "preparer": "xexm8h5",
+     "reviewer": "xrcakbz",
+     "approver": "hilwnce",
+     "dur": "20",
+     "ms": "6f5welo",
+     "plannedStart": "2027-03-29",
+     "plannedFinish": "2027-04-23",
+     "updated": "2026-12-18T15:30:00.000Z"
+    },
+    {
+     "id": "f7ylm9d",
+     "p": "bquke8e",
+     "t": "w",
+     "name": "Electrical Installation"
+    },
+    {
+     "id": "fgt2esl",
+     "p": "f7ylm9d",
+     "t": "d",
+     "name": "Electrical installation",
+     "status": "Not started",
+     "manager": "xexm8h5",
+     "preparer": "xexm8h5",
+     "reviewer": "r8udl6a",
+     "approver": "hilwnce",
+     "dur": "20",
+     "ms": "6f5welo",
+     "plannedStart": "2027-03-15",
+     "plannedFinish": "2027-04-09",
+     "updated": "2026-12-17T16:37:00.000Z"
+    },
+    {
+     "id": "s1l43m8",
+     "p": "f7ylm9d",
+     "t": "d",
+     "name": "SCADA panel installation",
+     "status": "Not started",
+     "manager": "xexm8h5",
+     "preparer": "xexm8h5",
+     "reviewer": "r8udl6a",
+     "approver": "hilwnce",
+     "dur": "8",
+     "ms": "6f5welo",
+     "plannedStart": "2027-04-12",
+     "plannedFinish": "2027-04-21",
+     "updated": "2026-12-15T09:44:00.000Z"
+    },
+    {
+     "id": "fhniz5c",
+     "p": "",
+     "t": "w",
+     "name": "Commissioning and Handover",
+     "cam": "fs2hd3u"
+    },
+    {
+     "id": "kgfdelp",
+     "p": "fhniz5c",
+     "t": "w",
+     "name": "Testing"
+    },
+    {
+     "id": "iym3f6l",
+     "p": "kgfdelp",
+     "t": "d",
+     "name": "Pre-commissioning checks",
+     "status": "Not started",
+     "manager": "fs2hd3u",
+     "preparer": "fs2hd3u",
+     "reviewer": "xexm8h5",
+     "approver": "hilwnce",
+     "dur": "5",
+     "ms": "87n40kf",
+     "plannedStart": "2027-04-26",
+     "plannedFinish": "2027-04-30",
+     "updated": "2026-12-10T10:51:00.000Z"
+    },
+    {
+     "id": "uaaui8n",
+     "p": "kgfdelp",
+     "t": "d",
+     "name": "Pump performance test",
+     "status": "Not started",
+     "manager": "fs2hd3u",
+     "preparer": "fs2hd3u",
+     "reviewer": "xrcakbz",
+     "approver": "hilwnce",
+     "dur": "5",
+     "ms": "87n40kf",
+     "plannedStart": "2027-05-03",
+     "plannedFinish": "2027-05-07",
+     "updated": "2026-12-03T11:58:00.000Z"
+    },
+    {
+     "id": "dqnjjzt",
+     "p": "kgfdelp",
+     "t": "d",
+     "name": "SCADA integration test",
+     "status": "Not started",
+     "manager": "fs2hd3u",
+     "preparer": "fs2hd3u",
+     "reviewer": "r8udl6a",
+     "approver": "hilwnce",
+     "dur": "5",
+     "ms": "87n40kf",
+     "plannedStart": "2027-05-03",
+     "plannedFinish": "2027-05-07",
+     "updated": "2026-11-28T12:05:00.000Z"
+    },
+    {
+     "id": "r6n23dh",
+     "p": "fhniz5c",
+     "t": "w",
+     "name": "Handover"
+    },
+    {
+     "id": "wsqmxus",
+     "p": "r6n23dh",
+     "t": "d",
+     "name": "O&M manuals",
+     "status": "Not started",
+     "manager": "fs2hd3u",
+     "preparer": "xrcakbz",
+     "reviewer": "kqs4bdk",
+     "approver": "hilwnce",
+     "dur": "10",
+     "ms": "87n40kf",
+     "plannedStart": "2027-01-20",
+     "plannedFinish": "2027-02-02",
+     "updated": "2026-11-23T13:12:00.000Z"
+    },
+    {
+     "id": "oj6qov3",
+     "p": "r6n23dh",
+     "t": "d",
+     "name": "Operator training",
+     "status": "Not started",
+     "manager": "fs2hd3u",
+     "preparer": "fs2hd3u",
+     "reviewer": "kqs4bdk",
+     "approver": "hilwnce",
+     "dur": "5",
+     "ms": "87n40kf",
+     "plannedStart": "2027-05-10",
+     "plannedFinish": "2027-05-14",
+     "updated": "2026-11-16T14:19:00.000Z"
+    },
+    {
+     "id": "92ppim7",
+     "p": "r6n23dh",
+     "t": "d",
+     "name": "As-built drawings",
+     "status": "Not started",
+     "manager": "fs2hd3u",
+     "preparer": "guynmke",
+     "reviewer": "p3bbk67",
+     "approver": "hilwnce",
+     "dur": "10",
+     "ms": "87n40kf",
+     "plannedStart": "2027-04-26",
+     "plannedFinish": "2027-05-07",
+     "updated": "2026-11-04T15:26:00.000Z"
+    },
+    {
+     "id": "j7koq19",
+     "p": "r6n23dh",
+     "t": "d",
+     "name": "Handover certificate",
+     "status": "Not started",
+     "manager": "hilwnce",
+     "preparer": "fs2hd3u",
+     "reviewer": "kqs4bdk",
+     "approver": "hilwnce",
+     "dur": "2",
+     "ms": "87n40kf",
+     "plannedStart": "2027-05-17",
+     "plannedFinish": "2027-05-18",
+     "updated": "2026-10-20T16:33:00.000Z"
+    },
+    {
+     "id": "q6k0e34",
+     "p": "3ztc3pa",
+     "t": "d",
+     "name": "Arc flash study",
+     "status": "Not started",
+     "manager": "p3bbk67",
+     "preparer": "r8udl6a",
+     "reviewer": "xrcakbz",
+     "approver": "p3bbk67",
+     "dur": "8",
+     "ms": "wxem8yu",
+     "plannedStart": "2026-12-30",
+     "plannedFinish": "2027-01-08",
+     "updated": "2026-12-18T09:40:00.000Z"
+    }
+   ],
+   "baselines": [
+    {
+     "rev": 1,
+     "date": "2026-11-02T16:00:00.000Z",
+     "note": "Initial baseline: design and procurement plan approved.",
+     "nodes": [
+      {
+       "id": "mjy0222",
+       "p": "",
+       "t": "w",
+       "name": "Project Management",
+       "cam": "hilwnce"
+      },
+      {
+       "id": "wdf1czw",
+       "p": "mjy0222",
+       "t": "w",
+       "name": "Planning and Controls"
+      },
+      {
+       "id": "89fbiov",
+       "p": "wdf1czw",
+       "t": "d",
+       "name": "Project execution plan",
+       "status": "Complete",
+       "manager": "hilwnce",
+       "preparer": "gy45e9w",
+       "reviewer": "p3bbk67",
+       "approver": "hilwnce",
+       "dur": "10",
+       "plannedStart": "2026-09-21",
+       "plannedFinish": "2026-10-02",
+       "actualStart": "2026-09-21",
+       "actualFinish": "2026-10-02"
+      },
+      {
+       "id": "cmwhrtm",
+       "p": "wdf1czw",
+       "t": "d",
+       "name": "Baseline schedule",
+       "status": "Complete",
+       "manager": "hilwnce",
+       "preparer": "gy45e9w",
+       "reviewer": "xexm8h5",
+       "approver": "hilwnce",
+       "dur": "8",
+       "plannedStart": "2026-10-05",
+       "plannedFinish": "2026-10-14",
+       "actualStart": "2026-10-05",
+       "actualFinish": "2026-10-14"
+      },
+      {
+       "id": "2bu8zd0",
+       "p": "wdf1czw",
+       "t": "d",
+       "name": "Risk register",
+       "status": "Complete",
+       "manager": "hilwnce",
+       "preparer": "gy45e9w",
+       "reviewer": "p3bbk67",
+       "approver": "hilwnce",
+       "dur": "5",
+       "plannedStart": "2026-10-05",
+       "plannedFinish": "2026-10-09",
+       "actualStart": "2026-10-05",
+       "actualFinish": "2026-10-09"
+      },
+      {
+       "id": "p26md7j",
+       "p": "wdf1czw",
+       "t": "d",
+       "name": "Monthly progress reports",
+       "status": "In progress",
+       "manager": "hilwnce",
+       "preparer": "gy45e9w",
+       "reviewer": "p3bbk67",
+       "approver": "hilwnce",
+       "note": "Recurring: no duration, fixed dates span the project.",
+       "plannedStart": "2026-09-21",
+       "plannedFinish": "2027-05-18",
+       "actualStart": "2026-09-21"
+      },
+      {
+       "id": "x1er5l6",
+       "p": "mjy0222",
+       "t": "w",
+       "name": "Permits and Approvals"
+      },
+      {
+       "id": "nztb7h7",
+       "p": "x1er5l6",
+       "t": "d",
+       "name": "Environmental permit application",
+       "status": "Complete",
+       "manager": "hilwnce",
+       "preparer": "guynmke",
+       "reviewer": "p3bbk67",
+       "approver": "hilwnce",
+       "dur": "15",
+       "plannedStart": "2026-09-21",
+       "plannedFinish": "2026-10-09",
+       "actualStart": "2026-09-21",
+       "actualFinish": "2026-10-09"
+      },
+      {
+       "id": "jd116wa",
+       "p": "x1er5l6",
+       "t": "d",
+       "name": "Building permit",
+       "status": "Complete",
+       "manager": "hilwnce",
+       "preparer": "guynmke",
+       "reviewer": "p3bbk67",
+       "approver": "hilwnce",
+       "dur": "20",
+       "plannedStart": "2026-10-12",
+       "plannedFinish": "2026-11-06",
+       "actualStart": "2026-10-12",
+       "actualFinish": "2026-11-06"
+      },
+      {
+       "id": "37c8bgw",
+       "p": "",
+       "t": "w",
+       "name": "Engineering",
+       "cam": "p3bbk67"
+      },
+      {
+       "id": "719vfai",
+       "p": "37c8bgw",
+       "t": "w",
+       "name": "Civil and Structural"
+      },
+      {
+       "id": "dcieh7z",
+       "p": "719vfai",
+       "t": "w",
+       "name": "Site Investigation"
+      },
+      {
+       "id": "e37icdh",
+       "p": "dcieh7z",
+       "t": "d",
+       "name": "Topographic survey",
+       "status": "Complete",
+       "manager": "p3bbk67",
+       "preparer": "guynmke",
+       "reviewer": "xrcakbz",
+       "approver": "p3bbk67",
+       "dur": "5",
+       "ms": "wxem8yu",
+       "plannedStart": "2026-09-21",
+       "plannedFinish": "2026-09-25",
+       "actualStart": "2026-09-21",
+       "actualFinish": "2026-09-25"
+      },
+      {
+       "id": "z8cs4jb",
+       "p": "dcieh7z",
+       "t": "d",
+       "name": "Geotechnical report",
+       "status": "Complete",
+       "manager": "p3bbk67",
+       "preparer": "guynmke",
+       "reviewer": "xrcakbz",
+       "approver": "p3bbk67",
+       "dur": "15",
+       "ms": "wxem8yu",
+       "plannedStart": "2026-09-28",
+       "plannedFinish": "2026-10-16",
+       "actualStart": "2026-09-28",
+       "actualFinish": "2026-10-22"
+      },
+      {
+       "id": "kfpyke3",
+       "p": "719vfai",
+       "t": "w",
+       "name": "Structural Design"
+      },
+      {
+       "id": "6a4rbhk",
+       "p": "kfpyke3",
+       "t": "d",
+       "name": "Wet well structural design",
+       "status": "Complete",
+       "manager": "p3bbk67",
+       "preparer": "guynmke",
+       "reviewer": "xrcakbz",
+       "approver": "p3bbk67",
+       "dur": "20",
+       "ms": "wxem8yu",
+       "plannedStart": "2026-10-23",
+       "plannedFinish": "2026-11-19",
+       "actualStart": "2026-10-23",
+       "actualFinish": "2026-11-19"
+      },
+      {
+       "id": "5wiama7",
+       "p": "kfpyke3",
+       "t": "d",
+       "name": "Pump house foundation drawings",
+       "status": "Complete",
+       "manager": "p3bbk67",
+       "preparer": "guynmke",
+       "reviewer": "xrcakbz",
+       "approver": "p3bbk67",
+       "dur": "12",
+       "ms": "wxem8yu",
+       "plannedStart": "2026-11-20",
+       "plannedFinish": "2026-12-07",
+       "actualStart": "2026-11-20",
+       "actualFinish": "2026-12-07"
+      },
+      {
+       "id": "g0g8xi0",
+       "p": "37c8bgw",
+       "t": "w",
+       "name": "Mechanical"
+      },
+      {
+       "id": "8827b8f",
+       "p": "g0g8xi0",
+       "t": "d",
+       "name": "Pump selection and datasheets",
+       "status": "Complete",
+       "manager": "p3bbk67",
+       "preparer": "xrcakbz",
+       "reviewer": "guynmke",
+       "approver": "p3bbk67",
+       "dur": "10",
+       "ms": "wxem8yu",
+       "plannedStart": "2026-09-21",
+       "plannedFinish": "2026-10-02",
+       "actualStart": "2026-09-21",
+       "actualFinish": "2026-10-06"
+      },
+      {
+       "id": "9s8imnr",
+       "p": "g0g8xi0",
+       "t": "d",
+       "name": "Piping and valve layout",
+       "status": "Complete",
+       "manager": "p3bbk67",
+       "preparer": "xrcakbz",
+       "reviewer": "guynmke",
+       "approver": "p3bbk67",
+       "dur": "15",
+       "ms": "wxem8yu",
+       "plannedStart": "2026-10-07",
+       "plannedFinish": "2026-10-27",
+       "actualStart": "2026-10-07",
+       "actualFinish": "2026-10-27"
+      },
+      {
+       "id": "i2fwhmm",
+       "p": "g0g8xi0",
+       "t": "d",
+       "name": "Surge analysis",
+       "status": "On hold",
+       "manager": "p3bbk67",
+       "preparer": "xrcakbz",
+       "reviewer": "guynmke",
+       "approver": "p3bbk67",
+       "dur": "8",
+       "ms": "wxem8yu",
+       "note": "On hold: waiting on final pump curves from the vendor.",
+       "plannedStart": "2026-10-28",
+       "plannedFinish": "2026-11-06"
+      },
+      {
+       "id": "hk58pof",
+       "p": "37c8bgw",
+       "t": "w",
+       "name": "Electrical and Controls"
+      },
+      {
+       "id": "3ztc3pa",
+       "p": "hk58pof",
+       "t": "w",
+       "name": "Power"
+      },
+      {
+       "id": "slw10fh",
+       "p": "3ztc3pa",
+       "t": "d",
+       "name": "Single-line diagram",
+       "status": "Complete",
+       "manager": "p3bbk67",
+       "preparer": "r8udl6a",
+       "reviewer": "xrcakbz",
+       "approver": "p3bbk67",
+       "dur": "8",
+       "ms": "wxem8yu",
+       "plannedStart": "2026-09-21",
+       "plannedFinish": "2026-09-30",
+       "actualStart": "2026-09-21",
+       "actualFinish": "2026-10-01"
+      },
+      {
+       "id": "jvb6sv5",
+       "p": "3ztc3pa",
+       "t": "d",
+       "name": "MCC specification",
+       "status": "Complete",
+       "manager": "p3bbk67",
+       "preparer": "r8udl6a",
+       "reviewer": "xrcakbz",
+       "approver": "p3bbk67",
+       "dur": "10",
+       "ms": "wxem8yu",
+       "plannedStart": "2026-10-02",
+       "plannedFinish": "2026-10-15",
+       "actualStart": "2026-10-02",
+       "actualFinish": "2026-10-15"
+      },
+      {
+       "id": "ea1yehs",
+       "p": "hk58pof",
+       "t": "w",
+       "name": "Controls"
+      },
+      {
+       "id": "1yna7jm",
+       "p": "ea1yehs",
+       "t": "w",
+       "name": "SCADA"
+      },
+      {
+       "id": "hs0jxg7",
+       "p": "1yna7jm",
+       "t": "d",
+       "name": "Control narrative",
+       "status": "Complete",
+       "manager": "p3bbk67",
+       "preparer": "r8udl6a",
+       "reviewer": "r8udl6a",
+       "approver": "p3bbk67",
+       "dur": "10",
+       "ms": "wxem8yu",
+       "note": "Preparer and reviewer are the same person: flagged red on purpose.",
+       "plannedStart": "2026-09-21",
+       "plannedFinish": "2026-10-02",
+       "actualStart": "2026-09-21",
+       "actualFinish": "2026-10-02"
+      },
+      {
+       "id": "aiuftzo",
+       "p": "1yna7jm",
+       "t": "d",
+       "name": "SCADA I/O list",
+       "status": "Complete",
+       "manager": "p3bbk67",
+       "preparer": "r8udl6a",
+       "reviewer": "xrcakbz",
+       "approver": "p3bbk67",
+       "dur": "6",
+       "ms": "wxem8yu",
+       "plannedStart": "2026-10-05",
+       "plannedFinish": "2026-10-12",
+       "actualStart": "2026-10-05",
+       "actualFinish": "2026-10-12"
+      },
+      {
+       "id": "eyl57qi",
+       "p": "37c8bgw",
+       "t": "w",
+       "name": "Design Reviews"
+      },
+      {
+       "id": "6aelve4",
+       "p": "eyl57qi",
+       "t": "d",
+       "name": "60% design review",
+       "status": "Complete",
+       "manager": "p3bbk67",
+       "preparer": "p3bbk67",
+       "reviewer": "xexm8h5",
+       "approver": "hilwnce",
+       "dur": "3",
+       "ms": "wxem8yu",
+       "plannedStart": "2026-12-08",
+       "plannedFinish": "2026-12-10",
+       "actualStart": "2026-12-08",
+       "actualFinish": "2026-12-10"
+      },
+      {
+       "id": "dfp8g5l",
+       "p": "eyl57qi",
+       "t": "d",
+       "name": "90% design review",
+       "status": "Complete",
+       "manager": "p3bbk67",
+       "preparer": "p3bbk67",
+       "reviewer": "xexm8h5",
+       "approver": "hilwnce",
+       "dur": "3",
+       "ms": "wxem8yu",
+       "plannedStart": "2026-12-11",
+       "plannedFinish": "2026-12-15",
+       "actualStart": "2026-12-11",
+       "actualFinish": "2026-12-15"
+      },
+      {
+       "id": "jm0iyn7",
+       "p": "eyl57qi",
+       "t": "d",
+       "name": "IFC drawing package",
+       "status": "In progress",
+       "manager": "p3bbk67",
+       "preparer": "guynmke",
+       "reviewer": "r8udl6a",
+       "approver": "hilwnce",
+       "dur": "10",
+       "ms": "wxem8yu",
+       "plannedStart": "2026-12-16",
+       "plannedFinish": "2026-12-29",
+       "actualStart": "2026-12-16"
+      },
+      {
+       "id": "xqj9u74",
+       "p": "",
+       "t": "w",
+       "name": "Procurement",
+       "cam": "jwjir87"
+      },
+      {
+       "id": "8fctlp1",
+       "p": "xqj9u74",
+       "t": "w",
+       "name": "Major Equipment"
+      },
+      {
+       "id": "f8344he",
+       "p": "8fctlp1",
+       "t": "d",
+       "name": "Pump RFQ and award",
+       "status": "Complete",
+       "manager": "jwjir87",
+       "preparer": "jwjir87",
+       "reviewer": "xrcakbz",
+       "approver": "hilwnce",
+       "dur": "15",
+       "ms": "wygtvxr",
+       "plannedStart": "2026-10-07",
+       "plannedFinish": "2026-10-27",
+       "actualStart": "2026-10-07",
+       "actualFinish": "2026-10-27"
+      },
+      {
+       "id": "65yocoz",
+       "p": "8fctlp1",
+       "t": "d",
+       "name": "Pump fabrication and delivery",
+       "status": "In progress",
+       "manager": "jwjir87",
+       "preparer": "i60insy",
+       "reviewer": "xrcakbz",
+       "approver": "jwjir87",
+       "dur": "60",
+       "ms": "wygtvxr",
+       "plannedStart": "2026-10-28",
+       "plannedFinish": "2027-01-19",
+       "actualStart": "2026-10-28"
+      },
+      {
+       "id": "49oqxx7",
+       "p": "8fctlp1",
+       "t": "d",
+       "name": "MCC fabrication and delivery",
+       "status": "In progress",
+       "manager": "jwjir87",
+       "preparer": "i60insy",
+       "reviewer": "r8udl6a",
+       "approver": "jwjir87",
+       "dur": "50",
+       "ms": "wygtvxr",
+       "plannedStart": "2026-10-16",
+       "plannedFinish": "2026-12-24",
+       "actualStart": "2026-10-16"
+      },
+      {
+       "id": "y6y2a6b",
+       "p": "8fctlp1",
+       "t": "d",
+       "name": "Valves and actuators delivery",
+       "status": "Complete",
+       "manager": "jwjir87",
+       "preparer": "i60insy",
+       "reviewer": "xrcakbz",
+       "approver": "jwjir87",
+       "dur": "35",
+       "ms": "wygtvxr",
+       "plannedStart": "2026-10-28",
+       "plannedFinish": "2026-12-15",
+       "actualStart": "2026-10-28",
+       "actualFinish": "2026-12-15"
+      },
+      {
+       "id": "2zqft7y",
+       "p": "xqj9u74",
+       "t": "w",
+       "name": "Bulk Materials"
+      },
+      {
+       "id": "culz3eq",
+       "p": "2zqft7y",
+       "t": "d",
+       "name": "Pipe and fittings order",
+       "status": "Complete",
+       "manager": "jwjir87",
+       "preparer": "i60insy",
+       "reviewer": "xrcakbz",
+       "approver": "jwjir87",
+       "dur": "20",
+       "ms": "wygtvxr",
+       "plannedStart": "2026-10-28",
+       "plannedFinish": "2026-11-24",
+       "actualStart": "2026-10-28",
+       "actualFinish": "2026-11-24"
+      },
+      {
+       "id": "vqb84w1",
+       "p": "",
+       "t": "w",
+       "name": "Construction",
+       "cam": "xexm8h5"
+      },
+      {
+       "id": "jlboe2y",
+       "p": "vqb84w1",
+       "t": "w",
+       "name": "Site Works"
+      },
+      {
+       "id": "m9wfczr",
+       "p": "jlboe2y",
+       "t": "d",
+       "name": "Mobilization",
+       "status": "Not started",
+       "manager": "xexm8h5",
+       "preparer": "xexm8h5",
+       "reviewer": "gy45e9w",
+       "approver": "hilwnce",
+       "dur": "5",
+       "ms": "6f5welo",
+       "plannedStart": "2026-12-30",
+       "plannedFinish": "2027-01-05"
+      },
+      {
+       "id": "wm3vpf8",
+       "p": "jlboe2y",
+       "t": "d",
+       "name": "Bypass pumping setup",
+       "status": "Not started",
+       "manager": "xexm8h5",
+       "preparer": "xexm8h5",
+       "reviewer": "xrcakbz",
+       "approver": "hilwnce",
+       "dur": "5",
+       "ms": "6f5welo",
+       "plannedStart": "2027-01-06",
+       "plannedFinish": "2027-01-12"
+      },
+      {
+       "id": "n3v7r82",
+       "p": "jlboe2y",
+       "t": "d",
+       "name": "Wet well excavation and shoring",
+       "status": "Not started",
+       "manager": "xexm8h5",
+       "preparer": "xexm8h5",
+       "reviewer": "guynmke",
+       "approver": "hilwnce",
+       "dur": "15",
+       "ms": "6f5welo",
+       "plannedStart": "2027-01-13",
+       "plannedFinish": "2027-02-02"
+      },
+      {
+       "id": "sgmrt6s",
+       "p": "jlboe2y",
+       "t": "d",
+       "name": "Concrete works",
+       "status": "Not started",
+       "manager": "xexm8h5",
+       "preparer": "xexm8h5",
+       "reviewer": "guynmke",
+       "approver": "hilwnce",
+       "dur": "25",
+       "ms": "6f5welo",
+       "plannedStart": "2027-02-03",
+       "plannedFinish": "2027-03-09"
+      },
+      {
+       "id": "bquke8e",
+       "p": "vqb84w1",
+       "t": "w",
+       "name": "Installation"
+      },
+      {
+       "id": "9skhzeq",
+       "p": "bquke8e",
+       "t": "w",
+       "name": "Mechanical Installation"
+      },
+      {
+       "id": "0nyib6r",
+       "p": "9skhzeq",
+       "t": "d",
+       "name": "Pump installation",
+       "status": "Not started",
+       "manager": "xexm8h5",
+       "preparer": "xexm8h5",
+       "reviewer": "xrcakbz",
+       "approver": "hilwnce",
+       "dur": "10",
+       "ms": "6f5welo",
+       "plannedStart": "2027-03-10",
+       "plannedFinish": "2027-03-23"
+      },
+      {
+       "id": "ax89htc",
+       "p": "9skhzeq",
+       "t": "d",
+       "name": "Piping installation",
+       "status": "Not started",
+       "manager": "xexm8h5",
+       "preparer": "xexm8h5",
+       "reviewer": "xrcakbz",
+       "approver": "hilwnce",
+       "dur": "20",
+       "ms": "6f5welo",
+       "plannedStart": "2027-03-24",
+       "plannedFinish": "2027-04-20"
+      },
+      {
+       "id": "f7ylm9d",
+       "p": "bquke8e",
+       "t": "w",
+       "name": "Electrical Installation"
+      },
+      {
+       "id": "fgt2esl",
+       "p": "f7ylm9d",
+       "t": "d",
+       "name": "Electrical installation",
+       "status": "Not started",
+       "manager": "xexm8h5",
+       "preparer": "xexm8h5",
+       "reviewer": "r8udl6a",
+       "approver": "hilwnce",
+       "dur": "20",
+       "ms": "6f5welo",
+       "plannedStart": "2027-03-10",
+       "plannedFinish": "2027-04-06"
+      },
+      {
+       "id": "s1l43m8",
+       "p": "f7ylm9d",
+       "t": "d",
+       "name": "SCADA panel installation",
+       "status": "Not started",
+       "manager": "xexm8h5",
+       "preparer": "xexm8h5",
+       "reviewer": "r8udl6a",
+       "approver": "hilwnce",
+       "dur": "8",
+       "ms": "6f5welo",
+       "plannedStart": "2027-04-07",
+       "plannedFinish": "2027-04-16"
+      },
+      {
+       "id": "fhniz5c",
+       "p": "",
+       "t": "w",
+       "name": "Commissioning and Handover",
+       "cam": "fs2hd3u"
+      },
+      {
+       "id": "kgfdelp",
+       "p": "fhniz5c",
+       "t": "w",
+       "name": "Testing"
+      },
+      {
+       "id": "iym3f6l",
+       "p": "kgfdelp",
+       "t": "d",
+       "name": "Pre-commissioning checks",
+       "status": "Not started",
+       "manager": "fs2hd3u",
+       "preparer": "fs2hd3u",
+       "reviewer": "xexm8h5",
+       "approver": "hilwnce",
+       "dur": "5",
+       "ms": "87n40kf",
+       "plannedStart": "2027-04-21",
+       "plannedFinish": "2027-04-27"
+      },
+      {
+       "id": "uaaui8n",
+       "p": "kgfdelp",
+       "t": "d",
+       "name": "Pump performance test",
+       "status": "Not started",
+       "manager": "fs2hd3u",
+       "preparer": "fs2hd3u",
+       "reviewer": "xrcakbz",
+       "approver": "hilwnce",
+       "dur": "5",
+       "ms": "87n40kf",
+       "plannedStart": "2027-04-28",
+       "plannedFinish": "2027-05-04"
+      },
+      {
+       "id": "dqnjjzt",
+       "p": "kgfdelp",
+       "t": "d",
+       "name": "SCADA integration test",
+       "status": "Not started",
+       "manager": "fs2hd3u",
+       "preparer": "fs2hd3u",
+       "reviewer": "r8udl6a",
+       "approver": "hilwnce",
+       "dur": "5",
+       "ms": "87n40kf",
+       "plannedStart": "2027-04-28",
+       "plannedFinish": "2027-05-04"
+      },
+      {
+       "id": "r6n23dh",
+       "p": "fhniz5c",
+       "t": "w",
+       "name": "Handover"
+      },
+      {
+       "id": "wsqmxus",
+       "p": "r6n23dh",
+       "t": "d",
+       "name": "O&M manuals",
+       "status": "Not started",
+       "manager": "fs2hd3u",
+       "preparer": "xrcakbz",
+       "reviewer": "kqs4bdk",
+       "approver": "hilwnce",
+       "dur": "10",
+       "ms": "87n40kf",
+       "plannedStart": "2027-01-20",
+       "plannedFinish": "2027-02-02"
+      },
+      {
+       "id": "oj6qov3",
+       "p": "r6n23dh",
+       "t": "d",
+       "name": "Operator training",
+       "status": "Not started",
+       "manager": "fs2hd3u",
+       "preparer": "fs2hd3u",
+       "reviewer": "kqs4bdk",
+       "approver": "hilwnce",
+       "dur": "5",
+       "ms": "87n40kf",
+       "plannedStart": "2027-05-05",
+       "plannedFinish": "2027-05-11"
+      },
+      {
+       "id": "92ppim7",
+       "p": "r6n23dh",
+       "t": "d",
+       "name": "As-built drawings",
+       "status": "Not started",
+       "manager": "fs2hd3u",
+       "preparer": "guynmke",
+       "reviewer": "p3bbk67",
+       "approver": "hilwnce",
+       "dur": "10",
+       "ms": "87n40kf",
+       "plannedStart": "2027-04-21",
+       "plannedFinish": "2027-05-04"
+      },
+      {
+       "id": "j7koq19",
+       "p": "r6n23dh",
+       "t": "d",
+       "name": "Handover certificate",
+       "status": "Not started",
+       "manager": "hilwnce",
+       "preparer": "fs2hd3u",
+       "reviewer": "kqs4bdk",
+       "approver": "hilwnce",
+       "dur": "2",
+       "ms": "87n40kf",
+       "plannedStart": "2027-05-12",
+       "plannedFinish": "2027-05-13"
+      }
+     ],
+     "changes": [],
+     "contracts": [
+      {
+       "id": "sj2b6az",
+       "number": "RPS-C-101",
+       "name": "Pump supply",
+       "vendor": "Tarrow Pump Works (fictional)",
+       "pm": "jwjir87",
+       "value": "1,240,000",
+       "start": "2026-10-27",
+       "end": "2027-03-20",
+       "status": "Active",
+       "freq": "Monthly",
+       "lastReport": "2026-11-07",
+       "notes": "Monthly report is overdue: chase the vendor.",
+       "wbs": [
+        "8fctlp1"
+       ],
+       "items": [
+        {
+         "id": "c01kyw3",
+         "name": "Certified pump curves",
+         "due": "2026-11-11",
+         "links": [
+          "i2fwhmm"
+         ]
+        },
+        {
+         "id": "xmj85kh",
+         "name": "Pumps delivered to site",
+         "due": "2027-01-29",
+         "links": [
+          "65yocoz"
+         ]
+        },
+        {
+         "id": "fr3gcd3",
+         "name": "Vendor O&M manuals",
+         "due": "2027-01-23",
+         "links": [
+          "wsqmxus"
+         ]
+        }
+       ]
+      },
+      {
+       "id": "d5x7yx6",
+       "number": "RPS-C-102",
+       "name": "MCC and switchgear",
+       "vendor": "Kestrel Switchgear Co. (fictional)",
+       "pm": "r8udl6a",
+       "value": "385,000",
+       "start": "2026-10-15",
+       "end": "2027-01-23",
+       "status": "Active",
+       "freq": "Biweekly",
+       "lastReport": "2026-12-10",
+       "wbs": [
+        "3ztc3pa"
+       ],
+       "items": [
+        {
+         "id": "8s0vwnl",
+         "name": "MCC shop drawings",
+         "due": "2026-11-04",
+         "done": "2026-11-02",
+         "links": [
+          "49oqxx7"
+         ]
+        },
+        {
+         "id": "u0pnitm",
+         "name": "MCC delivered and tested",
+         "due": "2026-12-19",
+         "links": [
+          "49oqxx7"
+         ]
+        }
+       ]
+      },
+      {
+       "id": "ru3kx65",
+       "number": "RPS-C-201",
+       "name": "General construction",
+       "vendor": "Millbrook Civil Constructors (fictional)",
+       "pm": "xexm8h5",
+       "value": "4,870,000",
+       "start": "2026-11-29",
+       "end": "2027-06-02",
+       "status": "Active",
+       "freq": "Monthly",
+       "lastReport": "2026-12-13",
+       "wbs": [
+        "vqb84w1"
+       ],
+       "items": [
+        {
+         "id": "5ofqghu",
+         "name": "Construction schedule submittal",
+         "due": "2026-12-14",
+         "done": "2026-12-12",
+         "links": [
+          "cmwhrtm"
+         ]
+        },
+        {
+         "id": "51cw5di",
+         "name": "Wet well concrete complete",
+         "due": "2027-03-09",
+         "links": [
+          "sgmrt6s"
+         ]
+        },
+        {
+         "id": "mi2u02d",
+         "name": "As-built drawings",
+         "due": "2027-05-01",
+         "links": [
+          "92ppim7"
+         ]
+        }
+       ]
+      }
+     ],
+     "cp": {
+      "start": "2026-09-21",
+      "links": [
+       [
+        "89fbiov",
+        "cmwhrtm"
+       ],
+       [
+        "89fbiov",
+        "2bu8zd0"
+       ],
+       [
+        "e37icdh",
+        "z8cs4jb"
+       ],
+       [
+        "z8cs4jb",
+        "6a4rbhk"
+       ],
+       [
+        "6a4rbhk",
+        "5wiama7"
+       ],
+       [
+        "5wiama7",
+        "6aelve4"
+       ],
+       [
+        "6aelve4",
+        "dfp8g5l"
+       ],
+       [
+        "dfp8g5l",
+        "jm0iyn7"
+       ],
+       [
+        "jm0iyn7",
+        "m9wfczr"
+       ],
+       [
+        "m9wfczr",
+        "wm3vpf8"
+       ],
+       [
+        "wm3vpf8",
+        "n3v7r82"
+       ],
+       [
+        "n3v7r82",
+        "sgmrt6s"
+       ],
+       [
+        "sgmrt6s",
+        "0nyib6r"
+       ],
+       [
+        "0nyib6r",
+        "ax89htc"
+       ],
+       [
+        "ax89htc",
+        "iym3f6l"
+       ],
+       [
+        "iym3f6l",
+        "uaaui8n"
+       ],
+       [
+        "uaaui8n",
+        "j7koq19"
+       ],
+       [
+        "8827b8f",
+        "9s8imnr"
+       ],
+       [
+        "9s8imnr",
+        "i2fwhmm"
+       ],
+       [
+        "i2fwhmm",
+        "6aelve4"
+       ],
+       [
+        "slw10fh",
+        "jvb6sv5"
+       ],
+       [
+        "jvb6sv5",
+        "6aelve4"
+       ],
+       [
+        "hs0jxg7",
+        "aiuftzo"
+       ],
+       [
+        "aiuftzo",
+        "6aelve4"
+       ],
+       [
+        "8827b8f",
+        "f8344he"
+       ],
+       [
+        "f8344he",
+        "65yocoz"
+       ],
+       [
+        "65yocoz",
+        "0nyib6r"
+       ],
+       [
+        "jvb6sv5",
+        "49oqxx7"
+       ],
+       [
+        "49oqxx7",
+        "fgt2esl"
+       ],
+       [
+        "9s8imnr",
+        "y6y2a6b"
+       ],
+       [
+        "y6y2a6b",
+        "ax89htc"
+       ],
+       [
+        "9s8imnr",
+        "culz3eq"
+       ],
+       [
+        "culz3eq",
+        "ax89htc"
+       ],
+       [
+        "nztb7h7",
+        "jd116wa"
+       ],
+       [
+        "jd116wa",
+        "m9wfczr"
+       ],
+       [
+        "sgmrt6s",
+        "fgt2esl"
+       ],
+       [
+        "fgt2esl",
+        "s1l43m8"
+       ],
+       [
+        "s1l43m8",
+        "iym3f6l"
+       ],
+       [
+        "iym3f6l",
+        "dqnjjzt"
+       ],
+       [
+        "dqnjjzt",
+        "oj6qov3"
+       ],
+       [
+        "oj6qov3",
+        "j7koq19"
+       ],
+       [
+        "65yocoz",
+        "wsqmxus"
+       ],
+       [
+        "wsqmxus",
+        "oj6qov3"
+       ],
+       [
+        "ax89htc",
+        "92ppim7"
+       ],
+       [
+        "92ppim7",
+        "j7koq19"
+       ],
+       [
+        "fgt2esl",
+        "92ppim7"
+       ]
+      ]
+     },
+     "handoffs": [
+      {
+       "id": "3xxul0r",
+       "name": "Pump datasheets for the RFQ",
+       "fromOrg": "mbs66sl",
+       "fromPerson": "xrcakbz",
+       "toOrg": "r8m53pi",
+       "toPerson": "jwjir87",
+       "need": "2026-10-09",
+       "links": [
+        "8827b8f"
+       ],
+       "status": "Complete"
+      },
+      {
+       "id": "i490n1f",
+       "name": "Draft control narrative for Operations review",
+       "fromOrg": "mbs66sl",
+       "fromPerson": "r8udl6a",
+       "toOrg": "f8gxnzq",
+       "toPerson": "kqs4bdk",
+       "need": "2026-10-07",
+       "links": [
+        "hs0jxg7"
+       ],
+       "keptOpen": "1"
+      },
+      {
+       "id": "0ezvxcu",
+       "name": "IFC drawings to the contractor",
+       "fromOrg": "mbs66sl",
+       "fromPerson": "p3bbk67",
+       "toOrg": "06ngqud",
+       "toPerson": "xexm8h5",
+       "need": "2026-12-17",
+       "links": [
+        "jm0iyn7"
+       ]
+      },
+      {
+       "id": "5g9z9n5",
+       "name": "Pumps on site for installation",
+       "fromOrg": "smhy0yx",
+       "fromPerson": "i60insy",
+       "toOrg": "06ngqud",
+       "toPerson": "xexm8h5",
+       "need": "2027-02-08",
+       "links": [
+        "65yocoz"
+       ]
+      },
+      {
+       "id": "0eyadij",
+       "name": "Mechanical completion turnover",
+       "fromOrg": "06ngqud",
+       "fromPerson": "xexm8h5",
+       "toOrg": "3zkw912",
+       "toPerson": "fs2hd3u",
+       "need": "2027-04-24",
+       "links": [
+        "0nyib6r",
+        "ax89htc",
+        "fgt2esl",
+        "s1l43m8"
+       ]
+      },
+      {
+       "id": "fvbpu0m",
+       "name": "Trained operators and O&M manuals",
+       "fromOrg": "3zkw912",
+       "fromPerson": "fs2hd3u",
+       "toOrg": "f8gxnzq",
+       "toPerson": "kqs4bdk",
+       "need": "2027-05-26",
+       "links": [
+        "oj6qov3",
+        "wsqmxus"
+       ]
+      }
+     ]
+    }
+   ],
+   "changes": [
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "q6k0e34",
+     "code": "2.3.1.3",
+     "name": "Arc flash study",
+     "kind": "added",
+     "field": null,
+     "old": null,
+     "new": null
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "9s8imnr",
+     "code": "2.2.2",
+     "name": "Piping and valve layout",
+     "kind": "changed",
+     "field": "reviewer",
+     "old": "guynmke",
+     "new": "r8udl6a"
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "wm3vpf8",
+     "code": "4.1.2",
+     "name": "Temporary bypass pumping",
+     "kind": "changed",
+     "field": "name",
+     "old": "Bypass pumping setup",
+     "new": "Temporary bypass pumping"
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "n3v7r82",
+     "code": "4.1.3",
+     "name": "Wet well excavation and shoring",
+     "kind": "changed",
+     "field": "dur",
+     "old": "15",
+     "new": "18"
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "n3v7r82",
+     "code": "4.1.3",
+     "name": "Wet well excavation and shoring",
+     "kind": "changed",
+     "field": "plannedFinish",
+     "old": "2027-02-02",
+     "new": "2027-02-05"
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "n3v7r82",
+     "code": "4.1.3",
+     "name": "Wet well excavation and shoring",
+     "kind": "changed",
+     "field": "note",
+     "old": null,
+     "new": "Duration up from 15 to 18 days: the geotechnical report found a high water table."
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "sgmrt6s",
+     "code": "4.1.4",
+     "name": "Concrete works",
+     "kind": "changed",
+     "field": "plannedStart",
+     "old": "2027-02-03",
+     "new": "2027-02-08"
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "sgmrt6s",
+     "code": "4.1.4",
+     "name": "Concrete works",
+     "kind": "changed",
+     "field": "plannedFinish",
+     "old": "2027-03-09",
+     "new": "2027-03-12"
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "0nyib6r",
+     "code": "4.2.1.1",
+     "name": "Pump installation",
+     "kind": "changed",
+     "field": "plannedStart",
+     "old": "2027-03-10",
+     "new": "2027-03-15"
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "0nyib6r",
+     "code": "4.2.1.1",
+     "name": "Pump installation",
+     "kind": "changed",
+     "field": "plannedFinish",
+     "old": "2027-03-23",
+     "new": "2027-03-26"
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "ax89htc",
+     "code": "4.2.1.2",
+     "name": "Piping installation",
+     "kind": "changed",
+     "field": "plannedStart",
+     "old": "2027-03-24",
+     "new": "2027-03-29"
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "ax89htc",
+     "code": "4.2.1.2",
+     "name": "Piping installation",
+     "kind": "changed",
+     "field": "plannedFinish",
+     "old": "2027-04-20",
+     "new": "2027-04-23"
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "fgt2esl",
+     "code": "4.2.2.1",
+     "name": "Electrical installation",
+     "kind": "changed",
+     "field": "plannedStart",
+     "old": "2027-03-10",
+     "new": "2027-03-15"
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "fgt2esl",
+     "code": "4.2.2.1",
+     "name": "Electrical installation",
+     "kind": "changed",
+     "field": "plannedFinish",
+     "old": "2027-04-06",
+     "new": "2027-04-09"
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "s1l43m8",
+     "code": "4.2.2.2",
+     "name": "SCADA panel installation",
+     "kind": "changed",
+     "field": "plannedStart",
+     "old": "2027-04-07",
+     "new": "2027-04-12"
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "s1l43m8",
+     "code": "4.2.2.2",
+     "name": "SCADA panel installation",
+     "kind": "changed",
+     "field": "plannedFinish",
+     "old": "2027-04-16",
+     "new": "2027-04-21"
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "iym3f6l",
+     "code": "5.1.1",
+     "name": "Pre-commissioning checks",
+     "kind": "changed",
+     "field": "plannedStart",
+     "old": "2027-04-21",
+     "new": "2027-04-26"
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "iym3f6l",
+     "code": "5.1.1",
+     "name": "Pre-commissioning checks",
+     "kind": "changed",
+     "field": "plannedFinish",
+     "old": "2027-04-27",
+     "new": "2027-04-30"
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "uaaui8n",
+     "code": "5.1.2",
+     "name": "Pump performance test",
+     "kind": "changed",
+     "field": "plannedStart",
+     "old": "2027-04-28",
+     "new": "2027-05-03"
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "uaaui8n",
+     "code": "5.1.2",
+     "name": "Pump performance test",
+     "kind": "changed",
+     "field": "plannedFinish",
+     "old": "2027-05-04",
+     "new": "2027-05-07"
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "dqnjjzt",
+     "code": "5.1.3",
+     "name": "SCADA integration test",
+     "kind": "changed",
+     "field": "plannedStart",
+     "old": "2027-04-28",
+     "new": "2027-05-03"
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "dqnjjzt",
+     "code": "5.1.3",
+     "name": "SCADA integration test",
+     "kind": "changed",
+     "field": "plannedFinish",
+     "old": "2027-05-04",
+     "new": "2027-05-07"
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "oj6qov3",
+     "code": "5.2.2",
+     "name": "Operator training",
+     "kind": "changed",
+     "field": "plannedStart",
+     "old": "2027-05-05",
+     "new": "2027-05-10"
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "oj6qov3",
+     "code": "5.2.2",
+     "name": "Operator training",
+     "kind": "changed",
+     "field": "plannedFinish",
+     "old": "2027-05-11",
+     "new": "2027-05-14"
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "92ppim7",
+     "code": "5.2.3",
+     "name": "As-built drawings",
+     "kind": "changed",
+     "field": "plannedStart",
+     "old": "2027-04-21",
+     "new": "2027-04-26"
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "92ppim7",
+     "code": "5.2.3",
+     "name": "As-built drawings",
+     "kind": "changed",
+     "field": "plannedFinish",
+     "old": "2027-05-04",
+     "new": "2027-05-07"
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "j7koq19",
+     "code": "5.2.4",
+     "name": "Handover certificate",
+     "kind": "changed",
+     "field": "plannedStart",
+     "old": "2027-05-12",
+     "new": "2027-05-17"
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "j7koq19",
+     "code": "5.2.4",
+     "name": "Handover certificate",
+     "kind": "changed",
+     "field": "plannedFinish",
+     "old": "2027-05-13",
+     "new": "2027-05-18"
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "d5x7yx6",
+     "code": "RPS-C-102",
+     "name": "Contract MCC and switchgear",
+     "kind": "changed",
+     "field": "value",
+     "old": "385,000",
+     "new": "402,500"
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "d5x7yx6",
+     "code": "RPS-C-102",
+     "name": "Contract MCC and switchgear",
+     "kind": "changed",
+     "field": "notes",
+     "old": null,
+     "new": "Change order 1: added a spare feeder section."
+    },
+    {
+     "at": "2026-12-16T14:10:00.000Z",
+     "item": "cp",
+     "code": "",
+     "name": "Critical path",
+     "kind": "changed",
+     "field": "links",
+     "old": "[[\"89fbiov\",\"cmwhrtm\"],[\"89fbiov\",\"2bu8zd0\"],[\"e37icdh\",\"z8cs4jb\"],[\"z8cs4jb\",\"6a4rbhk\"],[\"6a4rbhk\",\"5wiama7\"],[\"5wiama7\",\"6aelve4\"],[\"6aelve4\",\"dfp8g5l\"],[\"dfp8g5l\",\"jm0iyn7\"],[\"jm0iyn7\",\"m9wfczr\"],[\"m9wfczr\",\"wm3vpf8\"],[\"wm3vpf8\",\"n3v7r82\"],[\"n3v7r82\",\"sgmrt6s\"],[\"sgmrt6s\",\"0nyib6r\"],[\"0nyib6r\",\"ax89htc\"],[\"ax89htc\",\"iym3f6l\"],[\"iym3f6l\",\"uaaui8n\"],[\"uaaui8n\",\"j7koq19\"],[\"8827b8f\",\"9s8imnr\"],[\"9s8imnr\",\"i2fwhmm\"],[\"i2fwhmm\",\"6aelve4\"],[\"slw10fh\",\"jvb6sv5\"],[\"jvb6sv5\",\"6aelve4\"],[\"hs0jxg7\",\"aiuftzo\"],[\"aiuftzo\",\"6aelve4\"],[\"8827b8f\",\"f8344he\"],[\"f8344he\",\"65yocoz\"],[\"65yocoz\",\"0nyib6r\"],[\"jvb6sv5\",\"49oqxx7\"],[\"49oqxx7\",\"fgt2esl\"],[\"9s8imnr\",\"y6y2a6b\"],[\"y6y2a6b\",\"ax89htc\"],[\"9s8imnr\",\"culz3eq\"],[\"culz3eq\",\"ax89htc\"],[\"nztb7h7\",\"jd116wa\"],[\"jd116wa\",\"m9wfczr\"],[\"sgmrt6s\",\"fgt2esl\"],[\"fgt2esl\",\"s1l43m8\"],[\"s1l43m8\",\"iym3f6l\"],[\"iym3f6l\",\"dqnjjzt\"],[\"dqnjjzt\",\"oj6qov3\"],[\"oj6qov3\",\"j7koq19\"],[\"65yocoz\",\"wsqmxus\"],[\"wsqmxus\",\"oj6qov3\"],[\"ax89htc\",\"92ppim7\"],[\"92ppim7\",\"j7koq19\"],[\"fgt2esl\",\"92ppim7\"]]",
+     "new": "[[\"89fbiov\",\"cmwhrtm\"],[\"89fbiov\",\"2bu8zd0\"],[\"e37icdh\",\"z8cs4jb\"],[\"z8cs4jb\",\"6a4rbhk\"],[\"6a4rbhk\",\"5wiama7\"],[\"5wiama7\",\"6aelve4\"],[\"6aelve4\",\"dfp8g5l\"],[\"dfp8g5l\",\"jm0iyn7\"],[\"jm0iyn7\",\"m9wfczr\"],[\"m9wfczr\",\"wm3vpf8\"],[\"wm3vpf8\",\"n3v7r82\"],[\"n3v7r82\",\"sgmrt6s\"],[\"sgmrt6s\",\"0nyib6r\"],[\"0nyib6r\",\"ax89htc\"],[\"ax89htc\",\"iym3f6l\"],[\"iym3f6l\",\"uaaui8n\"],[\"uaaui8n\",\"j7koq19\"],[\"8827b8f\",\"9s8imnr\"],[\"9s8imnr\",\"i2fwhmm\"],[\"i2fwhmm\",\"6aelve4\"],[\"slw10fh\",\"jvb6sv5\"],[\"jvb6sv5\",\"6aelve4\"],[\"hs0jxg7\",\"aiuftzo\"],[\"aiuftzo\",\"6aelve4\"],[\"8827b8f\",\"f8344he\"],[\"f8344he\",\"65yocoz\"],[\"65yocoz\",\"0nyib6r\"],[\"jvb6sv5\",\"49oqxx7\"],[\"49oqxx7\",\"fgt2esl\"],[\"9s8imnr\",\"y6y2a6b\"],[\"y6y2a6b\",\"ax89htc\"],[\"9s8imnr\",\"culz3eq\"],[\"culz3eq\",\"ax89htc\"],[\"nztb7h7\",\"jd116wa\"],[\"jd116wa\",\"m9wfczr\"],[\"sgmrt6s\",\"fgt2esl\"],[\"fgt2esl\",\"s1l43m8\"],[\"s1l43m8\",\"iym3f6l\"],[\"iym3f6l\",\"dqnjjzt\"],[\"dqnjjzt\",\"oj6qov3\"],[\"oj6qov3\",\"j7koq19\"],[\"65yocoz\",\"wsqmxus\"],[\"wsqmxus\",\"oj6qov3\"],[\"ax89htc\",\"92ppim7\"],[\"92ppim7\",\"j7koq19\"],[\"fgt2esl\",\"92ppim7\"],[\"jm0iyn7\",\"q6k0e34\"],[\"q6k0e34\",\"fgt2esl\"]]"
+    }
+   ],
+   "people": [
+    {
+     "id": "hilwnce",
+     "name": "Dana Whitfield",
+     "org": "zbxg1qa",
+     "title": "Project Manager",
+     "email": "dana.whitfield@example.com"
+    },
+    {
+     "id": "gy45e9w",
+     "name": "Marcus Oyelaran",
+     "org": "zbxg1qa",
+     "title": "Project Controls Lead",
+     "email": "marcus.oyelaran@example.com",
+     "reportsTo": "hilwnce"
+    },
+    {
+     "id": "p3bbk67",
+     "name": "Priya Raman",
+     "org": "mbs66sl",
+     "title": "Engineering Manager",
+     "email": "priya.raman@example.com",
+     "reportsTo": "hilwnce"
+    },
+    {
+     "id": "guynmke",
+     "name": "Tomasz Kowal",
+     "org": "mbs66sl",
+     "title": "Lead Civil Engineer",
+     "email": "tomasz.kowal@example.com",
+     "reportsTo": "p3bbk67"
+    },
+    {
+     "id": "r8udl6a",
+     "name": "Elena Marsh",
+     "org": "mbs66sl",
+     "title": "Lead Electrical Engineer",
+     "email": "elena.marsh@example.com",
+     "reportsTo": "p3bbk67"
+    },
+    {
+     "id": "xrcakbz",
+     "name": "Jonah Pike",
+     "org": "mbs66sl",
+     "title": "Mechanical Engineer",
+     "email": "jonah.pike@example.com",
+     "reportsTo": "p3bbk67"
+    },
+    {
+     "id": "jwjir87",
+     "name": "Grace Liu",
+     "org": "r8m53pi",
+     "title": "Procurement Lead",
+     "email": "grace.liu@example.com",
+     "reportsTo": "hilwnce"
+    },
+    {
+     "id": "i60insy",
+     "name": "Ivy Chen",
+     "org": "smhy0yx",
+     "title": "Logistics Coordinator",
+     "email": "ivy.chen@example.com",
+     "reportsTo": "jwjir87"
+    },
+    {
+     "id": "xexm8h5",
+     "name": "Ray Delgado",
+     "org": "06ngqud",
+     "title": "Construction Manager",
+     "email": "ray.delgado@example.com",
+     "reportsTo": "hilwnce"
+    },
+    {
+     "id": "fs2hd3u",
+     "name": "Hannah Brooks",
+     "org": "3zkw912",
+     "title": "Commissioning Lead",
+     "email": "hannah.brooks@example.com",
+     "reportsTo": "xexm8h5"
+    },
+    {
+     "id": "kqs4bdk",
+     "name": "Sam Okafor",
+     "org": "f8gxnzq",
+     "title": "Operations Superintendent",
+     "email": "sam.okafor@example.com"
+    }
+   ],
+   "cp": {
+    "start": "2026-09-21",
+    "links": [
+     [
+      "89fbiov",
+      "cmwhrtm"
+     ],
+     [
+      "89fbiov",
+      "2bu8zd0"
+     ],
+     [
+      "e37icdh",
+      "z8cs4jb"
+     ],
+     [
+      "z8cs4jb",
+      "6a4rbhk"
+     ],
+     [
+      "6a4rbhk",
+      "5wiama7"
+     ],
+     [
+      "5wiama7",
+      "6aelve4"
+     ],
+     [
+      "6aelve4",
+      "dfp8g5l"
+     ],
+     [
+      "dfp8g5l",
+      "jm0iyn7"
+     ],
+     [
+      "jm0iyn7",
+      "m9wfczr"
+     ],
+     [
+      "m9wfczr",
+      "wm3vpf8"
+     ],
+     [
+      "wm3vpf8",
+      "n3v7r82"
+     ],
+     [
+      "n3v7r82",
+      "sgmrt6s"
+     ],
+     [
+      "sgmrt6s",
+      "0nyib6r"
+     ],
+     [
+      "0nyib6r",
+      "ax89htc"
+     ],
+     [
+      "ax89htc",
+      "iym3f6l"
+     ],
+     [
+      "iym3f6l",
+      "uaaui8n"
+     ],
+     [
+      "uaaui8n",
+      "j7koq19"
+     ],
+     [
+      "8827b8f",
+      "9s8imnr"
+     ],
+     [
+      "9s8imnr",
+      "i2fwhmm"
+     ],
+     [
+      "i2fwhmm",
+      "6aelve4"
+     ],
+     [
+      "slw10fh",
+      "jvb6sv5"
+     ],
+     [
+      "jvb6sv5",
+      "6aelve4"
+     ],
+     [
+      "hs0jxg7",
+      "aiuftzo"
+     ],
+     [
+      "aiuftzo",
+      "6aelve4"
+     ],
+     [
+      "8827b8f",
+      "f8344he"
+     ],
+     [
+      "f8344he",
+      "65yocoz"
+     ],
+     [
+      "65yocoz",
+      "0nyib6r"
+     ],
+     [
+      "jvb6sv5",
+      "49oqxx7"
+     ],
+     [
+      "49oqxx7",
+      "fgt2esl"
+     ],
+     [
+      "9s8imnr",
+      "y6y2a6b"
+     ],
+     [
+      "y6y2a6b",
+      "ax89htc"
+     ],
+     [
+      "9s8imnr",
+      "culz3eq"
+     ],
+     [
+      "culz3eq",
+      "ax89htc"
+     ],
+     [
+      "nztb7h7",
+      "jd116wa"
+     ],
+     [
+      "jd116wa",
+      "m9wfczr"
+     ],
+     [
+      "sgmrt6s",
+      "fgt2esl"
+     ],
+     [
+      "fgt2esl",
+      "s1l43m8"
+     ],
+     [
+      "s1l43m8",
+      "iym3f6l"
+     ],
+     [
+      "iym3f6l",
+      "dqnjjzt"
+     ],
+     [
+      "dqnjjzt",
+      "oj6qov3"
+     ],
+     [
+      "oj6qov3",
+      "j7koq19"
+     ],
+     [
+      "65yocoz",
+      "wsqmxus"
+     ],
+     [
+      "wsqmxus",
+      "oj6qov3"
+     ],
+     [
+      "ax89htc",
+      "92ppim7"
+     ],
+     [
+      "92ppim7",
+      "j7koq19"
+     ],
+     [
+      "fgt2esl",
+      "92ppim7"
+     ],
+     [
+      "jm0iyn7",
+      "q6k0e34"
+     ],
+     [
+      "q6k0e34",
+      "fgt2esl"
+     ]
+    ]
+   },
+   "contracts": [
+    {
+     "id": "sj2b6az",
+     "number": "RPS-C-101",
+     "name": "Pump supply",
+     "vendor": "Tarrow Pump Works (fictional)",
+     "pm": "jwjir87",
+     "value": "1,240,000",
+     "start": "2026-10-27",
+     "end": "2027-03-20",
+     "status": "Active",
+     "freq": "Monthly",
+     "lastReport": "2026-11-07",
+     "notes": "Monthly report is overdue: chase the vendor.",
+     "wbs": [
+      "8fctlp1"
+     ],
+     "items": [
+      {
+       "id": "c01kyw3",
+       "name": "Certified pump curves",
+       "due": "2026-11-11",
+       "links": [
+        "i2fwhmm"
+       ]
+      },
+      {
+       "id": "xmj85kh",
+       "name": "Pumps delivered to site",
+       "due": "2027-01-29",
+       "links": [
+        "65yocoz"
+       ]
+      },
+      {
+       "id": "fr3gcd3",
+       "name": "Vendor O&M manuals",
+       "due": "2027-01-23",
+       "links": [
+        "wsqmxus"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "d5x7yx6",
+     "number": "RPS-C-102",
+     "name": "MCC and switchgear",
+     "vendor": "Kestrel Switchgear Co. (fictional)",
+     "pm": "r8udl6a",
+     "value": "402,500",
+     "start": "2026-10-15",
+     "end": "2027-01-23",
+     "status": "Active",
+     "freq": "Biweekly",
+     "lastReport": "2026-12-10",
+     "wbs": [
+      "3ztc3pa"
+     ],
+     "items": [
+      {
+       "id": "8s0vwnl",
+       "name": "MCC shop drawings",
+       "due": "2026-11-04",
+       "done": "2026-11-02",
+       "links": [
+        "49oqxx7"
+       ]
+      },
+      {
+       "id": "u0pnitm",
+       "name": "MCC delivered and tested",
+       "due": "2026-12-19",
+       "links": [
+        "49oqxx7"
+       ]
+      }
+     ],
+     "notes": "Change order 1: added a spare feeder section."
+    },
+    {
+     "id": "ru3kx65",
+     "number": "RPS-C-201",
+     "name": "General construction",
+     "vendor": "Millbrook Civil Constructors (fictional)",
+     "pm": "xexm8h5",
+     "value": "4,870,000",
+     "start": "2026-11-29",
+     "end": "2027-06-02",
+     "status": "Active",
+     "freq": "Monthly",
+     "lastReport": "2026-12-13",
+     "wbs": [
+      "vqb84w1"
+     ],
+     "items": [
+      {
+       "id": "5ofqghu",
+       "name": "Construction schedule submittal",
+       "due": "2026-12-14",
+       "done": "2026-12-12",
+       "links": [
+        "cmwhrtm"
+       ]
+      },
+      {
+       "id": "51cw5di",
+       "name": "Wet well concrete complete",
+       "due": "2027-03-09",
+       "links": [
+        "sgmrt6s"
+       ]
+      },
+      {
+       "id": "mi2u02d",
+       "name": "As-built drawings",
+       "due": "2027-05-01",
+       "links": [
+        "92ppim7"
+       ]
+      }
+     ]
+    }
+   ],
+   "handoffs": [
+    {
+     "id": "3xxul0r",
+     "name": "Pump datasheets for the RFQ",
+     "fromOrg": "mbs66sl",
+     "fromPerson": "xrcakbz",
+     "toOrg": "r8m53pi",
+     "toPerson": "jwjir87",
+     "need": "2026-10-09",
+     "links": [
+      "8827b8f"
+     ],
+     "status": "Complete"
+    },
+    {
+     "id": "i490n1f",
+     "name": "Draft control narrative for Operations review",
+     "fromOrg": "mbs66sl",
+     "fromPerson": "r8udl6a",
+     "toOrg": "f8gxnzq",
+     "toPerson": "kqs4bdk",
+     "need": "2026-10-07",
+     "links": [
+      "hs0jxg7"
+     ],
+     "keptOpen": "1"
+    },
+    {
+     "id": "0ezvxcu",
+     "name": "IFC drawings to the contractor",
+     "fromOrg": "mbs66sl",
+     "fromPerson": "p3bbk67",
+     "toOrg": "06ngqud",
+     "toPerson": "xexm8h5",
+     "need": "2026-12-17",
+     "links": [
+      "jm0iyn7"
+     ]
+    },
+    {
+     "id": "5g9z9n5",
+     "name": "Pumps on site for installation",
+     "fromOrg": "smhy0yx",
+     "fromPerson": "i60insy",
+     "toOrg": "06ngqud",
+     "toPerson": "xexm8h5",
+     "need": "2027-02-08",
+     "links": [
+      "65yocoz"
+     ]
+    },
+    {
+     "id": "0eyadij",
+     "name": "Mechanical completion turnover",
+     "fromOrg": "06ngqud",
+     "fromPerson": "xexm8h5",
+     "toOrg": "3zkw912",
+     "toPerson": "fs2hd3u",
+     "need": "2027-04-24",
+     "links": [
+      "0nyib6r",
+      "ax89htc",
+      "fgt2esl",
+      "s1l43m8"
+     ]
+    },
+    {
+     "id": "fvbpu0m",
+     "name": "Trained operators and O&M manuals",
+     "fromOrg": "3zkw912",
+     "fromPerson": "fs2hd3u",
+     "toOrg": "f8gxnzq",
+     "toPerson": "kqs4bdk",
+     "need": "2027-05-26",
+     "links": [
+      "oj6qov3",
+      "wsqmxus"
+     ]
+    }
+   ]
+  }
+ ],
+ "orgs": [
+  {
+   "id": "zbxg1qa",
+   "name": "Project management"
+  },
+  {
+   "id": "mbs66sl",
+   "name": "Engineering"
+  },
+  {
+   "id": "smhy0yx",
+   "name": "Supply chain"
+  },
+  {
+   "id": "r8m53pi",
+   "name": "Procurement"
+  },
+  {
+   "id": "06ngqud",
+   "name": "Construction"
+  },
+  {
+   "id": "3zkw912",
+   "name": "Commissioning"
+  },
+  {
+   "id": "f8gxnzq",
+   "name": "Operations"
+  }
+ ]
+}

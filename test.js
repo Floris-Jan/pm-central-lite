@@ -838,4 +838,8 @@ assert.equal(path.dirname(store.dataFolder('pm-central-lite')), path.dirname(sto
 }
 // Electron's preload defines window.api; a top-level `const/let/var api` in the page is a SyntaxError next to it and leaves the window blank.
 assert(!/^\s*(const|let|var|function)\s+api\b/m.test(require('fs').readFileSync(require('path').join(__dirname, 'index.html'), 'utf8')), 'index.html must not declare a top-level `api`');
+{ // the demo project (samples/demo-project.json) imports cleanly and its planned dates already match the logic
+  const { readFile, validate, applySchedule } = require('./logic.js'), J = readFile(require('fs').readFileSync(require('path').join(__dirname, 'samples', 'demo-project.json'), 'utf8'));
+  assert.deepEqual(validate(J), []); assert.equal(J.systems.length, 1); assert.equal(applySchedule(J.systems[0]), 0, 'demo schedule is current');
+}
 console.log('all tests passed');
