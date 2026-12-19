@@ -23,18 +23,19 @@
 1. [ ] Rules of credit for progress (earned value = budget x credit)
 
 ### Other
-1. [ ] Contracts tab: active contracts, deliverable dates and budgets, the WBS each attaches to, and linking contracts to existing deliverables
+1. [ ] Contracts tab: per-system contracts, contract deliverables with contracted dates, reporting frequency and next report due, links to WBS elements and deliverables (DEV_PLAN_2026-12-19 steps 5-6)
+3. [ ] Overview tab: status summary by milestone/system/Level 2, top 10 not updated, upcoming 30 days (DEV_PLAN_2026-12-19 step 3)
+5. [ ] Critical Path tab: one user-defined path per system from its deliverables; option picked from mockups (DEV_PLAN_2026-12-19 steps 4, 7)
 2. [ ] MCP server so Claude calls app tools (add_element, move, snap_baseline, ...) and reads milestone criteria and the not-updated query. Tool layer and stdio server shipped in v0.9.0 (550b2fe, fix/open-items); milestone criteria not started
 4. [ ] Allow hiding columns in the deliverable table (an attempt on feature/hide-columns stopped before changing anything; not built)
 6. [ ] Performance: redraw only the changed row in the spreadsheet and tree
-7. [x] Export/import state as JSON from inside the app (feature/schema-version, shipped in v0.9.0)
-8. [x] Decide whether the app should migrate an older database when it opens it: it refuses unless PMCL_ALLOW_MIGRATE is set (ERROR_LOG #36, shipped in v0.9.0)
-9. [ ] Ship order: merge fix/review-bugs first, then rebase each feature branch onto the new main before its ship (the feature branches are based on older commits)
 10. [ ] Diagram zoom
 12. [ ] Add new projects at the top level, and log out and log into a different project
-13. [x] Automated tests for baseline approve, reject, undo and history in the Baseline control tab (feature/lazy-tests-baseline-6, test-page.js)
 
 ## Done
+20. [x] Export/import state as JSON from inside the app (feature/schema-version, v0.9.0)
+21. [x] The app refuses to migrate an older database on open unless PMCL_ALLOW_MIGRATE is set (ERROR_LOG #36, v0.9.0)
+22. [x] Automated tests for baseline approve, reject, undo and history (feature/lazy-tests-baseline-6, test-page.js)
 19. [x] Errors #20 (copy folder linked to live) and #24 (startup error after open) fixed; live check follows links (v0.9.0, fix/errors-20-24)
 1. [x] Undo (v0.3.0)
 2. [x] Adding a child keeps the current selection instead of selecting the new child (v0.3.0)
@@ -61,7 +62,7 @@
 3. [ ] Windows package check in the workflow: stamp the version into dist-browser, hash the files, test the unzipped copy in Chrome on Windows (smoke list), and block the ship until it passes on the same hash
 
 ## Needs your input (left open by the lazymode run; answer and I will pick them up)
-1. [ ] Lazymode #11: pre-Electron db import cut from main.js: not done (the cut was never committed; main.js still has the import code)
+1. [x] Lazymode #11: pre-Electron db import cut from main.js (7a357be, on main)
 2. [x] ERROR_LOG #20: reproduced (a copy folder whose pmcl.db links to live) and fixed in v0.9.0 (fix/errors-20-24, 1c4c036).
 3. [ ] ERROR_LOG #24: fixed in v0.9.0 (1c4c036). Still needs your look: start the app on a schema-99 db (PMCL_DATA set to a folder holding one) and confirm the error box shows the message; then it moves to Fixed.
 4. [x] Merge and ship: the lazymode stack and fixes #20 and #24 merged to main and shipped as v0.9.0 (item 18 of Done). Note: branch feature/lazy-migrations-4 refuses dbs older than schema 4 (live is schema 6, checked read-only).
@@ -79,7 +80,7 @@
 16. [ ] Priority 3: Excel export needs a library (ask first, per CLAUDE.md): approve one, or PDF and CSV only?
 17. [ ] Priority 4: budget rollup rules by WBS element and milestone: what is rolled up, and how are gaps handled?
 18. [ ] Priority 5: credit rules for progress: which rules (0/50/100, milestone-based, or other)?
-19. [ ] Contracts tab: fields, and how a contract links to a deliverable?
+19. [x] Contracts tab: answered 2026-12-19 (DEV_PLAN_2026-12-19)
 20. [ ] Future 1: in-app chat: provide an API key source and approve the cost?
 21. [ ] Future 2: embedded terminal: scope and whether it is wanted now?
 
@@ -89,16 +90,15 @@ Ideas from the Dec 2026 review, not yet approved. Sizes: S = small, M = medium.
 1. [ ] [S] Search box across all systems: find a WBS element or deliverable by name or code and jump to it
 2. [ ] [S] Duplicate the selected element or deliverable with its children and fields (Ctrl+D)
 3. [ ] [M] Multi-select for move, delete and milestone tagging (FUTURE_IMPROVEMENTS open item)
-4. [ ] [S] Overdue flag: deliverables whose planned finish has passed and whose status is not Complete
+4. [ ] [S] (in Overview tab, DEV_PLAN step 3) Overdue flag: deliverables whose planned finish has passed and whose status is not Complete
 5. [ ] [S] Status roll-up on each WBS element: count of deliverables by status
-6. [ ] [S] Filter the deliverables by status, manager or preparer, next to the Show filter
+6. [ ] [S] (in Overview tab, DEV_PLAN step 3) Filter the deliverables by status, manager or preparer, next to the Show filter
 7. [ ] [S] Owner workload: deliverables per manager, preparer and reviewer across all systems
 8. [ ] [M] Milestone target date, with a late flag when a tagged deliverable's planned finish is after it
 9. [ ] [S] Data health check panel: validation problems, dangling milestone tags, and leaf WBS elements with no deliverables
-10. [ ] [S] Validate deliverable dates and status values in validate() and `cli.js set` (ERROR_LOG #41)
 11. [ ] [M] Restore a deleted element or deliverable from the last baseline (FUTURE_IMPROVEMENTS soft-delete item)
 12. [ ] [M] Restore a backup from inside the app: list the backups folder and restore one after a confirm
-13. [ ] [S] Back up on quit and every N saves, not only once a day on start
+13. [ ] [S] (DEV_PLAN step 2) Back up on quit and every N saves, not only once a day on start
 14. [ ] [S] Monthly snapshot reminder at app start when no baseline was snapped this month
 15. [ ] [S] Compare any two baselines, or the current state with any baseline, not only the latest (FUTURE_IMPROVEMENTS open item)
 16. [ ] [S] Export the baseline change log as CSV for the monthly report (after baseline change tracking ships)
