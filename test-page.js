@@ -187,11 +187,12 @@ const A = (id, extra = '') => `({dataset:{id:${JSON.stringify(id)}${extra}}, clo
   // ---- Deliverable card ----
   await run('card: Save writes the fields; blank values clear them', async () => {
     const p = await loadPage({ loaded: sample() });
-    p.ev("S.systems[0].people = [{ id: 'pAnn', name: 'Ann' }]; openCard(S.panes[0], S.systems[0].nodes.find(n=>n.id==='d1'))");
-    Object.entries({ cpar: 'w2', cname: 'Spec', c_manager: 'ann', c_plannedStart: '2027-01-05', c_status: 'Complete', cms: 'm2', cnote: ' hi ' }).forEach(([k, v]) => p.setVal(k, v));
+    p.ev("S.systems[0].people = [{ id: 'pAnn', name: 'Ann' }]; S.systems[0].nodes.find(n=>n.id==='d1').status = 'Not started'; resetHist(); openCard(S.panes[0], S.systems[0].nodes.find(n=>n.id==='d1'))");
+    Object.entries({ cpar: 'w2', cname: 'Spec', c_manager: 'ann', c_plannedStart: '2027-01-05', c_status: 'In progress', cms: 'm2', cnote: ' hi ' }).forEach(([k, v]) => p.setVal(k, v));
     p.closeCard('save'); await new Promise(r => setImmediate(r));
     const d = p.state().systems[0].nodes.find(n => n.id === 'd1');
-    assert.equal(d.manager, 'pAnn', 'a typed name links to the person (case ignored)'); assert.equal(d.plannedStart, '2027-01-05'); assert.equal(d.status, 'Complete');
+    assert.equal(d.manager, 'pAnn', 'a typed name links to the person (case ignored)'); assert.equal(d.plannedStart, '2027-01-05'); assert.equal(d.status, 'In progress');
+    assert.equal(d.actualStart, p.ev('localDay()'), 'In progress stamps the actual start');
     assert.equal(d.ms, 'm2'); assert.equal(d.note, 'hi');
     p.ev("openCard(S.panes[0], S.systems[0].nodes.find(n=>n.id==='d1'))");
     Object.entries({ cpar: 'w2', cname: 'Spec', c_manager: '', c_plannedStart: '', c_status: '', cms: '', cnote: '' }).forEach(([k, v]) => p.setVal(k, v));
@@ -199,6 +200,15 @@ const A = (id, extra = '') => `({dataset:{id:${JSON.stringify(id)}${extra}}, clo
     const e = p.state().systems[0].nodes.find(n => n.id === 'd1');
     assert.equal(e.manager, undefined); assert.equal(e.plannedStart, undefined); assert.equal(e.status, undefined); assert.equal(e.ms, undefined);
     assert.equal(e.note, '');
+    p.ev("openCard(S.panes[0], S.systems[0].nodes.find(n=>n.id==='d1'))"); // Complete: actual finish stamped, planned dates locked
+    Object.entries({ c_plannedStart: '2027-02-01', c_status: 'Complete' }).forEach(([k, v]) => p.setVal(k, v));
+    p.closeCard('save'); await new Promise(r => setImmediate(r));
+    const f = p.state().systems[0].nodes.find(n => n.id === 'd1');
+    assert.equal(f.actualFinish, p.ev('localDay()'), 'Complete stamps the actual finish');
+    p.ev("openCard(S.panes[0], S.systems[0].nodes.find(n=>n.id==='d1'))"); // the fake DOM keeps old values: set what the real card would show
+    Object.entries({ c_plannedStart: '2027-03-01', c_actualStart: f.actualStart, c_actualFinish: f.actualFinish }).forEach(([k, v]) => p.setVal(k, v));
+    p.closeCard('save'); await new Promise(r => setImmediate(r));
+    assert.equal(p.state().systems[0].nodes.find(n => n.id === 'd1').plannedStart, '2027-02-01', 'a Complete card does not change its planned dates');
   });
   await run('card: Cancel (Esc without a save) changes nothing', async () => {
     const p = await loadPage({ loaded: sample() });
@@ -634,6 +644,24 @@ const A = (id, extra = '') => `({dataset:{id:${JSON.stringify(id)}${extra}}, clo
     p.ev("remove(S.panes[0], 'd1', true)");
     assert.deepEqual(h().links, ['d2'], 'deleting a deliverable drops its link');
     assert.deepEqual(p.ev('validate(S)'), []);
+  });
+  await run('Critical path: start, durations and links set the planned dates; critical path, links, milestone forecast', async () => {
+    const p = await loadPage({ loaded: sample() });
+    const change = (ds, value) => p.fire('change', { target: { dataset: ds, value, closest: () => ({ dataset: { pane: '0' } }) } });
+    p.ev("S.tab = 'cp'");
+    assert(p.ev('cpHTML(S.panes[0], S.systems[0])').includes('Nothing to draw yet'));
+    change({ cpstart: '' }, '2027-01-04'); change({ k: 'dur', id: 'd2' }, '3'); change({ k: 'dur', id: 'd3' }, '2.7'); change({ cpadd: 'd3' }, 'd2');
+    let n = id => p.state().systems[0].nodes.find(x => x.id === id);
+    assert.deepEqual([n('d2').plannedStart, n('d2').plannedFinish, n('d3').dur, n('d3').plannedStart, n('d3').plannedFinish], ['2027-01-04', '2027-01-06', '2', '2027-01-07', '2027-01-08']);
+    assert.deepEqual(p.state().systems[0].cp, { start: '2027-01-04', links: [['d2', 'd3']] });
+    const h = p.ev('cpHTML(S.panes[0], S.systems[0])');
+    assert(h.includes('<svg') && h.includes('0 · critical') && h.includes('finishes 2027-01-08'), 'chart and critical rows');
+    assert(/data-k="plannedStart" data-id="d2"[^>]*disabled/.test(p.ev("S.tab = 'del'; delHTML(S.panes[0], S.systems[0])")), 'sheet: planned dates read-only with a duration');
+    change({ msTarget: 'm2' }, '2027-01-05');
+    assert(p.ev('msHTML()').includes('3 days late'), 'milestone forecast against its target');
+    p.ev(`S.tab = 'cp'; run('cpdel', {dataset:{l:'d2>d3'}, closest:()=>({dataset:{pane:'0'}})})`);
+    assert.deepEqual(p.state().systems[0].cp.links, []);
+    assert.equal(n('d3').plannedStart, '2027-01-04', 'without its predecessor it starts at the project start');
   });
   await run('first change after an outside reload can be undone (#26)', async () => {
     const p = await loadPage({ loaded: sample() });
