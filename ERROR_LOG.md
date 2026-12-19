@@ -66,7 +66,7 @@ Found by code review. Severity: High = loses data or breaks a feature, Med = wro
 
 | # | Sev | Issue | Status |
 |---|-----|-------|--------|
-| 24 | Med | Startup refusal or error gave no window and no message. | Fixed on release/0.7.0 (fix/data, startup in try with a message and quit). Also fixed on `fix/errors-20-24` (`1c4c036`): the stored-state read after open is inside the try. Refusal dialog checked by starting the app on a schema-99 db; the visual check is pending. |
+| 24 | Med | Startup refusal or error gave no window and no message. | Fixed on release/0.7.0 (fix/data, startup in try with a message and quit). Also fixed on `fix/errors-20-24` (`1c4c036`, shipped in v0.9.0): the stored-state read after open is inside the try. The error path was run on a schema-99 db (the dialog could not be read from here); the visual check is still pending. |
 
 ## Won't fix (for now)
 

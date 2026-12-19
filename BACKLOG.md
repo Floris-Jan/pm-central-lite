@@ -32,6 +32,7 @@
 13. [x] Automated tests for baseline approve, reject, undo and history in the Baseline control tab (feature/lazy-tests-baseline-6, test-page.js)
 
 ## Done
+19. [x] Errors #20 (copy folder linked to live) and #24 (startup error after open) fixed; live check follows links (v0.9.0, fix/errors-20-24)
 1. [x] Undo (v0.3.0)
 2. [x] Adding a child keeps the current selection instead of selecting the new child (v0.3.0)
 3. [x] Show multiple systems stacked on top of each other in one diagram view (v0.3.0)
@@ -49,7 +50,7 @@
 15. [x] Save only the rows that changed (merged to main f8afc84, not shipped; ERROR_LOG #31)
 16. [x] MCP tool layer: list, read, add, rename, move and snap_baseline, with the guarded write path (merged to main 550b2fe, not shipped)
 17. [x] MCP stdio server with a live-folder guard, and cli.js set recomputes the pending change log (fix/open-items, not merged; ERROR_LOG #58)
-18. [x] Lazymode cleanup, branches stacked in this order, none merged: docs/lazymode-review (1b4bdaf), feature/lazy-cleanup-1 (e541f1d: one write path, dataFolder, dlg), feature/lazy-guard-2 (58d26ea: commitGuarded, logic.why), feature/lazy-tests-3 (24b57ac: known-bugs harness removed, saveFromPage), feature/lazy-migrations-4 (6ea0a4d: schemas 1-3 and the blob refused, one DDL), feature/lazy-ui-5 (c66e68b: one column list, statuses from logic.js), feature/lazy-tests-baseline-6 (99cef7b, baseline tests). Not shipped.
+18. [x] Lazymode cleanup (merged and shipped in v0.9.0), branches stacked in this order: docs/lazymode-review (1b4bdaf), feature/lazy-cleanup-1 (e541f1d: one write path, dataFolder, dlg), feature/lazy-guard-2 (58d26ea: commitGuarded, logic.why), feature/lazy-tests-3 (24b57ac: known-bugs harness removed, saveFromPage), feature/lazy-migrations-4 (6ea0a4d: schemas 1-3 and the blob refused, one DDL), feature/lazy-ui-5 (c66e68b: one column list, statuses from logic.js), feature/lazy-tests-baseline-6 (99cef7b, baseline tests). Not shipped.
 
 ## Future / open
 1. [ ] In-app chat panel (app calls the Claude API; needs an API key, billed per token)
@@ -58,9 +59,9 @@
 
 ## Needs your input (left open by the lazymode run; answer and I will pick them up)
 1. [x] Lazymode #11: pre-Electron db import cut from main.js (feature/lazy-cut-import-7, not merged).
-2. [ ] ERROR_LOG #20: close as partly fixed, or reproduce a dev launch with PMCL_DATA set to a copy and check the live db is untouched?
-3. [ ] ERROR_LOG #24: start the app once (npm start, dev data) and confirm a startup error shows a window and message; then it moves to Fixed.
-4. [ ] Merge and ship: seven branches stacked on docs/lazymode-review, none merged (list in item 18 of Done). Say "merge" after you have run the dev builds; "ship" only after that. Note: branch feature/lazy-migrations-4 refuses dbs older than schema 4 (live is schema 6, checked read-only).
+2. [x] ERROR_LOG #20: reproduced (a copy folder whose pmcl.db links to live) and fixed in v0.9.0 (fix/errors-20-24, 1c4c036).
+3. [ ] ERROR_LOG #24: fixed in v0.9.0 (1c4c036). Still needs your look: start the app on a schema-99 db (PMCL_DATA set to a folder holding one) and confirm the error box shows the message; then it moves to Fixed.
+4. [x] Merge and ship: the lazymode stack and fixes #20 and #24 merged to main and shipped as v0.9.0 (item 18 of Done). Note: branch feature/lazy-migrations-4 refuses dbs older than schema 4 (live is schema 6, checked read-only).
 5. [ ] Lazymode #15 (deferred): keep the file-migration runner in logic.js with zero migrations, or cut it to a refuse-if-newer check?
 6. [ ] Other 2: what must the MCP report for milestone criteria, and what is the "not updated" query?
 7. [ ] Other 4: hide columns: per pane, or for the whole app? Which columns?
