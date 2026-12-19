@@ -1349,7 +1349,7 @@ async function importProject() {
   S.systems ||= [];
   if (!S.systems.length) S.systems.push(newSys('System 1'));
   if (!S.panes?.length) S.panes = [{}]; // #28
-  if (!['ov', 'wbs', 'base', 'del', 'ms', 'ct', 'rs', 'if'].includes(S.tab)) S.tab = 'wbs';
+  if (!['ov', 'wbs', 'base', 'del', 'ms', 'ct', 'rs', 'if', 'cp'].includes(S.tab)) S.tab = 'wbs'; // every tab in the header
   S.panes.forEach(p => { p.edit = null; p.collapsed ||= {}; p.view ||= 'tree'; p.sys ||= S.systems[0].id; });
   const bad = validate(S);
   if (bad.length) alert('Problems in the saved data (nothing was changed):\n' + bad.slice(0, 8).join('\n'));
