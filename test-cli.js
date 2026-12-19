@@ -191,6 +191,20 @@ const S = () => ({
     assert.equal(schemaOf(file), '6');
     fs.rmSync(h, { recursive: true, force: true });
   });
+  await run('a copy folder whose pmcl.db links to the live db is refused, and the live db is unchanged (#20)', async () => {
+    if (process.platform === 'win32') return;
+    const h = home(), live = liveOf(h), file = path.join(live, 'pmcl.db');
+    oldDb(file);
+    const before = fs.readFileSync(file);
+    const copy = tmp();
+    fs.symlinkSync(file, path.join(copy, 'pmcl.db'));
+    const r = runCli(['get'], withEnv({ HOME: h, PMCL_DATA: copy }));
+    assert.notEqual(r.status, 0, 'refused');
+    assert(/Migrations run from the live folder/.test(r.stderr), r.stderr);
+    assert.deepEqual(fs.readFileSync(file), before, 'the live db is unchanged');
+    assert(!fs.existsSync(path.join(copy, 'backups')), 'no backup in the copy folder');
+    fs.rmSync(h, { recursive: true, force: true }); fs.rmSync(copy, { recursive: true, force: true });
+  });
   await run('a dev copy (PMCL_DATA set to another folder) still migrates (#36)', async () => {
     const dir = tmp(); oldDb(path.join(dir, 'pmcl.db'));
     assert.equal(runCli(['get'], withEnv({ PMCL_DATA: dir })).status, 0);

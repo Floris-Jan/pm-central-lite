@@ -7,7 +7,8 @@ const liveFolder = store.dataFolder('pm-central-lite');
 const file = process.env.PMCL_DATA ? path.join(process.env.PMCL_DATA, 'pmcl.db') : path.join(liveFolder, 'pmcl.db');
 // Live data is migrated only on request (PMCL_ALLOW_MIGRATE=1). A dev copy (PMCL_DATA set to another folder) migrates freely.
 // PMCL_DATA pointed at the live folder is live data too, so it is not migrated without the flag (#36).
-const pointsAtLive = !!process.env.PMCL_DATA && path.resolve(process.env.PMCL_DATA) === path.resolve(liveFolder);
+// Compares the database file, not the folder: a copy folder whose pmcl.db links to live data is live data (#20).
+const pointsAtLive = !!process.env.PMCL_DATA && store.sameFile(file, path.join(liveFolder, 'pmcl.db'));
 const allowMigrate = !!process.env.PMCL_ALLOW_MIGRATE || (!!process.env.PMCL_DATA && !pointsAtLive);
 let db;
 try { db = store.open(file, { allowMigrate }); }

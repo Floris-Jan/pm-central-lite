@@ -9,10 +9,20 @@
 // rev n = the changes that baseline n approved. Each entry: at, item (node id), code, name, kind, field, old, new.
 // Change log (schema 6): one row per change. rev 0 = the pending changes of a system (since its last baseline);
 // rev n = the changes that baseline n approved. Each entry: at, item (node id), code, name, kind, field, old, new.
-const { DatabaseSync } = require('node:sqlite'), { createHash } = require('node:crypto'), path = require('path'), os = require('os');
+const { DatabaseSync } = require('node:sqlite'), { createHash } = require('node:crypto'), path = require('path'), os = require('os'), fs = require('fs');
 const { validate, changesOf, pendingOf, stampChanged } = require('./logic.js'), backup = require('./backup.js');
 // The data folder for a db name: 'pm-central-lite' (live) or 'pm-central-lite-dev' (dev). Used by cli.js and mcp-tools.js. main.js uses Electron's appData.
 const dataFolder = name => path.join({ darwin: path.join(os.homedir(), 'Library/Application Support'), win32: process.env.APPDATA }[process.platform] || path.join(os.homedir(), '.config'), name);
+// The real location of a file: its folder and the file itself with links followed (missing parts stay as written).
+// ponytail: realpath only resolves links that exist now; a link made later is not seen.
+const canonical = p => {
+  const abs = path.resolve(p), dir = path.dirname(abs);
+  let d = dir; try { d = fs.realpathSync(dir); } catch {}
+  const f = path.join(d, path.basename(abs));
+  try { return fs.realpathSync(f); } catch { return f; }
+};
+// True when a and b are the same file. The live guard (#20) uses this: a copy folder whose pmcl.db links to live data is live data.
+const sameFile = (a, b) => canonical(a) === canonical(b);
 const SCHEMA = '6', TABLES = ['meta', 'systems', 'nodes', 'baselines', 'baseline_nodes', 'changes'];
 
 // Current layout (schema 6), used for a new database and by migrateV5 (create-if-not-exists: only the new table is added on an older db).
@@ -207,4 +217,4 @@ function saveFromPage(db, json, base) {
   return { ok, json: storedText(db) };
 }
 
-module.exports = { open, load, save, saveIf, commitGuarded, GuardError, saveFromPage, storedText, revision, fingerprint, dataFolder };
+module.exports = { open, load, save, saveIf, commitGuarded, GuardError, saveFromPage, storedText, revision, fingerprint, dataFolder, sameFile };

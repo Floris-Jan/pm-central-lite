@@ -351,6 +351,18 @@ fs.rmSync(dir, { recursive: true, force: true });
 // store.dataFolder: live and dev folders are siblings under one app-data base (cli.js and mcp-tools.js use it)
 assert.equal(path.basename(store.dataFolder('pm-central-lite')), 'pm-central-lite');
 assert.equal(path.dirname(store.dataFolder('pm-central-lite')), path.dirname(store.dataFolder('pm-central-lite-dev')), 'live and dev share a base folder');
+// store.sameFile (#20): a link to the same file, or a folder reached through a link, is the same file; a different file is not
+{
+  const sd = fs.mkdtempSync(path.join(os.tmpdir(), 'pmcl-same-'));
+  const real = path.join(sd, 'real.db'); fs.writeFileSync(real, 'x');
+  fs.mkdirSync(path.join(sd, 'copy')); fs.symlinkSync(real, path.join(sd, 'copy', 'pmcl.db'));
+  fs.symlinkSync(sd, path.join(sd, 'linkdir'));
+  assert(store.sameFile(path.join(sd, 'copy', 'pmcl.db'), real), 'a copy whose db links to the file is the same file');
+  assert(store.sameFile(path.join(sd, 'linkdir', 'real.db'), real), 'a folder reached through a link is the same folder');
+  assert(!store.sameFile(path.join(sd, 'other.db'), real), 'a different file is not the same');
+  assert(!store.sameFile(path.join(sd, 'nofolder', 'x.db'), real), 'a path that does not exist is not the same');
+  fs.rmSync(sd, { recursive: true, force: true });
+}
 // logic.why(): the reason ok() is built on (the MCP shows it); ok() is exactly why() === null
 {
   const base = [N('a', '', 'w'), N('a1', 'a', 'w'), N('d1', 'a', 'd')];
