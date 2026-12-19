@@ -676,6 +676,14 @@ const A = (id, extra = '') => `({dataset:{id:${JSON.stringify(id)}${extra}}, clo
     await p.ev('importProject()');
     assert.deepEqual(p.host.alerts, [], 'no validation problems'); assert.equal(p.state().systems[0].people[0].org, 'o1');
   });
+  await run('startup keeps every tab, the Critical path tab included', async () => {
+    for (const tab of ['ov', 'wbs', 'base', 'del', 'ms', 'ct', 'rs', 'if', 'cp']) {
+      const p = await loadPage({ loaded: JSON.stringify({ ...JSON.parse(sample()), tab }) });
+      assert.equal(p.state().tab, tab);
+    }
+    const html = require('fs').readFileSync(require('path').join(__dirname, 'index.html'), 'utf8'), m = html.match(/\[('[a-z]+',? ?)+\]\.includes\(S\.tab\)/)[0];
+    for (const v of html.matchAll(/data-act="tab" data-v="([a-z]+)"/g)) assert(m.includes(`'${v[1]}'`), `startup list lacks tab ${v[1]}`);
+  });
   await run('first change after an outside reload can be undone (#26)', async () => {
     const p = await loadPage({ loaded: sample() });
     p.host.reload(sample());
