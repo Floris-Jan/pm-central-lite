@@ -4,6 +4,7 @@
 
 ### Priority 0: Windows (end goal)
 1. [ ] Windows: run the app on Windows (ci/windows-build), measure startup, save and redraw on a large system against Mac, and fix what is slower
+2. [ ] bench.js: run `npm run bench` on Mac and Windows and compare (feature/bench)
 
 ### Priority 1: baseline change tracking
 1. [ ] Performance: store baselines as changes from the previous baseline, not full copies
