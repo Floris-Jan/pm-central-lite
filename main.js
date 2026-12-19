@@ -11,12 +11,11 @@ app.setPath('userData', process.env.PMCL_DATA || (app.isPackaged ? live : dev));
 const onLive = path.resolve(app.getPath('userData')) === path.resolve(live);
 const allowMigrate = !!process.env.PMCL_ALLOW_MIGRATE || (!app.isPackaged && !onLive);
 app.whenReady().then(() => {
-  const file = path.join(app.getPath('userData'), 'pmcl.db'), old = path.join(__dirname, 'pmcl.db');
+  const file = path.join(app.getPath('userData'), 'pmcl.db');
   let db;
   try { // startup: any failure here is shown, not thrown (#24)
     if (!app.isPackaged && !process.env.PMCL_DATA && !fs.existsSync(file) && fs.existsSync(path.join(live, 'pmcl.db')))
       fs.copyFileSync(path.join(live, 'pmcl.db'), file); // first dev run: copy live data, then never write to it
-    if (!fs.existsSync(file) && fs.existsSync(old)) fs.copyFileSync(old, file); // one-time import of the pre-Electron db
     backup(file, 'daily');
     db = store.open(file, { allowMigrate });
   } catch (e) {

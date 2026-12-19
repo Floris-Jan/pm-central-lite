@@ -56,7 +56,7 @@
 2. [ ] Embedded terminal pane running Claude Code inside the app window
 
 ## Needs your input (left open by the lazymode run; answer and I will pick them up)
-1. [ ] Lazymode #11: cut the pre-Electron db import (main.js `old` path)? No such file on this machine; recommended: yes.
+1. [x] Lazymode #11: pre-Electron db import cut from main.js (feature/lazy-cut-import-7, not merged).
 2. [ ] ERROR_LOG #20: close as partly fixed, or reproduce a dev launch with PMCL_DATA set to a copy and check the live db is untouched?
 3. [ ] ERROR_LOG #24: start the app once (npm start, dev data) and confirm a startup error shows a window and message; then it moves to Fixed.
 4. [ ] Merge and ship: seven branches stacked on docs/lazymode-review, none merged (list in item 18 of Done). Say "merge" after you have run the dev builds; "ship" only after that. Note: branch feature/lazy-migrations-4 refuses dbs older than schema 4 (live is schema 6, checked read-only).
