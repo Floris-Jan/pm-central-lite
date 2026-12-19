@@ -303,8 +303,8 @@ function ovCounts(items, by = 'count') {
   }
   return [...rows.entries()].map(([label, r]) => r || { label, counts: Object.fromEntries(STATUS_BUCKETS.map(b => [b, 0])), total: 0 });
 }
-// The open deliverables updated longest ago (never stamped counts as oldest)
-const ovStale = (items, n = 10) => items.filter(x => x.n.status !== 'Complete').sort((a, b) => (a.n.updated || '').localeCompare(b.n.updated || '')).slice(0, n);
+// The open deliverables updated longest ago. Never stamped goes after the dated ones (its age is unknown, so it is not a concern by itself).
+const ovStale = (items, n = 10) => items.filter(x => x.n.status !== 'Complete').sort((a, b) => { const x = a.n.updated || '~', y = b.n.updated || '~'; return x < y ? -1 : x > y ? 1 : 0; }).slice(0, n); // plain compare: '~' sorts after any date
 // Due within `days` (and overdue): open WBS deliverables by planned finish. Sorted by date, so overdue items come first.
 const ovUpcoming = (items, today, days = 30) => {
   const end = addDays(today, days);
@@ -342,13 +342,30 @@ function ovContractUpcoming(S, f, today, days = 30) {
       for (const it of c.items || []) {
         if (!it.due || it.done || it.due > end) continue;
         const after = contractAfterWbs(it, byId);
-        out.push({ type: 'contract', date: it.due, overdue: it.due < today, label: `${cn}: ${it.name || '(unnamed)'}`, sys: s, flag: after.length > 0,
+        out.push({ type: 'contract', cid: c.id, iid: it.id, date: it.due, overdue: it.due < today, label: `${cn}: ${it.name || '(unnamed)'}`, sys: s, flag: after.length > 0,
           detail: after.length ? `Contract date after WBS finish: ${after.map(n => `${I.code[n.id]} (${n.plannedFinish})`).join(', ')}` : `PM ${c.pm || '—'}` });
       }
       const r = nextReport(c);
-      if (r && r <= end) out.push({ type: 'report', date: r, overdue: r < today, label: `${cn}: ${c.freq} report`, sys: s, detail: `PM ${c.pm || '—'}` });
+      if (r && r <= end) out.push({ type: 'report', cid: c.id, date: r, overdue: r < today, label: `${cn}: ${c.freq} report`, sys: s, detail: `PM ${c.pm || '—'}` });
     }
   }
   return out;
 }
-if (typeof module !== 'undefined') module.exports = { info, dfs, collapseIds, ok, why, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges, FILE_SCHEMA, readFile, writeFile, exportText, countsOf, lastChangeAt, extraChanges, extrasOf, pruneLinks, FREQS, CONTRACT_STATUSES, nextReport, contractAfterWbs, ovContractUpcoming, localDay, addDays, isOverdue, STATUS_BUCKETS, ovItems, ovCounts, ovStale, ovUpcoming };
+// ---- Overview alerts: red = act, yellow = watch ----
+// Due dates: red when past, yellow within 7 days. Age since the last update: red at 60+ days, yellow at 30-59, null when never stamped.
+const dueLv = (date, today) => (!date ? '' : date < today ? 'r' : date <= addDays(today, 7) ? 'y' : '');
+const daysSince = (stamp, now = Date.now()) => (stamp ? Math.floor((now - Date.parse(stamp)) / 864e5) : null);
+const ageLv = days => (days === null ? '' : days >= 60 ? 'r' : days >= 30 ? 'y' : '');
+// Red and yellow counts per Overview box. items = ovItems(...), con = ovContractUpcoming(...). A contract item is also yellow when its
+// contracted date is after a linked WBS finish. Stale counts every open deliverable in the filters, not only the top 10.
+function ovAlerts(items, con, today, now = Date.now()) {
+  const n = (list, f, l) => list.filter(x => f(x) === l).length;
+  const wbs = ovUpcoming(items, today), open = items.filter(x => x.n.status !== 'Complete'), cl = e => dueLv(e.date, today) || (e.flag ? 'y' : '');
+  return {
+    wbs: [n(wbs, e => dueLv(e.date, today), 'r'), n(wbs, e => dueLv(e.date, today), 'y')],
+    con: [n(con, cl, 'r'), n(con, cl, 'y')],
+    stale: [n(open, x => ageLv(daysSince(x.n.updated, now)), 'r'), n(open, x => ageLv(daysSince(x.n.updated, now)), 'y')],
+    scope: [0, items.filter(x => x.n.status === 'On hold' || !x.n.status).length],
+  };
+}
+if (typeof module !== 'undefined') module.exports = { info, dfs, collapseIds, ok, why, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges, FILE_SCHEMA, readFile, writeFile, exportText, countsOf, lastChangeAt, extraChanges, extrasOf, pruneLinks, FREQS, CONTRACT_STATUSES, nextReport, contractAfterWbs, ovContractUpcoming, localDay, addDays, isOverdue, STATUS_BUCKETS, ovItems, ovCounts, ovStale, ovUpcoming, dueLv, daysSince, ageLv, ovAlerts };
