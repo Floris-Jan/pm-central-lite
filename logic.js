@@ -210,6 +210,7 @@ function validate(S) {
       else { checkNodes(`${s.name}, baseline ${b.rev}`, b.nodes, msIds, bad, false); checkExtras(`${s.name}, baseline ${b.rev}`, b, b.nodes, bad); }
     }
   }
+  checkPeople(S, bad);
   return bad;
 }
 // cli.js set: a system or baseline whose file has no `changes` list keeps what is stored (approved changes match by rev);
@@ -343,10 +344,10 @@ function ovContractUpcoming(S, f, today, days = 30) {
         if (!it.due || it.done || it.due > end) continue;
         const after = contractAfterWbs(it, byId);
         out.push({ type: 'contract', cid: c.id, iid: it.id, date: it.due, overdue: it.due < today, label: `${cn}: ${it.name || '(unnamed)'}`, sys: s, flag: after.length > 0,
-          detail: after.length ? `Contract date after WBS finish: ${after.map(n => `${I.code[n.id]} (${n.plannedFinish})`).join(', ')}` : `PM ${c.pm || '—'}` });
+          detail: after.length ? `Contract date after WBS finish: ${after.map(n => `${I.code[n.id]} (${n.plannedFinish})`).join(', ')}` : `PM ${personName(s, c.pm) || '—'}` });
       }
       const r = nextReport(c);
-      if (r && r <= end) out.push({ type: 'report', cid: c.id, date: r, overdue: r < today, label: `${cn}: ${c.freq} report`, sys: s, detail: `PM ${c.pm || '—'}` });
+      if (r && r <= end) out.push({ type: 'report', cid: c.id, date: r, overdue: r < today, label: `${cn}: ${c.freq} report`, sys: s, detail: `PM ${personName(s, c.pm) || '—'}` });
     }
   }
   return out;
@@ -365,7 +366,68 @@ function ovAlerts(items, con, today, now = Date.now()) {
     wbs: [n(wbs, e => dueLv(e.date, today), 'r'), n(wbs, e => dueLv(e.date, today), 'y')],
     con: [n(con, cl, 'r'), n(con, cl, 'y')],
     stale: [n(open, x => ageLv(daysSince(x.n.updated, now)), 'r'), n(open, x => ageLv(daysSince(x.n.updated, now)), 'y')],
-    scope: [0, items.filter(x => x.n.status === 'On hold' || !x.n.status).length],
+    scope: [items.filter(x => roleClash(x.n)).length, items.filter(x => x.n.status === 'On hold' || !x.n.status).length],
   };
 }
-if (typeof module !== 'undefined') module.exports = { info, dfs, collapseIds, ok, why, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges, FILE_SCHEMA, readFile, writeFile, exportText, countsOf, lastChangeAt, extraChanges, extrasOf, pruneLinks, FREQS, CONTRACT_STATUSES, nextReport, contractAfterWbs, ovContractUpcoming, localDay, addDays, isOverdue, STATUS_BUCKETS, ovItems, ovCounts, ovStale, ovUpcoming, dueLv, daysSince, ageLv, ovAlerts };
+// ---- Resource pool (schema 7): people per system (systems[].people), organizations shared by all systems (S.orgs). ----
+// Person fields hold a person id: deliverable manager, preparer, reviewer, approver; WBS element CAM (node keys below); contract pm.
+// A value that is no person id (typed before the pool, or by cli.js) still shows as text.
+const PERSON_KEYS = ['manager', 'preparer', 'reviewer', 'approver', 'cam'], SIGN_KEYS = ['preparer', 'reviewer', 'approver'];
+const DEFAULT_ORGS = ['Engineering', 'Supply chain', 'Procurement', 'Construction'];
+const personName = (s, v) => (v ? (s?.people || []).find(p => p.id === v)?.name ?? v : '');
+// Preparer, reviewer and approver must be three different people (decided 2026-12-19: allowed, but flagged red)
+const roleClash = n => { const v = SIGN_KEYS.map(k => n[k]).filter(Boolean); return new Set(v).size < v.length; };
+// Every place a person is named in a system's current data, by role
+function personItems(s, pid) {
+  const I = info(s.nodes), out = [];
+  for (const n of dfs(I)) for (const k of PERSON_KEYS) if (n[k] === pid) out.push({ kind: 'node', id: n.id, role: k, label: `${I.code[n.id]} ${n.name}` });
+  for (const c of s.contracts || []) if (c.pm === pid) out.push({ kind: 'contract', id: c.id, role: 'pm', label: [c.number, c.name].filter(Boolean).join(' ') || '(unnamed contract)' });
+  return out;
+}
+// Moves the given items (default: all) from one person to another; to = '' clears the field
+function reassign(s, from, to, items = personItems(s, from)) {
+  for (const it of items) {
+    const o = it.kind === 'node' ? s.nodes.find(n => n.id === it.id) : (s.contracts || []).find(c => c.id === it.id);
+    if (!o || o[it.role] !== from) continue;
+    if (to) o[it.role] = to; else delete o[it.role];
+  }
+}
+// Typed names -> people (the schema-7 migration): each distinct name in a system's person fields, current and baselines, becomes a person
+// of that system (imported: '1', organization, title and email blank) and the fields hold its id. Organizations start with DEFAULT_ORGS.
+function namesToPeople(S, mkId) {
+  S.orgs ??= DEFAULT_ORGS.map(name => ({ id: mkId(), name }));
+  for (const s of S.systems) {
+    s.people ??= [];
+    const ids = new Set(s.people.map(p => p.id)), byName = new Map(s.people.map(p => [p.name.toLowerCase(), p.id]));
+    const fix = (o, k) => {
+      const v = typeof o[k] === 'string' ? o[k].trim() : '';
+      if (!v || ids.has(v)) return;
+      let id = byName.get(v.toLowerCase());
+      if (!id) { id = mkId(); s.people.push({ id, name: v, imported: '1' }); byName.set(v.toLowerCase(), id); ids.add(id); }
+      o[k] = id;
+    };
+    const fixAll = (nodes, contracts) => { for (const n of nodes) PERSON_KEYS.forEach(k => fix(n, k)); for (const c of contracts || []) fix(c, 'pm'); };
+    fixAll(s.nodes, s.contracts);
+    for (const b of s.baselines || []) fixAll(b.nodes, b.contracts);
+  }
+  return S;
+}
+// People and organizations: ids, text fields, organization and reports-to must exist
+function checkPeople(S, bad) {
+  if (S.orgs !== undefined && (!Array.isArray(S.orgs) || S.orgs.some(o => !o || typeof o.id !== 'string' || typeof o.name !== 'string'))) bad.push('organizations: each needs an id and a name');
+  const orgIds = new Set((Array.isArray(S.orgs) ? S.orgs : []).map(o => o && o.id));
+  for (const s of S.systems) {
+    if (!s || s.people === undefined) continue;
+    if (!Array.isArray(s.people)) { bad.push(`${s.name}: people is not a list`); continue; }
+    const ids = new Set();
+    for (const p of s.people) {
+      if (!p || typeof p.id !== 'string' || !p.id || typeof p.name !== 'string' || !p.name.trim()) { bad.push(`${s.name}: a person has no id or name`); continue; }
+      if (ids.has(p.id)) bad.push(`${s.name}: duplicate person id ${p.id}`);
+      ids.add(p.id);
+      for (const k of ['org', 'title', 'email', 'reportsTo', 'left', 'imported']) if (p[k] !== undefined && typeof p[k] !== 'string') bad.push(`${s.name}: "${p.name}" ${k} is not text`);
+      if (p.org && !orgIds.has(p.org)) bad.push(`${s.name}: "${p.name}" is in an organization that does not exist (${p.org})`);
+    }
+    for (const p of s.people) if (p && p.reportsTo && !ids.has(p.reportsTo)) bad.push(`${s.name}: "${p.name}" reports to a person who does not exist (${p.reportsTo})`);
+  }
+}
+if (typeof module !== 'undefined') module.exports = { info, dfs, collapseIds, ok, why, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges, FILE_SCHEMA, readFile, writeFile, exportText, countsOf, lastChangeAt, extraChanges, extrasOf, pruneLinks, FREQS, CONTRACT_STATUSES, nextReport, contractAfterWbs, ovContractUpcoming, localDay, addDays, isOverdue, STATUS_BUCKETS, ovItems, ovCounts, ovStale, ovUpcoming, dueLv, daysSince, ageLv, ovAlerts, PERSON_KEYS, SIGN_KEYS, DEFAULT_ORGS, personName, roleClash, personItems, reassign, namesToPeople, checkPeople };
