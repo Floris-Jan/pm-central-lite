@@ -813,7 +813,10 @@ async function importProject() {
   if (bad.length) alert('Problems in the saved data (nothing was changed):\n' + bad.slice(0, 8).join('\n'));
   S.panes.forEach(p => p._seen = null);
   refreshChanges(); track();
-  if (!bad.length) save(); // with problems the data stays as loaded: nothing is written back (#27)
+  // Save only when startup changed the data (added System 1, re-worked the change log); opening the app writes nothing otherwise (#61).
+  // With problems the data stays as loaded: nothing is written back (#27). Pane defaults are saved with the next data change.
+  const L = JSON.parse(loaded || 'null');
+  if (!bad.length && snap() !== JSON.stringify([L?.systems, L?.milestones])) save();
   render();
   io.onReload(j => { // outside edit (Claude or the command-line tool): refresh data, keep UI state
     reloads++;
