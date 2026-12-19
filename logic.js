@@ -87,6 +87,7 @@ function recsOf(x) {
     for (const it of items || []) { const { id: iid, ...g } = it; out.push({ id: iid, code: c.number || '', name: `Contract deliverable ${it.name || ''}`.trim(), f: g }); }
   }
   if (x.cp && ((x.cp.links || []).length || (x.cp.crit || []).length)) out.push({ id: 'cp', code: '', name: 'Critical path', f: x.cp });
+  for (const h of x.handoffs || []) { const { id, ...f } = h; out.push({ id, code: '', name: `Interface ${h.name || ''}`.trim(), f }); }
   return out;
 }
 function extraChanges(a, b) {
@@ -140,6 +141,7 @@ function checkNodes(label, nodes, msIds, bad, current) {
 // Contracts (schema 7). Text fields, real dates, listed frequency and status, and links to items of the same list of nodes
 // (a system's WBS, or the baseline's own copy). The page drops links to an item it deletes, so a dangling link here is an outside edit.
 const FREQS = ['Weekly', 'Biweekly', 'Monthly', 'Quarterly', 'Annually', 'As required'], CONTRACT_STATUSES = ['Active', 'On hold', 'Closed'];
+const HANDOFF_TEXT = ['name', 'fromOrg', 'fromPerson', 'toOrg', 'toPerson', 'need', 'status', 'keptOpen'];
 const CONTRACT_TEXT = ['number', 'name', 'vendor', 'pm', 'value', 'status', 'notes', 'freq', 'start', 'end', 'lastReport'], CONTRACT_DATES = ['start', 'end', 'lastReport'];
 function checkExtras(label, x, nodes, bad) {
   const type = new Map((Array.isArray(nodes) ? nodes : []).map(n => [n && n.id, n && n.t]));
@@ -169,6 +171,22 @@ function checkExtras(label, x, nodes, bad) {
       }
     }
   }
+  if (x.handoffs !== undefined) { // interface handoffs: text fields, a real need date, links to deliverables of the same nodes
+    if (!Array.isArray(x.handoffs)) bad.push(`${label}: handoffs is not a list`);
+    else {
+      const seen = new Set();
+      for (const h of x.handoffs) {
+        if (!h || typeof h !== 'object' || typeof h.id !== 'string' || !h.id) { bad.push(`${label}: a handoff has no id`); continue; }
+        const hl = `${label}, handoff "${h.name ?? h.id}"`;
+        if (seen.has(h.id)) bad.push(`${hl}: duplicate id`); seen.add(h.id);
+        for (const k of HANDOFF_TEXT) if (h[k] !== undefined && typeof h[k] !== 'string') bad.push(`${hl}: ${k} is not text`);
+        if (h.need && !(typeof h.need === 'string' && isDate(h.need))) bad.push(`${hl}: bad need date (${h.need})`);
+        if (h.status && h.status !== 'Complete') bad.push(`${hl}: bad status "${h.status}"`);
+        if (h.links !== undefined && !Array.isArray(h.links)) bad.push(`${hl}: links is not a list`);
+        else for (const d of h.links || []) if (type.get(d) !== 'd') bad.push(`${hl}: links to a deliverable that does not exist (${d})`);
+      }
+    }
+  }
   if (x.cp !== undefined) { // critical path: links [[from, to]] between deliverables, and crit (ids, or "from>to" for a link)
     const cp = x.cp;
     if (!cp || typeof cp !== 'object' || !Array.isArray(cp.links ?? []) || !Array.isArray(cp.crit ?? [])) bad.push(`${label}: critical path is malformed`);
@@ -180,13 +198,14 @@ function checkExtras(label, x, nodes, bad) {
 }
 // What a baseline copies besides the nodes (schema 7): contracts and the critical path, when there are any.
 const copy = v => JSON.parse(JSON.stringify(v));
-const extrasOf = x => ({ ...(x.contracts?.length ? { contracts: copy(x.contracts) } : {}), ...(x.cp ? { cp: copy(x.cp) } : {}) });
+const extrasOf = x => ({ ...(x.contracts?.length ? { contracts: copy(x.contracts) } : {}), ...(x.cp ? { cp: copy(x.cp) } : {}), ...(x.handoffs?.length ? { handoffs: copy(x.handoffs) } : {}) });
 // After items leave a system's WBS, drop every contract and critical-path link to them (so validate() stays clean).
 function pruneLinks(s, gone) {
   for (const c of s.contracts || []) {
     if (c.wbs) c.wbs = c.wbs.filter(id => !gone.has(id));
     for (const it of c.items || []) if (it.links) it.links = it.links.filter(id => !gone.has(id));
   }
+  for (const h of s.handoffs || []) if (h.links) h.links = h.links.filter(id => !gone.has(id));
   if (s.cp) {
     s.cp.links = (s.cp.links || []).filter(l => !l.some(id => gone.has(id)));
     s.cp.crit = (s.cp.crit || []).filter(k => !k.split('>').some(id => gone.has(id)));
@@ -384,12 +403,13 @@ function personItems(s, pid) {
   const I = info(s.nodes), out = [];
   for (const n of dfs(I)) for (const k of PERSON_KEYS) if (n[k] === pid) out.push({ kind: 'node', id: n.id, role: k, label: `${I.code[n.id]} ${n.name}` });
   for (const c of s.contracts || []) if (c.pm === pid) out.push({ kind: 'contract', id: c.id, role: 'pm', label: [c.number, c.name].filter(Boolean).join(' ') || '(unnamed contract)' });
+  for (const h of s.handoffs || []) for (const k of ['fromPerson', 'toPerson']) if (h[k] === pid) out.push({ kind: 'handoff', id: h.id, role: k, label: h.name || '(unnamed interface)' });
   return out;
 }
 // Moves the given items (default: all) from one person to another; to = '' clears the field
 function reassign(s, from, to, items = personItems(s, from)) {
   for (const it of items) {
-    const o = it.kind === 'node' ? s.nodes.find(n => n.id === it.id) : (s.contracts || []).find(c => c.id === it.id);
+    const o = it.kind === 'node' ? s.nodes.find(n => n.id === it.id) : it.kind === 'handoff' ? (s.handoffs || []).find(h => h.id === it.id) : (s.contracts || []).find(c => c.id === it.id);
     if (!o || o[it.role] !== from) continue;
     if (to) o[it.role] = to; else delete o[it.role];
   }
@@ -432,4 +452,32 @@ function checkPeople(S, bad) {
     for (const p of s.people) if (p && p.reportsTo && !ids.has(p.reportsTo)) bad.push(`${s.name}: "${p.name}" reports to a person who does not exist (${p.reportsTo})`);
   }
 }
-if (typeof module !== 'undefined') module.exports = { info, dfs, collapseIds, ok, why, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges, FILE_SCHEMA, readFile, writeFile, exportText, countsOf, lastChangeAt, extraChanges, extrasOf, pruneLinks, FREQS, CONTRACT_STATUSES, nextReport, contractAfterWbs, ovContractUpcoming, localDay, addDays, isOverdue, STATUS_BUCKETS, ovItems, ovCounts, ovStale, ovUpcoming, dueLv, daysSince, ageLv, ovAlerts, PERSON_KEYS, SIGN_KEYS, DEFAULT_ORGS, personName, roleClash, personItems, reassign, namesToPeople, checkPeople };
+// ---- Interface dates (schema 7): handoffs per system (systems[].handoffs). One organization and person gives something to another by a
+// need date. The planned date is the latest planned finish of the linked deliverables. Red when planned is after need; yellow when planned
+// is within 7 days before need, or when the handoff was kept open after all its deliverables completed. A Complete handoff has no flag.
+const handoffPlanned = (h, byId) => (h.links || []).map(id => byId[id]?.plannedFinish).filter(Boolean).sort().at(-1) || '';
+const linksDone = (h, byId) => (h.links || []).length > 0 && h.links.every(id => byId[id]?.status === 'Complete');
+function handoffLv(h, byId) {
+  if (h.status === 'Complete') return '';
+  if (h.keptOpen) return 'y';
+  const pl = handoffPlanned(h, byId);
+  if (!pl || !h.need) return '';
+  return pl > h.need ? 'r' : pl >= addDays(h.need, -7) ? 'y' : '';
+}
+// Handoffs of every system (f.sys filters), each with its system, planned date, slip in days (planned - need) and flag
+function handoffRows(S, f = {}) {
+  const out = [];
+  for (const s of S.systems) {
+    if (f.sys && s.id !== f.sys) continue;
+    const byId = Object.fromEntries(s.nodes.map(n => [n.id, n]));
+    for (const h of s.handoffs || []) {
+      if (f.open && h.status === 'Complete') continue;
+      const planned = handoffPlanned(h, byId);
+      out.push({ h, s, planned, lv: handoffLv(h, byId), done: linksDone(h, byId), slip: planned && h.need ? Math.round((Date.parse(planned) - Date.parse(h.need)) / 864e5) : null });
+    }
+  }
+  return out.sort((a, b) => { const x = a.h.need || '~', y = b.h.need || '~'; return x < y ? -1 : x > y ? 1 : 0; }); // no need date last (plain compare: '~' after any date)
+}
+// Handoffs whose deliverables are all Complete and that are still open and not yet asked about: the page asks to complete or keep open
+const handoffsToAsk = s => { const byId = Object.fromEntries(s.nodes.map(n => [n.id, n])); return (s.handoffs || []).filter(h => h.status !== 'Complete' && !h.keptOpen && linksDone(h, byId)); };
+if (typeof module !== 'undefined') module.exports = { info, dfs, collapseIds, ok, why, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges, FILE_SCHEMA, readFile, writeFile, exportText, countsOf, lastChangeAt, extraChanges, extrasOf, pruneLinks, FREQS, CONTRACT_STATUSES, nextReport, contractAfterWbs, ovContractUpcoming, localDay, addDays, isOverdue, STATUS_BUCKETS, ovItems, ovCounts, ovStale, ovUpcoming, dueLv, daysSince, ageLv, ovAlerts, PERSON_KEYS, SIGN_KEYS, DEFAULT_ORGS, personName, roleClash, personItems, reassign, namesToPeople, checkPeople, handoffPlanned, linksDone, handoffLv, handoffRows, handoffsToAsk };
