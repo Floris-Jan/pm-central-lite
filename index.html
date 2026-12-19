@@ -129,6 +129,22 @@ td input,td select{width:100%}
 .oleg span{display:flex;justify-content:space-between;gap:6px;padding:2px 6px;border-radius:4px}
 .oleg span.y{background:#fff7d1;color:#6b5300;font-weight:600}
 .otab{width:100%;font-size:12px}.otab td{padding:3px 6px}.otab td.y{background:#fff7d1;color:#6b5300;font-weight:600}
+.clashc input,td.clashc{color:#b42318;font-weight:600;background:#fdecea}
+.clash{color:#b42318;background:#fdecea;padding:4px 8px;border-radius:4px;font-size:12px}
+.rs h3{margin:12px 0 6px}
+.orgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.orgc{border:1px solid #d5d8e0;border-radius:6px;padding:8px 10px;background:#fff}
+.orgc h4{margin:0 0 6px;padding-bottom:4px;border-bottom:4px solid #1f2a44;font-size:14px}
+.orgc ul{list-style:none;margin:0;padding-left:14px;border-left:1px solid #d5d8e0}
+.orgc>ul{padding-left:0;border:0}
+.orgc li{margin:3px 0}
+.orgc .pp{cursor:pointer;padding:2px 4px;border-radius:4px}.orgc .pp:hover{background:#eef4ff}
+.orgc .pp small{color:#667}
+.rs table{width:auto;min-width:760px}
+.rs tr.sel td{background:#dbe7ff}
+.rs .warn{background:#fff7d1;color:#6b5300;padding:6px 10px;border-radius:4px;margin:6px 0}
+#pdlg{width:480px;border:1px solid #c5c9d3;border-radius:8px;padding:16px}
+#pdlg label{display:block;margin:6px 0;font-size:13px}#pdlg input,#pdlg select{width:100%;margin-top:3px}
 #card{width:620px;border:1px solid #c5c9d3;border-radius:8px;padding:16px}
 #card label{display:block;margin:8px 0;font-size:13px}
 #card input,#card select,#card textarea{width:100%;margin-top:3px}
@@ -143,6 +159,7 @@ td input,td select{width:100%}
   <button data-act="tab" data-v="del">Deliverables</button>
   <button data-act="tab" data-v="ms">Milestones</button>
   <button data-act="tab" data-v="ct">Contracts</button>
+  <button data-act="tab" data-v="rs">Resources</button>
   <span class="sp"></span>
   <button data-act="undo" title="Ctrl/Cmd+Z">Undo</button><button data-act="redo" title="Ctrl/Cmd+Shift+Z">Redo</button>
   <button data-act="split">Side by side</button>
@@ -150,6 +167,7 @@ td input,td select{width:100%}
 </header>
 <main id="main"></main>
 <dialog id="dlg"><form method="dialog"><p id="dl"></p><input id="di"> <button value="ok">OK</button> <button value="" formnovalidate>Cancel</button></form></dialog>
+<dialog id="pdlg"><form method="dialog"><h3 id="pdh" style="margin:0 0 8px"></h3><div id="pdb"></div><p><button value="save">Add person</button> <button value="" formnovalidate>Cancel</button></p></form></dialog>
 <dialog id="card"><form method="dialog" id="cardform"><div id="cardbody"></div><p><button value="save">Save</button> <button value="cancel" formnovalidate>Cancel</button></p></form></dialog>
 <script src="logic.js"></script>
 <script>
@@ -189,7 +207,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const newSys = name => ({ id: uid(), name, nodes: [], baselines: [] });
 // Whole state is saved: systems (WBS, deliverables with milestone tags, baselines) and milestones.
 // A system list is never empty: a page with no systems gets "System 1" (#48)
-const applyState = j => { const J = JSON.parse(j); S.systems = J.systems?.length ? J.systems : [newSys('System 1')]; S.milestones = J.milestones || []; fixFilters(); refreshChanges(); };
+const applyState = j => { const J = JSON.parse(j); S.systems = J.systems?.length ? J.systems : [newSys('System 1')]; S.milestones = J.milestones || []; if (J.orgs) S.orgs = J.orgs; else delete S.orgs; fixFilters(); refreshChanges(); };
 // A Show filter that names a milestone which no longer exists (after an undo or an outside change) goes back to All (#43)
 const fixFilters = () => S.panes.forEach(p => { if (p.msf && p.msf !== 'none' && !S.milestones.some(m => m.id === p.msf)) p.msf = ''; });
 // One save in flight at a time. A save requested meanwhile runs after it, from the latest state and the base the last reply gave.
@@ -217,7 +235,7 @@ const doSave = () => {
 const hist = { undo: [], redo: [], last: null };
 // After an outside change the page is in step with the data: keep the current state as the comparison point (so new items are still stamped) and drop the old undo steps
 const resetHist = () => Object.assign(hist, { undo: [], redo: [], last: snap() });
-const snap = () => JSON.stringify([S.systems, S.milestones]);
+const snap = () => JSON.stringify([S.systems, S.milestones, S.orgs]); // organizations are data too (undo, save)
 // "Last updated" on a deliverable: set when its content changes. Selection and view changes do not count.
 // "Last updated" uses stampChanged() from logic.js (shared with the command-line tool)
 // Pending change log (systems[].changes): the changes since each system's last baseline. Worked out from the data,
@@ -243,7 +261,7 @@ const commit = () => { if (track()) save(); render(); };
 function step(from, to) {
   const prev = from.pop();
   if (prev === undefined) return;
-  to.push(snap()); const [sy, ms] = JSON.parse(prev); S.systems = sy; S.milestones = ms; fixFilters(); hist.last = prev; save(); render();
+  to.push(snap()); const [sy, ms, og] = JSON.parse(prev); S.systems = sy; S.milestones = ms; if (og) S.orgs = og; else delete S.orgs; fixFilters(); hist.last = prev; save(); render();
 }
 const undo = () => step(hist.undo, hist.redo), redo = () => step(hist.redo, hist.undo);
 const sysOf = p => S.systems.find(s => s.id === p.sys) || S.systems[0];
@@ -296,11 +314,42 @@ function rename(p, v) {
   commit();
 }
 
+// ---- resource pool: person fields hold a person id; they show the name and offer the system's people while typing (native datalist) ----
+const orgName = id => (S.orgs || []).find(o => o.id === id)?.name || '';
+const activeOf = s => (s.people || []).filter(x => !x.left);
+const pdl = s => `<datalist id="pp-${s.id}">${activeOf(s).map(x => `<option value="${esc(x.name)}">${esc([orgName(x.org), x.title].filter(Boolean).join(' · '))}</option>`).join('')}</datalist>`;
+const pin = (s, attrs, v) => `<input list="pp-${s.id}" autocomplete="off" ${attrs} value="${esc(personName(s, v))}" placeholder="Type a name">`;
+const anyName = v => S.systems.map(s => (s.people || []).find(x => x.id === v)?.name).find(Boolean) ?? v;
+// A name typed in a person field -> the person's id. '' clears the field; an unknown name asks to add the person; null = cancelled
+// (keep the old value). A typed value equal to what the field shows is left alone (keeps text typed before the pool).
+async function personFor(s, typed, old) {
+  const name = typed.trim();
+  if (name === personName(s, old)) return old ?? '';
+  if (!name) return '';
+  const hit = (s.people || []).find(x => x.name.toLowerCase() === name.toLowerCase());
+  return hit ? hit.id : addPerson(s, name);
+}
+const pdlg = $('#pdlg');
+const addPerson = (s, name) => new Promise(res => {
+  $('#pdh').textContent = `Add a person to ${s.name}`;
+  $('#pdb').innerHTML = `<label>Name<input id="p_name" value="${esc(name)}"></label><label>Organization<select id="p_org"><option value="">(none)</option>${(S.orgs || []).map(o => `<option value="${o.id}">${esc(o.name)}</option>`).join('')}</select></label>
+    <label>Title<input id="p_title"></label><label>Email<input id="p_email" type="email"></label><label>Reports to<select id="p_rep"><option value="">(nobody)</option>${activeOf(s).map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label>`;
+  pdlg.returnValue = '';
+  pdlg.onclose = () => {
+    const nm = $('#p_name').value.trim();
+    if (pdlg.returnValue !== 'save' || !nm) return res(null);
+    const x = { id: uid(), name: nm };
+    for (const [k, id] of [['org', 'p_org'], ['title', 'p_title'], ['email', 'p_email'], ['reportsTo', 'p_rep']]) setOpt(x, k, $('#' + id).value.trim());
+    (s.people ||= []).push(x); res(x.id);
+  };
+  pdlg.showModal();
+});
+
 // ---- baseline changes: the change log (logic.js changesOf / pendingOf) ----
 const sum = L => { const c = k => L.filter(e => e.kind === k).length; return `+${c('added')} −${c('removed')} ~${c('changed')} ↦${c('moved')} ⇅${c('reordered')}`; };
 const KIND_LABEL = { added: 'Added', removed: 'Removed', moved: 'Moved', reordered: 'Reordered' };
 const FIELD_NAME = k => ({ name: 'Name', note: 'Notes', ms: 'Milestone', t: 'Type', cam: 'CAM', status: 'Status', number: 'Number', vendor: 'Vendor', pm: 'PM', value: 'Value', start: 'Start', end: 'End', freq: 'Reporting frequency', lastReport: 'Last report', notes: 'Notes', wbs: 'WBS elements', due: 'Contracted date', done: 'Delivered on', links: 'Linked deliverables', crit: 'Critical items', ...Object.fromEntries([...CARD_TEXT, ...CARD_DATES]) })[k] ?? k;
-const chgVal = (e, v) => (v === null ? '<i>(empty)</i>' : e.field === 'ms' ? esc(msName(v)) : esc(v));
+const chgVal = (e, v) => (v === null ? '<i>(empty)</i>' : e.field === 'ms' ? esc(msName(v)) : PERSON_KEYS.includes(e.field) || e.field === 'pm' ? esc(anyName(v)) : esc(v));
 // One row per change: when, item (code and name), what changed, old and new value
 function changeTable(L) {
   if (!L.length) return '<p class="empty">No changes.</p>';
@@ -423,12 +472,14 @@ function baseHTML(p, s) {
 // The deliverable columns: one list for the sheet and the CSV (#7). w = sheet width in px. get(n, ctx) is the value (CSV, and the sheet's
 // display text); cell(n, ctx) is the sheet's editable cell. The edit handlers read data-f (name, note, WBS parent) and data-k (the rest).
 const textCol = (label, k, w, type = "text") => ({ label, w, get: n => n[k], cell: n => `<td><input type="${type}" data-k="${k}" data-id="${n.id}" value="${esc(n[k])}"></td>` });
+// person column: shows the name, type-ahead from the system's people; preparer/reviewer/approver held by one person are red
+const personCol = (label, k) => ({ label, w: 140, get: (n, c) => personName(c.s, n[k]), cell: (n, c) => `<td class="${SIGN_KEYS.includes(k) && n[k] && SIGN_KEYS.some(o => o !== k && n[o] === n[k]) ? "clashc" : ""}">${pin(c.s, `data-k="${k}" data-person data-id="${n.id}"`, n[k])}</td>` });
 const COLUMNS = [
   { label: "Code", w: 70, get: (n, c) => c.I.code[n.id], cell: (n, c) => `<td class="cc">${c.I.code[n.id]}</td>` },
   { label: "Deliverable", w: 220, get: n => n.name, cell: n => `<td><input data-f="name" data-id="${n.id}" value="${esc(n.name)}"></td>` },
   { label: "WBS parent", w: 170, get: (n, c) => (n.p ? `${c.I.code[n.p]} ${c.byId[n.p].name}` : "(system root)"), cell: (n, c) => `<td><select data-f="p" data-id="${n.id}">${c.parents(n.p)}</select></td>` },
   { label: "Milestone", w: 130, get: n => (n.ms ? msName(n.ms) : ""), cell: (n, c) => `<td><select data-k="ms" data-id="${n.id}">${c.msOpts(n.ms)}</select></td>` },
-  textCol("Manager", "manager", 140), textCol("Preparer", "preparer", 140), textCol("Reviewer", "reviewer", 140), textCol("Approver", "approver", 140),
+  personCol("Manager", "manager"), personCol("Preparer", "preparer"), personCol("Reviewer", "reviewer"), personCol("Approver", "approver"),
   textCol("EVM start", "evmStart", 120, "date"), textCol("EVM finish", "evmFinish", 120, "date"), textCol("Planned start", "plannedStart", 120, "date"),
   { ...textCol("Planned finish", "plannedFinish", 120, "date"), cell: n => `<td${isOverdue(n, localDay()) ? ' class="odc" title="Overdue: planned finish has passed and the status is not Complete"' : ""}><input type="date" data-k="plannedFinish" data-id="${n.id}" value="${esc(n.plannedFinish)}"></td>` },
   { label: "Status", w: 130, get: n => n.status, cell: (n, c) => `<td><select data-k="status" data-id="${n.id}">${c.stOpts(n.status)}</select></td>` },
@@ -440,31 +491,31 @@ const fmtStamp = t => (t ? new Date(t).toLocaleString() : "—");
 function exportCsv(p, s) {
   const I = info(s.nodes), byId = Object.fromEntries(s.nodes.map(n => [n.id, n]));
   const ds = dfs(I).filter(n => n.t === "d" && listed(p, n, I));
-  const rows = [COLUMNS.map(c => c.label), ...ds.map(n => COLUMNS.map(c => c.get(n, { I, byId })))];
+  const rows = [COLUMNS.map(c => c.label), ...ds.map(n => COLUMNS.map(c => c.get(n, { I, byId, s })))];
   return io.exportCsv(`${s.name} deliverables.csv`, toCsv(rows));
 }
 // A deliverable listed on the Deliverables tab (sheet, cards and CSV): Show filter, status filter and search
-const listed = (p, n, I) => showN(p, n) && (!p.dst || (n.status || "Not set") === p.dst) && matchQ(p.dq, n, I);
+const listed = (p, n, I) => showN(p, n) && (!p.dst || (n.status || "Not set") === p.dst) && matchQ(p.dq, n, I, sysOf(p));
 // Search box on the Deliverables tab: matches the code, name, any card field, and the milestone name (case-insensitive)
-function matchQ(q, n, I) {
+function matchQ(q, n, I, s) {
   if (!q) return true;
-  const text = [I.code[n.id], n.name, n.manager, n.preparer, n.reviewer, n.approver, n.status, n.note, n.ms ? msName(n.ms) : "", n.evmStart, n.evmFinish, n.plannedStart, n.plannedFinish].filter(Boolean).join(" ").toLowerCase();
+  const text = [I.code[n.id], n.name, ...SIGN_KEYS.concat("manager").map(k => personName(s, n[k])), n.status, n.note, n.ms ? msName(n.ms) : "", n.evmStart, n.evmFinish, n.plannedStart, n.plannedFinish].filter(Boolean).join(" ").toLowerCase();
   return text.includes(q.toLowerCase());
 }
 function delHTML(p, s) {
   const I = info(s.nodes), W = dfs(I).filter(n => n.t === "w"), ds = dfs(I).filter(n => n.t === "d" && listed(p, n, I));
   const view = p.dview || "sheet";
   const bar = `<div class="tb" style="border:0;padding:0 0 8px">${showSelect(p)}<label>Status <select data-ov="dst"><option value="">All</option>${STATUS_BUCKETS.map(b => `<option ${p.dst === b ? "selected" : ""}>${b}</option>`).join("")}</select></label><label>Search <input type="search" data-dq placeholder="name, person, status, date…" value="${esc(p.dq || "")}" style="width:220px"></label><span>|</span><button data-act="dview" data-v="sheet" style="${view === "sheet" ? "background:#dbe7ff" : ""}">Spreadsheet</button><button data-act="dview" data-v="list" style="${view === "list" ? "background:#dbe7ff" : ""}">Cards by level 2</button><button data-act="csv" title="Exports the deliverables listed here, with the Show filter and search applied">Export CSV</button></div>`;
-  return `<div class="pb">${bar}${view === "list" ? listHTML(s, I, ds) : sheetHTML(I, W, ds, p)}</div>`;
+  return `<div class="pb">${bar}${view === "list" ? listHTML(s, I, ds) : sheetHTML(I, W, ds, p, s)}</div>${pdl(s)}`;
 }
 // Default column widths in px (17 columns: row number, 15 fields, actions). Saved per pane when you drag a header edge.
 const SHEET_W = [40, ...COLUMNS.map(c => c.w), 40];
-function sheetHTML(I, W, ds, p) {
+function sheetHTML(I, W, ds, p, s) {
   const colw = i => (p.colw && p.colw[i]) || SHEET_W[i];
   const parents = sel => `<option value="">(system root)</option>` + W.map(w => `<option value="${w.id}" ${w.id === sel ? "selected" : ""}>${I.code[w.id]} ${esc(w.name)}</option>`).join("");
   const msOpts = sel => `<option value="">(none)</option>` + S.milestones.map(m => `<option value="${m.id}" ${m.id === sel ? "selected" : ""}>${esc(m.name)}</option>`).join("");
   const stOpts = sel => `<option value="">(not set)</option>` + DELIV_STATUSES.map(x => `<option ${x === sel ? "selected" : ""}>${x}</option>`).join("");
-  const ctx = { I, parents, msOpts, stOpts };
+  const ctx = { I, parents, msOpts, stOpts, s };
   const head = `<tr><th class="rn"></th>${COLUMNS.map((c, i) => `<th><span class="ci">${String.fromCharCode(65 + i)}</span>${c.label}<span class="grip" data-grip="${i + 1}" title="Drag to resize"></span></th>`).join("")}<th></th></tr>`;
   const colgroup = `<colgroup>${SHEET_W.map((_, i) => `<col style="width:${colw(i)}px">`).join("")}</colgroup>`;
   const rows = ds.map((n, i) => `<tr><td class="rn">${i + 1}</td>${COLUMNS.map(c => c.cell(n, ctx)).join("")}
@@ -506,14 +557,14 @@ function listHTML(s, I, ds) {
   const rank = k => (k === "" ? -1 : order.indexOf(k));
   return [...groups.keys()].sort((a, b) => rank(a) - rank(b)).map(k => {
     const g = groups.get(k), head = k ? `${I.code[k]} ${esc(byId[k].name)}` : `${esc(s.name)} (system root)`;
-    return `<h3 style="margin:12px 0 4px">${head} <span class="lv">${g.length} deliverable${g.length === 1 ? "" : "s"}</span></h3><div class="dcards">${g.map(n => dcard(n, I)).join("")}</div>`;
+    return `<h3 style="margin:12px 0 4px">${head} <span class="lv">${g.length} deliverable${g.length === 1 ? "" : "s"}</span></h3><div class="dcards">${g.map(n => dcard(n, I, s)).join("")}</div>`;
   }).join("");
 }
-function dcard(n, I) {
+function dcard(n, I, s) {
   return `<div class="dcard" data-act="card" data-id="${n.id}" title="Double-click to open the card">
     <div><b class="code">${I.code[n.id]}</b> ${esc(n.name)}</div>
     <div class="dmeta">${n.ms ? `<span class="bd ms">${esc(msName(n.ms))}</span>` : '<span class="bd r">Untagged</span>'} ${n.status ? `<span class="bd">${esc(n.status)}</span>` : ""}</div>
-    <div class="dmeta">Manager: ${esc(n.manager || "—")} · Preparer: ${esc(n.preparer || "—")}</div>
+    <div class="dmeta">Manager: ${esc(personName(s, n.manager) || "—")} · Preparer: ${esc(personName(s, n.preparer) || "—")}</div>${roleClash(n) ? '<div class="clash">Same person in two of preparer, reviewer, approver</div>' : ""}
     <div class="dmeta">Planned: ${esc(n.plannedStart || "—")} → ${esc(n.plannedFinish || "—")}</div>
     <div class="dmeta">Last updated: ${esc(fmtStamp(n.updated))}</div></div>`;
 }
@@ -547,8 +598,8 @@ function ovHTML(p) {
   const C = {
     wbs: [...A.wbs, 'overdue', 'due within 7 days', 'nothing overdue'],
     con: [...A.con, 'overdue', 'due soon or after WBS finish', 'all on track'],
-    stale: [...A.stale, 'not updated in 60+ days', 'not updated in 30-59 days', 'all updated within 30 days'],
-    scope: [...A.scope, '', 'on hold or no status', 'all have a status'],
+    stale: [...A.stale, 'not updated in 2+ weeks', 'not updated in 1-2 weeks', 'all updated this week'],
+    scope: [...A.scope, 'same person in two sign-off roles', 'on hold or no status', 'all have a status'],
   };
   const lv = k => (C[k][0] ? 'r' : C[k][1] ? 'y' : 'g');
   const cnt = k => [C[k][0] && `${C[k][0]} ${C[k][2]}`, C[k][1] && `${C[k][1]} ${C[k][3]}`].filter(Boolean).join(' · ') || C[k][4];
@@ -560,7 +611,7 @@ function ovHTML(p) {
   const sum = `<div class="osum">${col('wbs', 'WBS deliverables')}${col('con', 'Contracts')}${col('stale', 'Not updated')}${col('scope', 'Scope')}
     <div><span class="t">Budget</span><span class="tot">—</span><span class="l">not tracked yet</span><span class="l"></span></div></div>`;
   const none = t => `<div class="orows"><div class="orow" style="cursor:default"><span></span><span class="n k">${t}</span><span></span></div></div>`;
-  const nodeRow = (x, cls, right, extra = '') => `<div class="orow ${cls}" data-act="ovcard" data-kind="node" data-sys="${x.s.id}" data-id="${x.n.id}" title="Click to edit"><span class="c">${esc(x.code)}</span><span class="n">${esc(x.n.name)} <span class="k">· ${esc(x.s.name)}${x.n.manager ? ' · ' + esc(x.n.manager) : ''}${extra}</span></span><span class="d">${right}</span></div>`;
+  const nodeRow = (x, cls, right, extra = '') => `<div class="orow ${cls}" data-act="ovcard" data-kind="node" data-sys="${x.s.id}" data-id="${x.n.id}" title="Click to edit"><span class="c">${esc(x.code)}</span><span class="n">${esc(x.n.name)} <span class="k">· ${esc(x.s.name)}${x.n.manager ? ' · ' + esc(personName(x.s, x.n.manager)) : ''}${extra}</span></span><span class="d">${right}</span></div>`;
   // scope: one stacked bar (deliverable counts) or one row per Level 2 element / system
   const stack = r => `<div class="ostack" role="img" aria-label="${STATUS_BUCKETS.map(b => `${b} ${r.counts[b]}`).join(', ')}">${STATUS_BUCKETS.map(b => r.counts[b] ? `<i style="width:${(100 * r.counts[b]) / r.total}%;background:${GAP(b) ? '#f0d36a' : ST_GREY[b]}"></i>` : '').join('')}</div>`;
   const rows = ovCounts(items, by), all = rows[0];
@@ -568,12 +619,12 @@ function ovHTML(p) {
   const scope = by === 'count'
     ? `${all.total ? stack(all) : ''}<div class="oleg">${STATUS_BUCKETS.map(b => `<span class="${GAP(b) && all.counts[b] ? 'y' : ''}">${b} <b>${all.counts[b]} · ${all.total ? Math.round((100 * all.counts[b]) / all.total) : 0}%</b></span>`).join('')}</div>`
     : `<table class="otab">${rows.map(r => `<tr><td>${esc(r.label)}</td><td style="width:40%">${stack(r)}</td><td class="${r.counts['On hold'] + r.counts['Not set'] ? 'y' : ''}">${r.counts['On hold'] + r.counts['Not set']} gaps</td><td><b>${r.total}</b></td></tr>`).join('')}</table>`;
-  const wbs = ovUpcoming(items, today), stale = ovStale(items);
+  const wbs = ovUpcoming(items, today), stale = ovStale(items, now);
   const B = {
-    scope: ['Scope by status', `${items.length} deliverables · ${views}`, scope],
+    scope: ['Scope by status', `${items.length} deliverables · ${views}`, scope + (A.scope[0] ? `<div class="orows" style="margin-top:6px">${items.filter(x => roleClash(x.n)).map(x => nodeRow(x, 'r', 'same person in two roles')).join('')}</div>` : '')],
     wbs: ['WBS deliverables', 'overdue and next 30 days', wbs.length ? `<div class="orows">${wbs.map(e => nodeRow(e.item, dueLv(e.date, today), dueTxt(e.date, today), ` · ${esc(e.item.n.status || 'Not set')}`)).join('')}</div>` : none('Nothing due in the next 30 days, and nothing overdue.')],
     con: ['Contracts', 'deliverables and reports, next 30 days', con.length ? `<div class="orows">${con.map(e => `<div class="orow ${dueLv(e.date, today) || (e.flag ? 'y' : '')}" data-act="ovcard" data-kind="${e.type === 'report' ? 'creport' : 'citem'}" data-sys="${e.sys.id}" data-cid="${e.cid}" data-iid="${e.iid || ''}" title="Click to edit"><span class="c">${e.type === 'report' ? 'Report' : 'Deliverable'}</span><span class="n">${esc(e.label)} <span class="k">· ${esc(e.sys.name)} · ${esc(e.detail || '')}</span></span><span class="d">${dueTxt(e.date, today)}</span></div>`).join('')}</div>` : none('No contract deliverable or report due in the next 30 days.')],
-    stale: ['Not updated recently', 'open deliverables, oldest update first', stale.length ? `<div class="orows cols">${stale.map(x => { const d = daysSince(x.n.updated, now); return nodeRow(x, ageLv(d), d === null ? 'no date' : `${d} d`); }).join('')}</div>` : none('No open deliverables.')],
+    stale: ['Not updated recently', `open deliverables not updated in the past week, oldest first${C.stale[0] + C.stale[1] > 16 ? ` (16 of ${C.stale[0] + C.stale[1]} shown)` : ''}`, stale.length ? `<div class="orows cols">${stale.map(x => { const d = daysSince(x.n.updated, now); return nodeRow(x, ageLv(d), d === null ? 'never updated' : `${d} d`); }).join('')}</div>` : none('Every open deliverable was updated in the past week.')],
   };
   const sec = (k, place) => `<div class="osec ${lv(k)}" style="${place}"><h4>${B[k][0]} <small>${B[k][1]}</small><span class="cnt">${cnt(k)}</span></h4><div class="ob">${B[k][2]}</div></div>`;
   const nav = (c, r) => `<div class="obar" style="grid-column:${c};grid-row:${r}"></div>`;
@@ -592,16 +643,16 @@ function openCtCard(kind, s, c, it) {
   $("#cardbody").innerHTML = kind === 'citem'
     ? `<h3 style="margin:0 0 8px">Contract deliverable <span class="lv">${esc(cn)} · ${esc(s.name)}</span></h3>
       <div class="cgrid"><label>Name<input id="ci_name" value="${esc(it.name)}"></label><label>Contracted date<input type="date" id="ci_due" value="${esc(it.due)}"></label>
-      <label>Delivered on<input type="date" id="ci_done" value="${esc(it.done)}"></label><label>PM<input value="${esc(c.pm)}" disabled></label></div>
+      <label>Delivered on<input type="date" id="ci_done" value="${esc(it.done)}"></label><label>PM<input value="${esc(personName(s, c.pm))}" disabled></label></div>
       <p class="lv">Linked WBS deliverables: ${linked}. Links are edited on the Contracts tab.</p>`
     : `<h3 style="margin:0 0 8px">Contract report <span class="lv">${esc(cn)} · ${esc(s.name)}</span></h3>
-      <div class="cgrid"><label>PM<input id="cr_pm" value="${esc(c.pm)}"></label><label>Reporting frequency<select id="cr_freq"><option value="">(not set)</option>${FREQS.map(x => `<option ${x === c.freq ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+      ${pdl(s)}<div class="cgrid"><label>PM${pin(s, 'id="cr_pm"', c.pm)}</label><label>Reporting frequency<select id="cr_freq"><option value="">(not set)</option>${FREQS.map(x => `<option ${x === c.freq ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
       <label>Last report sent<input type="date" id="cr_last" value="${esc(c.lastReport)}"></label><label>Next report due<input value="${esc(nextReport(c) || '—')}" disabled></label></div>
       <p class="lv">Set Last report sent to the day a report goes out; the next due date moves on by the frequency.</p>`;
   card.dataset.kind = kind; card.dataset.sys = s.id; card.dataset.cid = c.id; card.dataset.iid = it?.id || '';
   card.returnValue = ''; card.showModal();
 }
-function saveCtCard() {
+async function saveCtCard() {
   const s = S.systems.find(x => x.id === card.dataset.sys), c = s && ctOf(s, card.dataset.cid);
   if (!c) return;
   const v = id => $("#" + id).value.trim();
@@ -610,7 +661,11 @@ function saveCtCard() {
     if (!it) return;
     if (v('ci_name')) it.name = v('ci_name');
     setOpt(it, 'due', v('ci_due')); setOpt(it, 'done', v('ci_done'));
-  } else { setOpt(c, 'pm', v('cr_pm')); setOpt(c, 'freq', v('cr_freq')); setOpt(c, 'lastReport', v('cr_last')); }
+  } else {
+    const pm = v('cr_pm'), freq = v('cr_freq'), last = v('cr_last'), id = await personFor(s, pm, c.pm);
+    if (id !== null) setOpt(c, 'pm', id);
+    setOpt(c, 'freq', freq); setOpt(c, 'lastReport', last);
+  }
   commit();
 }
 
@@ -621,12 +676,12 @@ function ctHTML(p, s) {
   const I = info(s.nodes), byId = Object.fromEntries(s.nodes.map(n => [n.id, n])), today = localDay(), L = s.contracts || [];
   const c = ctOf(s, p.csel), lab = id => (byId[id] ? `${I.code[id]} ${byId[id].name}` : '(deleted)');
   const due = x => { const d = nextReport(x); return d ? `${d}${d < today ? ' <span class="bd od">overdue</span>' : ''}` : '—'; };
-  const list = L.length ? `<table><tr><th>Number</th><th>Name</th><th>Vendor</th><th>PM</th><th>Status</th><th>Reporting</th><th>Next report due</th><th>Deliverables</th></tr>${L.map(x => `<tr class="${x.id === p.csel ? 'sel' : ''}" data-act="csel" data-id="${x.id}" style="cursor:pointer"><td>${esc(x.number || '')}</td><td>${esc(x.name || '(unnamed)')}</td><td>${esc(x.vendor || '')}</td><td>${esc(x.pm || '')}</td><td>${esc(x.status || '')}</td><td>${esc(x.freq || '')}</td><td>${due(x)}</td><td>${(x.items || []).length}</td></tr>`).join('')}</table>` : '<p class="empty">No contracts in this system yet.</p>';
+  const list = L.length ? `<table><tr><th>Number</th><th>Name</th><th>Vendor</th><th>PM</th><th>Status</th><th>Reporting</th><th>Next report due</th><th>Deliverables</th></tr>${L.map(x => `<tr class="${x.id === p.csel ? 'sel' : ''}" data-act="csel" data-id="${x.id}" style="cursor:pointer"><td>${esc(x.number || '')}</td><td>${esc(x.name || '(unnamed)')}</td><td>${esc(x.vendor || '')}</td><td>${esc(personName(s, x.pm))}</td><td>${esc(x.status || '')}</td><td>${esc(x.freq || '')}</td><td>${due(x)}</td><td>${(x.items || []).length}</td></tr>`).join('')}</table>` : '<p class="empty">No contracts in this system yet.</p>';
   const opt = (vals, cur) => `<option value="">(not set)</option>` + vals.map(v => `<option ${v === cur ? 'selected' : ''}>${v}</option>`).join('');
   const chip = (id, act, extra = '') => `<span class="bd wb chip">${esc(lab(id))} <i data-act="${act}" data-v="${id}"${extra} title="Remove link">✕</i></span>`;
   const W = dfs(I).filter(n => n.t === 'w'), D = dfs(I).filter(n => n.t === 'd');
   const detail = !c ? '<p class="empty">Select a contract to see and edit it.</p>' : `<h3>${esc(c.number || '')} ${esc(c.name || '(unnamed)')} <button data-act="delct" data-id="${c.id}">Delete contract</button></h3>
-    <div class="cgrid">${CT_FIELDS.map(([k, l, t]) => `<label>${l}<input ${t ? `type="${t}"` : ''} data-cf="${k}" data-cid="${c.id}" value="${esc(c[k])}"></label>`).join('')}
+    <div class="cgrid">${CT_FIELDS.map(([k, l, t]) => `<label>${l}${k === 'pm' ? pin(s, `data-cf="pm" data-person data-cid="${c.id}"`, c.pm) : `<input ${t ? `type="${t}"` : ''} data-cf="${k}" data-cid="${c.id}" value="${esc(c[k])}">`}</label>`).join('')}
       <label>Status<select data-cf="status" data-cid="${c.id}">${opt(CONTRACT_STATUSES, c.status)}</select></label>
       <label>Reporting frequency<select data-cf="freq" data-cid="${c.id}">${opt(FREQS, c.freq)}</select></label>
       <label>Next report due<span style="padding:4px 0">${due(c)} <button data-act="creport" data-id="${c.id}" title="Sets Last report to today">Report sent today</button></span></label></div>
@@ -640,7 +695,37 @@ function ctHTML(p, s) {
       <td>${after.length ? `<span class="bd af" title="The contracted date is after the planned finish of: ${esc(after.map(n => `${I.code[n.id]} ${n.name} (${n.plannedFinish})`).join(', '))}">after WBS finish</span>` : ''}${it.due && !it.done && it.due < today ? ' <span class="bd od">overdue</span>' : ''}</td>
       <td><button data-act="delci" data-id="${it.id}">✕</button></td></tr>`; }).join('')}
     <tr><td><input class="newci" placeholder="New contract deliverable"></td><td><input type="date" class="newcidue"></td><td></td><td></td><td></td><td><button data-act="addci" data-id="${c.id}">Add</button></td></tr></table>`;
-  return `<div class="pb ct"><h3>Contracts in ${esc(s.name)} <button data-act="addct">+ Contract</button></h3>${list}${detail}</div>`;
+  return `${pdl(s)}<div class="pb ct"><h3>Contracts in ${esc(s.name)} <button data-act="addct">+ Contract</button></h3>${list}${detail}</div>`;
+}
+
+// ---- Resources tab (per system): org chart by organization with reporting lines, the people list, a person's items with reassign,
+// and the organizations (shared by all systems) ----
+function rsHTML(p, s) {
+  const people = s.people || [], act = activeOf(s), sel = people.find(x => x.id === p.psel), imported = people.filter(x => x.imported);
+  const kids = {}; // reporting lines inside one organization; someone whose manager is elsewhere starts a tree in their own organization
+  for (const x of act) { const m = act.find(q => q.id === x.reportsTo && q.org === x.org); (kids[m ? m.id : 'top:' + (x.org || '')] ||= []).push(x); }
+  const tree = (key, seen = new Set()) => (kids[key] || []).filter(x => !seen.has(x.id)).map(x => { seen.add(x.id);
+    const boss = x.reportsTo && !act.some(q => q.id === x.reportsTo && q.org === x.org) ? ` <small>· reports to ${esc(personName(s, x.reportsTo))}</small>` : '';
+    return `<li><div class="pp" data-act="psel" data-id="${x.id}"><b>${esc(x.name)}</b> <small>${esc(x.title || '')}</small>${boss}</div>${(kids[x.id] || []).length ? `<ul>${tree(x.id, seen)}</ul>` : ''}</li>`; }).join('');
+  const orgsUsed = [...(S.orgs || []), ...(act.some(x => !x.org || !orgName(x.org)) ? [{ id: '', name: 'No organization' }] : [])];
+  const chart = act.length ? `<div class="orgs">${orgsUsed.map(o => { const t = tree('top:' + o.id); return `<div class="orgc"><h4>${esc(o.name)} <small class="lv">${act.filter(x => (x.org || '') === o.id).length}</small></h4><ul>${t || '<li class="lv">Nobody yet</li>'}</ul></div>`; }).join('')}</div>` : '<p class="empty">No people in this system yet. Add one below, or type a new name in any person field.</p>';
+  const orgOpts = v => `<option value="">(none)</option>${(S.orgs || []).map(o => `<option value="${o.id}" ${o.id === v ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}`;
+  const repOpts = x => `<option value="">(nobody)</option>${act.filter(q => q.id !== x.id).map(q => `<option value="${q.id}" ${q.id === x.reportsTo ? 'selected' : ''}>${esc(q.name)}</option>`).join('')}`;
+  const f = (x, k, type = 'text') => `<input type="${type}" data-pf="${k}" data-pid="${x.id}" value="${esc(x[k])}">`;
+  const table = people.length ? `<table><tr><th>Name</th><th>Organization</th><th>Title</th><th>Email</th><th>Reports to</th><th>Items</th><th></th></tr>${people.map(x => `<tr class="${x.id === p.psel ? 'sel' : ''}">
+    <td>${f(x, 'name')}</td><td><select data-pf="org" data-pid="${x.id}">${orgOpts(x.org)}</select></td><td>${f(x, 'title')}</td><td>${f(x, 'email', 'email')}</td>
+    <td><select data-pf="reportsTo" data-pid="${x.id}">${repOpts(x)}</select></td><td>${personItems(s, x.id).length}</td>
+    <td><button data-act="psel" data-id="${x.id}">Items</button>${x.left ? ` <span class="lv">left ${esc(x.left)}</span>` : ''}${x.imported ? ' <span class="lv">from typed names</span>' : ''}</td></tr>`).join('')}</table>` : '';
+  const ROLE = { manager: 'Manager', preparer: 'Preparer', reviewer: 'Reviewer', approver: 'Approver', cam: 'CAM', pm: 'Contract PM' };
+  const others = act.filter(q => q.id !== p.psel), pick = attr => `<select ${attr}><option value="">reassign to…</option>${others.map(q => `<option value="${q.id}">${esc(q.name)}</option>`).join('')}</select>`;
+  const its = sel ? personItems(s, sel.id) : [];
+  const detail = !sel ? '' : `<h3>${esc(sel.name)} <small class="lv">${esc([orgName(sel.org), sel.title, sel.email].filter(Boolean).join(' · '))}</small></h3>
+    <p>${its.length} item(s). ${its.length ? `Reassign all to ${pick('data-reall')}` : ''} ${sel.left ? `<button data-act="pback" data-id="${sel.id}">Mark as active</button>` : `<button data-act="pleft" data-id="${sel.id}" title="Hidden from type-ahead and the org chart; kept in history">Mark as left</button>`}</p>
+    ${its.length ? `<table><tr><th>Role</th><th>Item</th><th></th></tr>${its.map(it => `<tr><td>${ROLE[it.role]}</td><td>${esc(it.label)}</td><td>${pick(`data-reone="${it.kind}|${it.id}|${it.role}"`)}</td></tr>`).join('')}</table>` : ''}`;
+  const orgs = `<h3>Organizations <small class="lv">shared by all systems</small></h3><div class="tb" style="border:0;padding:0">${(S.orgs || []).map(o => `<input data-org="${o.id}" value="${esc(o.name)}" style="width:150px"><button data-act="orgdel" data-id="${o.id}" title="Delete (only when nobody is in it)">✕</button>`).join(' ')}
+    <input class="neworg" placeholder="New organization" style="width:150px"><button data-act="orgadd">+ Organization</button></div>`;
+  return `<div class="pb rs">${imported.length ? `<div class="warn">${imported.length} people were created from names typed before the resource pool. Check their names and organizations; merge duplicates with “Items” → Reassign all, then Mark as left. <button data-act="pimpok">Mark reviewed</button></div>` : ''}
+    <h3>Org chart: ${esc(s.name)} <button data-act="padd">+ Person</button></h3>${chart}${detail}<h3>People</h3>${table}${orgs}</div>`;
 }
 
 function paneHTML(p) {
@@ -648,7 +733,7 @@ function paneHTML(p) {
   if (p.sel && !s.nodes.some(n => n.id === p.sel)) p.sel = null;
   return `<div class="ph"><select data-act="sys">${S.systems.map(x => `<option value="${x.id}" ${x.id === s.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
     <button data-act="newsys">+ System</button><button data-act="rensys">Rename</button><button data-act="delsys">Delete</button><span class="rev">Rev ${s.baselines.length + 1}</span></div>
-    ${{ ov: ovHTML, wbs: wbsHTML, base: baseHTML, del: delHTML, ms: msHTML, ct: ctHTML }[S.tab](p, s)}`;
+    ${{ ov: ovHTML, wbs: wbsHTML, base: baseHTML, del: delHTML, ms: msHTML, ct: ctHTML, rs: rsHTML }[S.tab](p, s)}`;
 }
 
 let lastTab;
@@ -680,8 +765,8 @@ function openCard(p, n, s = sysOf(p)) {
   const name = `<label>Name<input id="cname" value="${esc(n.name)}"></label><label>WBS parent<select id="cpar">${parents}</select></label>`;
   const notes = `<label>Notes<textarea id="cnote" rows="3">${esc(n.note)}</textarea></label>`;
   $("#cardbody").innerHTML = n.t === "w"
-    ? head + `<div class="cgrid">${name}<label>Control Account Manager (CAM)<input id="c_cam" value="${esc(n.cam)}"></label></div>` + notes
-    : head + `<div class="cgrid">${name}${CARD_TEXT.map(([k, l]) => `<label>${l}<input id="c_${k}" value="${esc(n[k])}"></label>`).join("")}${CARD_DATES.map(([k, l]) => `<label>${l}<input type="date" id="c_${k}" value="${esc(n[k])}"></label>`).join("")}
+    ? head + `<div class="cgrid">${name}<label>Control Account Manager (CAM)${pin(s, 'id="c_cam"', n.cam)}</label></div>` + notes + pdl(s)
+    : head + (roleClash(n) ? '<p class="clash">Preparer, reviewer and approver should be three different people.</p>' : "") + pdl(s) + `<div class="cgrid">${name}${CARD_TEXT.map(([k, l]) => `<label>${l}${pin(s, `id="c_${k}"`, n[k])}</label>`).join("")}${CARD_DATES.map(([k, l]) => `<label>${l}<input type="date" id="c_${k}" value="${esc(n[k])}"></label>`).join("")}
       <label>Status<select id="c_status"><option value="">(not set)</option>${DELIV_STATUSES.map(x => `<option ${n.status === x ? "selected" : ""}>${x}</option>`).join("")}</select></label></div>
       <label>Milestone<select id="cms"><option value="">(none)</option>${S.milestones.map(m => `<option value="${m.id}" ${n.ms === m.id ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></label>` + notes + (n.t === "d" ? `<p class="lv" style="margin:6px 0 0">Last updated: ${esc(fmtStamp(n.updated))}</p>` : "");
   card.dataset.kind = 'node'; card.dataset.sys = s.id; card.dataset.node = n.id;
@@ -689,7 +774,7 @@ function openCard(p, n, s = sysOf(p)) {
   card.showModal(); $("#cname").select();
 }
 card.addEventListener("close", () => { if (card.returnValue === "save") (card.dataset.kind === "node" ? saveCard : saveCtCard)(); });
-function saveCard() {
+async function saveCard() {
   const s = S.systems.find(x => x.id === card.dataset.sys), n = s?.nodes.find(x => x.id === card.dataset.node);
   if (!n) return;
   const np = $("#cpar").value;
@@ -699,9 +784,10 @@ function saveCard() {
   if (name) n.name = name;
   n.p = np;
   n.note = $("#cnote").value.trim();
-  if (n.t === "w") setOpt(n, "cam", val("c_cam"));
-  else {
-    for (const [k] of CARD_TEXT.concat(CARD_DATES)) setOpt(n, k, val("c_" + k));
+  const typed = Object.fromEntries((n.t === "w" ? ["cam"] : CARD_TEXT.map(([k]) => k)).map(k => [k, val("c_" + k)])); // read before any add-person dialog
+  for (const [k, v] of Object.entries(typed)) { const id = await personFor(s, v, n[k]); if (id !== null) setOpt(n, k, id); }
+  if (n.t !== "w") {
+    for (const [k] of CARD_DATES) setOpt(n, k, val("c_" + k));
     setOpt(n, "status", val("c_status"));
     setOpt(n, "ms", val("cms"));
   }
@@ -742,6 +828,18 @@ async function run(act, a) {
     case 'dview': p.dview = a.dataset.v; break;
     case 'ovby': p.ovBy = a.dataset.v; break;
     case 'csel': p.csel = id; break;
+    case 'psel': p.psel = p.psel === id ? null : id; break;
+    case 'padd': { const pid = await addPerson(s, ''); if (pid === null) return; p.psel = pid; break; }
+    case 'pleft': case 'pback': { const x = (s.people || []).find(q => q.id === id); if (!x) return; if (act === 'pleft') x.left = localDay(); else delete x.left; break; }
+    case 'pimpok': (s.people || []).forEach(x => delete x.imported); break;
+    case 'orgadd': { const nm = pe.querySelector('.neworg').value.trim(); if (!nm) return; (S.orgs ||= []).push({ id: uid(), name: nm }); break; }
+    case 'orgdel': {
+      const o = (S.orgs || []).find(q => q.id === id);
+      if (!o) return;
+      if (S.systems.some(x => (x.people || []).some(q => q.org === id))) return alert(`“${o.name}” still has people. Move them to another organization first.`);
+      if (!confirm(`Delete organization “${o.name}”?`)) return;
+      S.orgs = S.orgs.filter(q => q !== o); break;
+    }
     case 'addct': { const c = { id: uid(), name: 'New contract', status: 'Active' }; (s.contracts ||= []).push(c); p.csel = c.id; break; }
     case 'delct': {
       const c = ctOf(s, id);
@@ -861,6 +959,7 @@ document.addEventListener('change', e => {
   if (t.dataset.cf || t.dataset.if || t.dataset.cwbs !== undefined || t.dataset.clink !== undefined) { // Contracts tab fields and links
     const s = sysOf(p), c = ctOf(s, t.dataset.cid || p.csel), v = t.value.trim();
     if (!c) return;
+    if (t.dataset.cf === 'pm') return personFor(s, t.value, c.pm).then(id => { if (id !== null) setOpt(c, 'pm', id); commit(); });
     if (t.dataset.cf) setOpt(c, t.dataset.cf, v);
     else if (t.dataset.cwbs !== undefined) { if (v) c.wbs = [...(c.wbs || []), v]; }
     else {
@@ -871,6 +970,28 @@ document.addEventListener('change', e => {
     return commit();
   }
   if (t.dataset.ov) { p[t.dataset.ov] = t.value; if (t.dataset.ov === 'ovSys') p.ovL2 = ''; return commit(); } // Overview filters, and the Deliverables status filter
+  if (t.dataset.person !== undefined && t.dataset.k) { // spreadsheet person cell: name -> person id (may ask to add the person)
+    const s = sysOf(p), n = s.nodes.find(x => x.id === t.dataset.id), k = t.dataset.k;
+    if (!n) return;
+    return personFor(s, t.value, n[k]).then(id => { if (id !== null) setOpt(n, k, id); commit(); });
+  }
+  if (t.dataset.pf) { // Resources tab: a person's field
+    const x = (sysOf(p).people || []).find(q => q.id === t.dataset.pid), v = t.value.trim();
+    if (!x || (t.dataset.pf === 'name' && !v)) return render();
+    if (t.dataset.pf === 'name') x.name = v; else setOpt(x, t.dataset.pf, v);
+    return commit();
+  }
+  if (t.dataset.reall !== undefined || t.dataset.reone !== undefined) { // Resources tab: reassign everything, or one item, to another person
+    const s = sysOf(p), from = p.psel;
+    if (!from || !t.value) return;
+    if (t.dataset.reall !== undefined) {
+      const n = personItems(s, from).length;
+      if (!confirm(`Reassign all ${n} item(s) of “${personName(s, from)}” to “${personName(s, t.value)}”?`)) return render();
+      reassign(s, from, t.value);
+    } else { const [kind, id, role] = t.dataset.reone.split('|'); reassign(s, from, t.value, [{ kind, id, role }]); }
+    return commit();
+  }
+  if (t.dataset.org !== undefined) { const o = (S.orgs || []).find(q => q.id === t.dataset.org); if (o && t.value.trim()) o.name = t.value.trim(); return commit(); }
   if (t.dataset.k !== undefined) { // spreadsheet cell
     const n = sysOf(p).nodes.find(x => x.id === t.dataset.id), v = t.value.trim();
     if (n) { if (v) n[t.dataset.k] = v; else delete n[t.dataset.k]; }
@@ -991,7 +1112,7 @@ async function importProject() {
     if (late && (!exportedAt || late > exportedAt)) msg += `\n\nWARNING: this project has changes (latest ${late.slice(0, 16).replace('T', ' ')}) newer than the file. They will be overwritten.`;
     if (!confirm(msg + '\n\nA backup of the current data is written first.')) return;
     await io.backupNow(exportText(S, new Date().toISOString())); // if this fails, nothing is replaced
-    S.systems = J.systems; S.milestones = J.milestones || [];
+    S.systems = J.systems; S.milestones = J.milestones || []; if (J.orgs) S.orgs = J.orgs;
     S.panes.forEach(p => { p.sys = S.systems[0].id; p.sel = null; p.collapsed = {}; });
     fixFilters(); refreshChanges(); resetHist(); save(); render();
   } catch (e) { if (e.name !== 'AbortError') alert('Import stopped, nothing was changed:\n' + e.message); }
@@ -1011,10 +1132,11 @@ async function importProject() {
   synced = loaded;
   S = JSON.parse(loaded || 'null') || { systems: [], milestones: [], panes: [{}], tab: 'wbs' };
   S.milestones ||= [];
+  if (!loaded) S.orgs = DEFAULT_ORGS.map(name => ({ id: uid(), name })); // a new project starts with the usual organizations
   S.systems ||= [];
   if (!S.systems.length) S.systems.push(newSys('System 1'));
   if (!S.panes?.length) S.panes = [{}]; // #28
-  if (!['ov', 'wbs', 'base', 'del', 'ms', 'ct'].includes(S.tab)) S.tab = 'wbs';
+  if (!['ov', 'wbs', 'base', 'del', 'ms', 'ct', 'rs'].includes(S.tab)) S.tab = 'wbs';
   S.panes.forEach(p => { p.edit = null; p.collapsed ||= {}; p.view ||= 'tree'; p.sys ||= S.systems[0].id; });
   const bad = validate(S);
   if (bad.length) alert('Problems in the saved data (nothing was changed):\n' + bad.slice(0, 8).join('\n'));
@@ -1023,7 +1145,7 @@ async function importProject() {
   // Save only when startup changed the data (added System 1, re-worked the change log); opening the app writes nothing otherwise (#61).
   // With problems the data stays as loaded: nothing is written back (#27). Pane defaults are saved with the next data change.
   const L = JSON.parse(loaded || 'null');
-  if (!bad.length && snap() !== JSON.stringify([L?.systems, L?.milestones])) save();
+  if (!bad.length && snap() !== JSON.stringify([L?.systems, L?.milestones, L?.orgs])) save();
   render();
   io.onReload(j => { // outside edit (Claude or the command-line tool): refresh data, keep UI state
     reloads++;
