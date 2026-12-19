@@ -287,7 +287,7 @@ function applyTheme(t) {
   theme = t === 'dark' ? 'dark' : 'light';
   if (document.documentElement) document.documentElement.dataset.theme = theme;
   const b = $('[data-act="theme"]');
-  if (b) { b.textContent = theme === 'dark' ? '☀ Light' : '☾ Dark'; b.title = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'; b.setAttribute?.('aria-pressed', String(theme === 'dark')); }
+  if (b) { b.textContent = theme === 'dark' ? '☀ Light' : '☾ Dark'; b.title = theme === 'dark' ? 'Switch to light mode (saved locally; follows OS by default)' : 'Switch to dark mode (saved locally; follows OS by default)'; b.setAttribute?.('aria-pressed', String(theme === 'dark')); }
   io.setTheme?.(theme);
 }
 function toggleTheme() {
@@ -569,7 +569,7 @@ function wbsHTML(p, s) {
     <button data-act="exp">Expand all</button><label>Collapse to level <select data-lvsel>${[1, 2, 3, 4, 5, 6].map(l => `<option value="${l}">${l}</option>`).join('')}</select></label><button data-act="colto" title="Collapses every WBS element at this level that has children, so deeper items are hidden">Collapse</button><button data-act="hided"${p.hideD ? ' class="on"' : ''} title="Hides deliverables on this WBS page (the Deliverables tab is not affected)">${p.hideD ? 'Show deliverables' : 'Hide deliverables'}</button>${p.view === 'tree' ? `<button data-act="sum"${p.nosum ? '' : ' class="on"'}>Summary</button><button data-act="shared"${p.shared ? ' class="on"' : ''}>One root for all systems</button>` : `<button data-act="stack"${p.stack ? ' class="on"' : ''}>Stack all systems</button>`}
     <span>|</span>${showSelect(p)}${tagBox(p)}</div>
     <div class="bodyrow"><div class="wrap" tabindex="0">${p.view === 'tree' ? treeHTML(p, s, I, B) : mapHTML(p, s, I, B)}</div>${p.view === 'tree' && !p.shared && !p.nosum ? summaryHTML(p, s, I) : ''}</div>
-    <div class="hint">↑↓←→ move · F2/Enter rename · Tab add child · Shift+Enter add sibling · Del delete · drag onto a row/node to re-parent · L1–L6 WBS, L7 deliverables (can hang off any level) · select a deliverable to tag milestones</div>`;
+    <div class="hint">↑↓←→ move · F2/Enter rename · Tab add child · Shift+Enter add sibling · Del delete · drag onto a row/node to re-parent · L1–L6 WBS, L7 deliverables (can hang off any level) · select a deliverable to tag milestones · ☾/☀ top-right toggles dark mode</div>`;
 }
 
 function baseHTML(p, s) {
@@ -1398,7 +1398,7 @@ async function importProject() {
 (async () => {
   if (!globalThis.api) await new Promise(res => { // browser: choose the data file first (a click is needed for file access)
     const box = Object.assign(document.createElement('div'), { style: 'position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:var(--surface);color:var(--text);font:16px system-ui' });
-    box.innerHTML = '<h2>PM-Central Lite</h2><p>Open your data file, or create a new one.</p><p><button id="op">Open data file</button> <button id="nw">New data file</button></p>';
+    box.innerHTML = '<h2>PM-Central Lite</h2><p>Open your data file, or create a new one.</p><p><button id="op">Open data file</button> <button id="nw">New data file</button></p><p style="font-size:12px;color:var(--muted)">Dark mode is available via the top-right toggle (follows your OS theme by default).</p>';
     document.body.append(box);
     const go = create => fileApi.pick(create).then(() => { box.remove(); res(); }, e => { if (e.name !== 'AbortError') alert('Could not open the file: ' + e.message); });
     box.querySelector('#op').onclick = () => go(false);
