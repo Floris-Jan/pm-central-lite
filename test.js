@@ -1,5 +1,5 @@
 // Run: node test.js
-const assert = require('assert'), { info, dfs, ok, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges } = require('./logic.js');
+const assert = require('assert'), { info, dfs, ok, why, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges } = require('./logic.js');
 const N = (id, p, t, name = id) => ({ id, p, t, name });
 let nodes = [], par = '';
 for (let i = 1; i <= 6; i++) { nodes.push(N('w' + i, par, 'w')); par = 'w' + i; }
@@ -145,46 +145,9 @@ store.save(db, state());
 assert.deepEqual(store.load(db), withChanges(state()), 'save then load gives the same state, including tags');
 db.close();
 
-// schema 1: one JSON blob in table `state`
-const v1 = () => ({
-  systems: [{ id: 's1', name: 'Sys', nodes: [{ id: 'w1', p: '', t: 'w', name: 'Root', note: 'hi' }], baselines: [] }],
-  panes: [{ edit: null, collapsed: {}, view: 'tree', sys: 's1', sel: null }], tab: 'wbs', fp: 0,
-});
-const legacy = path.join(dir, 'legacy.db');
-let old = new DatabaseSync(legacy);
-old.exec('create table state(id integer primary key, json text)');
-old.prepare('insert into state values(1,?)').run(JSON.stringify(v1()));
-old.close();
-db = store.open(legacy);
-assert.deepEqual(store.load(db).systems, v1().systems.map(s => ({ ...s, changes: [] })), 'schema-1 blob migrates to tables');
-db.close();
-assert(fs.readdirSync(path.join(dir, 'backups')).length >= 1, 'migration backs up first');
-
-// schema 2: plain tables, no milestones; rows go through 3 to 4 with nothing lost
-const v2 = path.join(dir, 'v2.db');
-old = new DatabaseSync(v2);
-old.exec(`create table meta(key text primary key, value text not null);
-  create table systems(id text primary key, pos integer not null, name text not null);
-  create table nodes(system_id text not null, id text not null, pos integer not null, parent_id text not null, type text not null, name text not null, note text, primary key(system_id, id));
-  create table baselines(system_id text not null, rev integer not null, pos integer not null, date text not null, note text, primary key(system_id, rev));
-  create table baseline_nodes(system_id text not null, rev integer not null, pos integer not null, id text not null, parent_id text not null, type text not null, name text not null, note text, primary key(system_id, rev, pos));
-  insert into meta values('schema','2'), ('panes','[{"sys":"s1","view":"tree","collapsed":{},"sel":null}]'), ('tab','"wbs"'), ('fp','0');
-  insert into systems values('s1',0,'Sys');
-  insert into nodes values('s1','w1',0,'','w','Root',null), ('s1','d1',1,'w1','d','Deliv','hi');
-  insert into baselines values('s1',1,0,'2026-01-01T00:00:00.000Z',null);
-  insert into baseline_nodes values('s1',1,0,'w1','','w','Root',null);`);
-old.close();
-db = store.open(v2);
-const got2 = store.load(db);
-assert.deepEqual(got2.systems[0].nodes, [{ id: 'w1', p: '', t: 'w', name: 'Root' }, { id: 'd1', p: 'w1', t: 'd', name: 'Deliv', note: 'hi' }], 'schema-2 nodes kept, in order');
-assert.equal(got2.systems[0].baselines[0].nodes.length, 1, 'schema-2 baseline kept');
-assert.equal(got2.panes[0].sys, 's1', 'panes kept');
-db.close();
-assert.equal(store.load(store.open(v2)).systems[0].nodes.length, 2, 'opening a migrated db again changes nothing');
-
 // schema 4 -> 5: adds the props column; rows keep their fields
 const v4 = path.join(dir, 'v4.db');
-old = new DatabaseSync(v4);
+let old = new DatabaseSync(v4);
 old.exec(`create table meta(key text primary key, value text not null);
   create table systems(id text primary key, pos integer not null, name text not null);
   create table nodes(system_id text not null, id text not null, pos integer not null, parent_id text not null, type text not null, name text not null, note text, ms text, primary key(system_id, id));
@@ -227,44 +190,21 @@ assert.deepEqual(store.load(db), got5, 'opening a schema-6 db again changes noth
 assert(fs.readdirSync(path.join(dir, 'backups')).some(f => f.endsWith('.db')), 'migration backs up first');
 db.close();
 
-// schema 3: one WBS list per milestone; the current one becomes the WBS
-const v3 = path.join(dir, 'v3.db');
-old = new DatabaseSync(v3);
-old.exec(`create table meta(key text primary key, value text not null);
-  create table systems(id text primary key, pos integer not null, name text not null);
-  create table nodes(system_id text not null, ms_id text not null, id text not null, pos integer not null, parent_id text not null, type text not null, name text not null, note text, primary key(system_id, ms_id, id));
-  create table baselines(system_id text not null, ms_id text not null, rev integer not null, pos integer not null, date text not null, note text, primary key(system_id, ms_id, rev));
-  create table baseline_nodes(system_id text not null, ms_id text not null, rev integer not null, pos integer not null, id text not null, parent_id text not null, type text not null, name text not null, note text, primary key(system_id, ms_id, rev, pos));
-  insert into meta values('schema','3'), ('milestones','[{"id":"m1","name":"Milestone 1"}]'), ('cur','"m1"'), ('panes','[]'), ('tab','"wbs"'), ('fp','0');
-  insert into systems values('s1',0,'Sys');
-  insert into nodes values('s1','m1','w1',0,'','w','Root',null);`);
-old.close();
-const v3b = path.join(dir, 'v3b.db');
-fs.copyFileSync(v3, v3b); // copy before the first open migrates it
-db = store.open(v3);
-const got3 = store.load(db);
-assert.deepEqual(got3.systems[0].nodes, [{ id: 'w1', p: '', t: 'w', name: 'Root' }], 'schema-3 current list becomes the WBS');
-assert.equal(got3.cur, undefined, 'the milestone pointer is gone');
-assert.deepEqual(got3.milestones, [{ id: 'm1', name: 'Milestone 1' }], 'milestones kept');
-db.close();
-
-old = new DatabaseSync(v3b);
-old.exec(`insert into nodes values('s1','m2','w9',0,'','w','Other milestone',null);`);
-old.close();
-assert.throws(() => store.open(v3b), /Migration refused/, 'other milestones with rows block the migration');
+// schemas 1-3 and the blob are refused, not migrated (none is kept): the file is byte-for-byte unchanged, no backup is taken
 {
-  const after = new DatabaseSync(v3b);
-  assert.equal(after.prepare("select value from meta where key='schema'").get().value, '3', 'refused migration leaves schema 3');
-  assert.equal(after.prepare('select count(*) c from nodes').get().c, 2, 'refused migration keeps every row');
-  after.close();
+  const refused = (name, build, msg) => {
+    const rd = fs.mkdtempSync(path.join(os.tmpdir(), 'pmcl-refused-')), f = path.join(rd, name), o = new DatabaseSync(f);
+    o.exec(build); o.close();
+    const before = fs.readFileSync(f);
+    assert.throws(() => store.open(f), msg, name + ' is refused');
+    assert.deepEqual(fs.readFileSync(f), before, name + ': the file is unchanged');
+    assert(!fs.existsSync(path.join(rd, 'backups')), name + ': no backup taken');
+    fs.rmSync(rd, { recursive: true, force: true });
+  };
+  refused('blob.db', "create table state(id integer primary key, json text); insert into state values(1,'{\"systems\":[]}');", /pre-schema-2 database/);
+  for (const v of ['2', '3']) refused('v' + v + '.db', `create table meta(key text primary key, value text not null); insert into meta values('schema','${v}');`, /migrates from schema 4 only/);
 }
 
-const bad = path.join(dir, 'bad.db');
-old = new DatabaseSync(bad);
-old.exec('create table state(id integer primary key, json text)');
-old.prepare('insert into state values(1,?)').run(JSON.stringify({ systems: [{ id: 's', name: 'S', nodes: [N('o', 'missing', 'w')], baselines: [] }] }));
-old.close();
-assert.throws(() => store.open(bad), /Migration refused/, 'invalid blob is refused, not migrated');
 // milestone description and goal are kept with the milestone
 {
   const mdb = store.open(path.join(dir, "milestones.db"));
@@ -335,13 +275,6 @@ assert.throws(() => store.open(bad), /Migration refused/, 'invalid blob is refus
   assert.equal(o2.prepare("select value from meta where key='schema'").get().value, '9', 'unknown schema is not changed');
   o2.close();
 }
-// store: schema 1 keeps the old blob table as legacy_state
-{
-  const o = new DatabaseSync(path.join(dir, 'legacy.db'));
-  assert(o.prepare("select 1 from sqlite_master where name='legacy_state'").get(), 'legacy blob kept');
-  assert.equal(o.prepare("select 1 from sqlite_master where name='state'").get(), undefined, 'old state table renamed');
-  o.close();
-}
 fs.rmSync(dir, { recursive: true, force: true });
 // CSV export
 assert.equal(toCsv([['a', 'b,c', 'say "hi"'], ['line\nbreak', null, 3]]), '\uFEFFa,"b,c","say ""hi"""\r\n"line\nbreak",,3\r\n', 'CSV quoting, nulls and BOM');
@@ -404,15 +337,59 @@ fs.rmSync(dir, { recursive: true, force: true });
 {
   const stored = [{ id: 's', changes: [{ item: 'p' }], baselines: [{ rev: 1, changes: [{ item: 'x' }] }, { rev: 2, changes: [{ item: 'y' }] }] }];
   const file = { systems: [{ id: 's', name: 'S', nodes: [N('x', '', 'w')], baselines: [{ rev: 1, nodes: [] }, { rev: 2, nodes: [] }] }] };
-  keepChanges(file, stored, 'T');
+  keepChanges(file, stored);
   assert.deepEqual(file.systems[0].baselines.map(b => b.changes), [[{ item: 'x' }], [{ item: 'y' }]], 'approved changes kept by rev');
-  assert.deepEqual(file.systems[0].changes.map(c => [c.kind, c.item]), [['added', 'x']], 'pending log recomputed from the data');
+  assert.deepEqual(file.systems[0].changes, [{ item: 'p' }], 'the stored pending log is kept as the seed');
+  assert.deepEqual(pendingOf(file.systems[0], 'T').map(c => [c.kind, c.item]), [['added', 'x']], 'cli set then recomputes the pending log from the data');
   const kept = { systems: [{ id: 's', name: 'S', nodes: [], baselines: [{ rev: 1, nodes: [], changes: [] }], changes: [] }] };
-  keepChanges(kept, stored, 'T');
+  keepChanges(kept, stored);
   assert.deepEqual(kept.systems[0].baselines[0].changes, [], 'a list in the file (even empty) replaces the stored one');
   const fresh = { systems: [{ id: 'new', name: 'N', nodes: [], baselines: [{ rev: 1, nodes: [] }] }] };
-  keepChanges(fresh, stored, 'T');
+  keepChanges(fresh, stored);
   assert.deepEqual([fresh.systems[0].baselines[0].changes, fresh.systems[0].changes], [[], []], 'a system not stored before starts empty');
+}
+// store.dataFolder: live and dev folders are siblings under one app-data base (cli.js and mcp-tools.js use it)
+assert.equal(path.basename(store.dataFolder('pm-central-lite')), 'pm-central-lite');
+assert.equal(path.dirname(store.dataFolder('pm-central-lite')), path.dirname(store.dataFolder('pm-central-lite-dev')), 'live and dev share a base folder');
+// store.sameFile (#20): a link to the same file, or a folder reached through a link, is the same file; a different file is not
+{
+  const sd = fs.mkdtempSync(path.join(os.tmpdir(), 'pmcl-same-'));
+  const real = path.join(sd, 'real.db'); fs.writeFileSync(real, 'x');
+  fs.mkdirSync(path.join(sd, 'copy')); fs.symlinkSync(real, path.join(sd, 'copy', 'pmcl.db'));
+  fs.symlinkSync(sd, path.join(sd, 'linkdir'));
+  assert(store.sameFile(path.join(sd, 'copy', 'pmcl.db'), real), 'a copy whose db links to the file is the same file');
+  assert(store.sameFile(path.join(sd, 'linkdir', 'real.db'), real), 'a folder reached through a link is the same folder');
+  assert(!store.sameFile(path.join(sd, 'other.db'), real), 'a different file is not the same');
+  assert(!store.sameFile(path.join(sd, 'nofolder', 'x.db'), real), 'a path that does not exist is not the same');
+  fs.rmSync(sd, { recursive: true, force: true });
+}
+// logic.why(): the reason ok() is built on (the MCP shows it); ok() is exactly why() === null
+{
+  const base = [N('a', '', 'w'), N('a1', 'a', 'w'), N('d1', 'a', 'd')];
+  assert(/cycle/.test(why(base, base[0], 'a1')), 'a node under its own descendant: cycle reason');
+  assert(/cycle/.test(why(base, base[0], 'a')), 'a node as its own parent: cycle reason');
+  assert(/deliverable cannot have children/.test(why([...base, N('y', '', 'w')], N('y', '', 'w'), 'd1')), 'under a deliverable: reason');
+  const chain = [N('c1', '', 'w'), N('c2', 'c1', 'w'), N('c3', 'c2', 'w'), N('c4', 'c3', 'w'), N('c5', 'c4', 'w'), N('c6', 'c5', 'w')], xw = N('x', '', 'w');
+  assert(/max 6 levels/.test(why([...chain, xw], xw, 'c6')), 'below level 6: depth reason');
+  assert.equal(why([...chain, xw], xw, 'c5'), null, 'exactly level 6 is allowed');
+  assert.equal(ok([...chain, xw], xw, 'c5'), true, 'ok() agrees with why()');
+}
+// store.commitGuarded (cli.js set and the MCP write, #38): a stale base writes nothing; an invalid state writes nothing (GuardError);
+// a good write is stamped, backed up and written
+{
+  const gdir = fs.mkdtempSync(path.join(os.tmpdir(), 'pmcl-guard-'));
+  const f = path.join(gdir, 'pmcl.db');
+  const g = store.open(f); store.save(g, state());
+  const base = store.fingerprint(store.load(g)), before = JSON.stringify(store.load(g));
+  assert.equal(store.commitGuarded(g, f, 'stale', () => state(), 'test'), false, 'a stale base is refused');
+  assert.equal(JSON.stringify(store.load(g)), before, 'a stale base writes nothing');
+  assert.throws(() => store.commitGuarded(g, f, base, S => { S.systems[0].nodes.push({ id: 'zz', p: '', t: 'x', name: 'Bad type' }); return S; }, 'test'),
+    e => e instanceof store.GuardError && e.problems.length > 0, 'an invalid state is refused with its problems');
+  assert.equal(JSON.stringify(store.load(g)), before, 'an invalid state writes nothing');
+  assert.equal(store.commitGuarded(g, f, base, S => { S.systems[0].nodes[0].name = 'Renamed'; return S; }, 'test'), true, 'a good write lands');
+  assert.equal(store.load(g).systems[0].nodes[0].name, 'Renamed', 'the renamed node is stored');
+  assert(fs.readdirSync(path.join(gdir, 'backups')).length >= 1, 'a backup is taken before the write');
+  g.close(); fs.rmSync(gdir, { recursive: true, force: true });
 }
 // store: refused opens change nothing and take no backup (#32, #36, #56)
 {
@@ -428,14 +405,6 @@ fs.rmSync(dir, { recursive: true, force: true });
   assert.throws(() => store.open(v4, { allowMigrate: false }), /Migrations run from the live folder/);
   assert.deepEqual(fs.readFileSync(v4), before4, 'refused migration: file unchanged');
   assert(!fs.existsSync(path.join(sdir, 'backups')), 'refused migration: no backup taken');
-  const blob = path.join(sdir, 'blob.db'), ob = new DatabaseSync(blob);
-  ob.exec('create table state(id integer primary key, json text)');
-  ob.prepare('insert into state values(1,?)').run(JSON.stringify({ systems: [{ id: 's', name: 'S', nodes: [N('o', 'missing', 'w')], baselines: [] }] }));
-  ob.close();
-  const beforeBlob = fs.readFileSync(blob);
-  assert.throws(() => store.open(blob), /Migration refused, database unchanged/);
-  assert.deepEqual(fs.readFileSync(blob), beforeBlob, 'refused blob: the file is byte-for-byte unchanged (#56)');
-  assert(!fs.existsSync(path.join(sdir, 'backups')), 'refused blob: no backup taken');
   fs.rmSync(sdir, { recursive: true, force: true });
 }
 // store.saveIf (cli.js set and the app save, #38, #55): a stale base is refused; a second writer cannot commit in the middle

@@ -80,26 +80,18 @@ const S = () => ({
     assert.deepEqual(JSON.parse(cli(['get'], dir).stdout), before);
     fs.rmSync(dir, { recursive: true, force: true });
   });
-  await run('get on an older (schema 2) db migrates it and keeps a backup of the old schema', async () => {
+  await run('get on an older (schema 2) db is refused: nothing changed, no backup (schemas 1-3 are not migrated)', async () => {
     const dir = tmp(), file = path.join(dir, 'pmcl.db');
     const o = new DatabaseSync(file);
     o.exec(`create table meta(key text primary key, value text not null);
-      create table systems(id text primary key, pos integer not null, name text not null);
-      create table nodes(system_id text not null, id text not null, pos integer not null, parent_id text not null, type text not null, name text not null, note text, primary key(system_id, id));
-      create table baselines(system_id text not null, rev integer not null, pos integer not null, date text not null, note text, primary key(system_id, rev));
-      create table baseline_nodes(system_id text not null, rev integer not null, pos integer not null, id text not null, parent_id text not null, type text not null, name text not null, note text, primary key(system_id, rev, pos));
-      insert into meta values('schema','2'), ('panes','[]'), ('tab','"wbs"'), ('fp','0');
-      insert into systems values('s1',0,'Sys');
-      insert into nodes values('s1','w1',0,'','w','Root',null);`);
+      insert into meta values('schema','2');`);
     o.close();
+    const before = fs.readFileSync(file);
     const r = cli(['get'], dir);
-    assert.equal(r.status, 0, r.stderr);
-    assert.equal(JSON.parse(r.stdout).systems[0].nodes[0].name, 'Root', 'node kept through the migration');
-    const bk = backups(dir);
-    assert.equal(bk.length, 1, 'one backup taken before migrating');
-    const old = new DatabaseSync(path.join(dir, 'backups', bk[0]));
-    assert.equal(old.prepare("select value from meta where key='schema'").get().value, '2', 'the backup is the old schema');
-    old.close();
+    assert.notEqual(r.status, 0, 'get exits with an error');
+    assert(r.stderr.includes('migrates from schema 4 only'), r.stderr);
+    assert.deepEqual(fs.readFileSync(file), before, 'the file is unchanged');
+    assert.equal(backups(dir).length, 0, 'no backup taken');
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
@@ -198,6 +190,20 @@ const S = () => ({
     assert.equal(runCli(['get'], withEnv({ HOME: h, PMCL_ALLOW_MIGRATE: '1' }, ['PMCL_DATA'])).status, 0, 'the flag migrates');
     assert.equal(schemaOf(file), '6');
     fs.rmSync(h, { recursive: true, force: true });
+  });
+  await run('a copy folder whose pmcl.db links to the live db is refused, and the live db is unchanged (#20)', async () => {
+    if (process.platform === 'win32') return;
+    const h = home(), live = liveOf(h), file = path.join(live, 'pmcl.db');
+    oldDb(file);
+    const before = fs.readFileSync(file);
+    const copy = tmp();
+    fs.symlinkSync(file, path.join(copy, 'pmcl.db'));
+    const r = runCli(['get'], withEnv({ HOME: h, PMCL_DATA: copy }));
+    assert.notEqual(r.status, 0, 'refused');
+    assert(/Migrations run from the live folder/.test(r.stderr), r.stderr);
+    assert.deepEqual(fs.readFileSync(file), before, 'the live db is unchanged');
+    assert(!fs.existsSync(path.join(copy, 'backups')), 'no backup in the copy folder');
+    fs.rmSync(h, { recursive: true, force: true }); fs.rmSync(copy, { recursive: true, force: true });
   });
   await run('a dev copy (PMCL_DATA set to another folder) still migrates (#36)', async () => {
     const dir = tmp(); oldDb(path.join(dir, 'pmcl.db'));

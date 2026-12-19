@@ -29,9 +29,10 @@
 9. [ ] Ship order: merge fix/review-bugs first, then rebase each feature branch onto the new main before its ship (the feature branches are based on older commits)
 10. [ ] Diagram zoom
 12. [ ] Add new projects at the top level, and log out and log into a different project
-13. [ ] Automated tests for baseline approve, reject, undo and history in the Baseline control tab (the page tests cover the change log logic only)
+13. [x] Automated tests for baseline approve, reject, undo and history in the Baseline control tab (feature/lazy-tests-baseline-6, test-page.js)
 
 ## Done
+19. [x] Errors #20 (copy folder linked to live) and #24 (startup error after open) fixed; live check follows links (v0.9.0, fix/errors-20-24)
 1. [x] Undo (v0.3.0)
 2. [x] Adding a child keeps the current selection instead of selecting the new child (v0.3.0)
 3. [x] Show multiple systems stacked on top of each other in one diagram view (v0.3.0)
@@ -49,7 +50,32 @@
 15. [x] Save only the rows that changed (merged to main f8afc84, not shipped; ERROR_LOG #31)
 16. [x] MCP tool layer: list, read, add, rename, move and snap_baseline, with the guarded write path (merged to main 550b2fe, not shipped)
 17. [x] MCP stdio server with a live-folder guard, and cli.js set recomputes the pending change log (fix/open-items, not merged; ERROR_LOG #58)
+18. [x] Lazymode cleanup (merged and shipped in v0.9.0), branches stacked in this order: docs/lazymode-review (1b4bdaf), feature/lazy-cleanup-1 (e541f1d: one write path, dataFolder, dlg), feature/lazy-guard-2 (58d26ea: commitGuarded, logic.why), feature/lazy-tests-3 (24b57ac: known-bugs harness removed, saveFromPage), feature/lazy-migrations-4 (6ea0a4d: schemas 1-3 and the blob refused, one DDL), feature/lazy-ui-5 (c66e68b: one column list, statuses from logic.js), feature/lazy-tests-baseline-6 (99cef7b, baseline tests). Not shipped.
 
 ## Future / open
 1. [ ] In-app chat panel (app calls the Claude API; needs an API key, billed per token)
 2. [ ] Embedded terminal pane running Claude Code inside the app window
+3. [ ] Windows package check in the workflow: stamp the version into dist-browser, hash the files, test the unzipped copy in Chrome on Windows (smoke list), and block the ship until it passes on the same hash
+
+## Needs your input (left open by the lazymode run; answer and I will pick them up)
+1. [x] Lazymode #11: pre-Electron db import cut from main.js (feature/lazy-cut-import-7, not merged).
+2. [x] ERROR_LOG #20: reproduced (a copy folder whose pmcl.db links to live) and fixed in v0.9.0 (fix/errors-20-24, 1c4c036).
+3. [ ] ERROR_LOG #24: fixed in v0.9.0 (1c4c036). Still needs your look: start the app on a schema-99 db (PMCL_DATA set to a folder holding one) and confirm the error box shows the message; then it moves to Fixed.
+4. [x] Merge and ship: the lazymode stack and fixes #20 and #24 merged to main and shipped as v0.9.0 (item 18 of Done). Note: branch feature/lazy-migrations-4 refuses dbs older than schema 4 (live is schema 6, checked read-only).
+5. [ ] Lazymode #15 (deferred): keep the file-migration runner in logic.js with zero migrations, or cut it to a refuse-if-newer check?
+6. [ ] Other 2: what must the MCP report for milestone criteria, and what is the "not updated" query?
+7. [ ] Other 4: hide columns: per pane, or for the whole app? Which columns?
+8. [ ] Other 6: redraw only the changed row: measure first. Does the page feel slow at 5,000 items? (logic timing is fine: DEC18.)
+9. [ ] Other 8: should the app refuse an older db on open, as cli.js does (recommended), or keep migrating it?
+10. [ ] Other 10: diagram zoom: buttons, the mouse wheel, or both; what range?
+11. [ ] Other 12: what is a project: a system, or a separate database file?
+12. [ ] Priority 1 #1: store baselines as changes from the previous baseline. This is a schema change (ERROR_LOG #59): approve it?
+13. [ ] Priority 2 #1: budget, dependencies and calendar fields: schema change. Approve, and list the fields?
+14. [ ] Priority 2 #2: planning scope for the first release: dependencies, durations, calendar, Gantt, or a subset?
+15. [ ] Priority 2 #3: passing criteria: which fields, and who checks them?
+16. [ ] Priority 3: Excel export needs a library (ask first, per CLAUDE.md): approve one, or PDF and CSV only?
+17. [ ] Priority 4: budget rollup rules by WBS element and milestone: what is rolled up, and how are gaps handled?
+18. [ ] Priority 5: credit rules for progress: which rules (0/50/100, milestone-based, or other)?
+19. [ ] Contracts tab: fields, and how a contract links to a deliverable?
+20. [ ] Future 1: in-app chat: provide an API key source and approve the cost?
+21. [ ] Future 2: embedded terminal: scope and whether it is wanted now?

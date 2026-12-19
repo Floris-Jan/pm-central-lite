@@ -1,6 +1,7 @@
 // Page logic from index.html, run through test-lib.js's loader. Run: node test-page.js
-const assert = require('assert');
+const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path');
 const { run, finish, loadPage, sample, MS } = require('./test-lib.js');
+const store = require('./store.js');
 // element-like object for run(act, a): a.closest('[data-pane]') returns the pane
 const A = (id, extra = '') => `({dataset:{id:${JSON.stringify(id)}${extra}}, closest:()=>({dataset:{pane:'0'}, querySelector:()=>null})})`;
 
@@ -384,6 +385,90 @@ const A = (id, extra = '') => `({dataset:{id:${JSON.stringify(id)}${extra}}, clo
     assert.equal(p.host.saves.length, n, 'the queued save did not run');
     assert(p.host.alerts.some(m => m.includes('was not saved')), 'alert says the edits were not saved');
     assert.equal(p.ev('S.systems[0].name'), 'Outside', 'the view is the disk data');
+    assert.equal(p.ev('S.systems[0].nodes.length'), 6);
+  });
+
+  // ---- Baseline control: approve, reject, undo and history (BACKLOG 'Other' 13) ----
+  // A button press as the page sees it: run(act, element) with the pane and the note box it reads.
+  const press = (p, act, note = '') => p.ev(`run('${act}', {dataset:{id:''}, closest:()=>({dataset:{pane:'0'}, querySelector:()=>({value:${JSON.stringify(note)}})})})`);
+  await run('approve: the pending changes become that baseline\'s changes, and the pending list clears', async () => {
+    const p = await loadPage({ loaded: sample() });
+    p.ev("S.systems[0].baselines = []; S.systems[0].changes = []");
+    await press(p, 'snap', 'Rev 1');
+    assert.equal(p.ev('S.systems[0].baselines.length'), 1, 'first approval adds baseline 1');
+    assert.equal(p.ev('S.systems[0].baselines[0].note'), 'Rev 1', 'the note is kept');
+    p.ev("S.systems[0].nodes.find(n=>n.id==='d1').name='Spec 2'; commit()");
+    assert.deepEqual(p.ev('S.systems[0].changes.map(c=>[c.kind,c.item])'), [['changed', 'd1']], 'the rename is pending');
+    await press(p, 'snap', 'Rev 2');
+    assert.equal(p.ev('S.systems[0].baselines.length'), 2, 'second approval adds baseline 2');
+    assert.deepEqual(p.ev('S.systems[0].baselines[1].changes.map(c=>[c.kind,c.item])'), [['changed', 'd1']], 'baseline 2 approved the rename');
+    assert.equal(p.ev('S.systems[0].changes.length'), 0, 'the pending list is cleared');
+  });
+  await run('reject: puts the data back to the last baseline only when confirmed; undo brings the rejected change back', async () => {
+    const p = await loadPage({ loaded: sample() });
+    p.ev("S.systems[0].baselines = []; S.systems[0].changes = []");
+    await press(p, 'snap', 'Base');
+    p.ev("S.systems[0].nodes.find(n=>n.id==='d1').name='Spec 2'; commit()");
+    p.host.confirmAnswer = false;
+    await press(p, 'reject');
+    assert.equal(p.ev("S.systems[0].nodes.find(n=>n.id==='d1').name"), 'Spec 2', 'a refused reject changes nothing');
+    p.host.confirmAnswer = true;
+    await press(p, 'reject');
+    assert.equal(p.ev("S.systems[0].nodes.find(n=>n.id==='d1').name"), 'Spec', 'reject goes back to baseline 1 (the sample name)');
+    assert.equal(p.ev('S.systems[0].changes.length'), 0, 'nothing is pending after a reject');
+    p.ev('undo()');
+    assert.equal(p.ev("S.systems[0].nodes.find(n=>n.id==='d1').name"), 'Spec 2', 'undo brings the rejected change back');
+  });
+  await run('history: newest first, the approve label counts up, reject is disabled with nothing pending', async () => {
+    const p = await loadPage({ loaded: sample() });
+    p.ev("S.systems[0].baselines = []; S.systems[0].changes = []");
+    const html = () => p.ev('baseHTML(S.panes[0], S.systems[0])');
+    assert(html().includes('Approve as baseline 1') && /data-act="reject" disabled/.test(html()), 'no baseline: reject disabled');
+    await press(p, 'snap', 'First');
+    p.ev("S.systems[0].nodes.find(n=>n.id==='d1').name='Spec 2'; commit()");
+    await press(p, 'snap', 'Second');
+    const h = html();
+    assert(h.includes('Approve as baseline 3'), 'the approve label counts up');
+    assert(h.indexOf('Baseline 2') < h.indexOf('Baseline 1'), 'history is newest first');
+    assert(h.includes('First') && h.includes('Second'), 'notes shown in history');
+    assert(/data-act="reject" disabled/.test(h), 'nothing pending: reject disabled');
+  });
+
+  // ---- one column list for the sheet and the CSV (#7), one status list (#8) ----
+  await run('the sheet headers and the CSV header are the same columns, in the same order (#7)', async () => {
+    const p = await loadPage({ loaded: sample() });
+    const pane = "{ sys:'s1', view:'tree', collapsed:{}, sel:null, msf:'', dq:'' }";
+    const sheetLabels = [...p.ev(`delHTML(${pane}, S.systems[0])`).matchAll(/<th><span class="ci">[A-Z]<\/span>([^<]+)<span/g)].map(m => m[1]);
+    p.ev("CAP = null; io.exportCsv = (n, t) => { CAP = t; return true; }");
+    p.ev(`exportCsv(${pane}, S.systems[0])`);
+    const csvHeader = p.ev('CAP').replace(/^\uFEFF/, '').split('\r\n')[0].split(',');
+    assert.deepEqual(sheetLabels, csvHeader);
+    assert.equal(sheetLabels.length, p.ev('COLUMNS.length'));
+  });
+  await run('status choices come from logic.js: the sheet and the card offer the same four (#8)', async () => {
+    const p = await loadPage({ loaded: sample() });
+    const list = p.ev('DELIV_STATUSES.join("|")');
+    assert.equal(list, 'Not started|In progress|Complete|On hold');
+    const sheet = p.ev(`delHTML({ sys:'s1', view:'tree', collapsed:{}, sel:null, msf:'', dq:'' }, S.systems[0])`);
+    assert(sheet.includes('>Not started</option>') && sheet.includes('>On hold</option>'), 'the sheet offers the statuses');
+  });
+
+  // ---- the real save path (main.js 'save' is store.saveFromPage) on a fresh db ----
+  await run('fresh db: the second save after the first is accepted, and both nodes reach the db (#21)', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pmcl-page-')), db = store.open(path.join(dir, 'pmcl.db'));
+    const p = await loadPage({ loaded: null, saveResult: q => store.saveFromPage(db, q.json, q.base) });
+    p.ev("add(S.panes[0], '', 'w', null)");
+    await new Promise(r => setImmediate(r));
+    p.ev("add(S.panes[0], '', 'w', null)");
+    await new Promise(r => setImmediate(r));
+    assert.equal(store.load(db).systems[0].nodes.length, 2, 'both saves reached the db');
+    db.close(); fs.rmSync(dir, { recursive: true, force: true });
+  });
+  await run('first change after an outside reload can be undone (#26)', async () => {
+    const p = await loadPage({ loaded: sample() });
+    p.host.reload(sample());
+    p.ev("add(S.panes[0], '', 'w', null)");
+    p.ev('undo()');
     assert.equal(p.ev('S.systems[0].nodes.length'), 6);
   });
 
