@@ -5,7 +5,7 @@
 //   schema 4 = no props column; migration 4 -> 5 adds it
 //   schema 5 = no change log; migration 5 -> 6 adds table `changes` and fills it (see migrateV5)
 //   schema 6 = no contracts, critical path or people; migration 6 -> 7 adds columns `contracts` and `cp` (JSON) to systems and baselines,
-//   `people` (JSON) to systems, and turns typed person names into people (logic.namesToPeople); organizations go in meta (`orgs`)
+//   `people` (JSON) to systems, `handoffs` (JSON, interface dates) to systems and baselines, and turns typed person names into people (logic.namesToPeople); organizations go in meta (`orgs`)
 // Databases older than schema 4 (the blob, schemas 1-3) are refused, not migrated: none is kept any more.
 // Contracts and the critical path (schema 7) are JSON text per system and per baseline (null when there are none).
 // ponytail: the whole contracts list of a system is one value, rewritten when any contract changes; fine for tens of contracts, use tables for hundreds.
@@ -30,11 +30,11 @@ const SCHEMA = '7', TABLES = ['meta', 'systems', 'nodes', 'baselines', 'baseline
 // Current layout (schema 7), used for a new database and by migrateV5 (create-if-not-exists: only the new table is added on an older db).
 const DDL = `
 create table if not exists meta(key text primary key, value text not null);
-create table if not exists systems(id text primary key, pos integer not null, name text not null, contracts text, cp text, people text);
+create table if not exists systems(id text primary key, pos integer not null, name text not null, contracts text, cp text, people text, handoffs text);
 create table if not exists nodes(system_id text not null, id text not null, pos integer not null,
   parent_id text not null, type text not null, name text not null, note text, ms text, props text, primary key(system_id, id));
 create table if not exists baselines(system_id text not null, rev integer not null, pos integer not null,
-  date text not null, note text, contracts text, cp text, primary key(system_id, rev));
+  date text not null, note text, contracts text, cp text, handoffs text, primary key(system_id, rev));
 create table if not exists baseline_nodes(system_id text not null, rev integer not null, pos integer not null,
   id text not null, parent_id text not null, type text not null, name text not null, note text, ms text, props text,
   primary key(system_id, rev, pos));
@@ -78,7 +78,7 @@ function refuseIf(opts, schema) {
 function migrateV6(db, setSchema = true) {
   db.exec('begin');
   try {
-    for (const [t, cols] of [['systems', ['contracts', 'cp', 'people']], ['baselines', ['contracts', 'cp']]]) {
+    for (const [t, cols] of [['systems', ['contracts', 'cp', 'people', 'handoffs']], ['baselines', ['contracts', 'cp', 'handoffs']]]) {
       const have = new Set(db.prepare(`pragma table_info(${t})`).all().map(c => c.name));
       for (const c of cols) if (!have.has(c)) db.exec(`alter table ${t} add column ${c} text`);
     }
@@ -133,11 +133,11 @@ function load(db) {
   const nodeOf = r => optNote({ id: r.id, p: r.parent_id, t: r.type, name: r.name, ...msOf(r), ...(r.props === null ? {} : JSON.parse(r.props)) }, r);
   const nodesQ = db.prepare('select id, parent_id, type, name, note, ms, props from nodes where system_id=? order by pos');
   const bnodesQ = db.prepare('select id, parent_id, type, name, note, ms, props from baseline_nodes where system_id=? and rev=? order by pos');
-  const basesQ = db.prepare('select rev, date, note, contracts, cp from baselines where system_id=? order by pos');
-  const extras = r => ({ ...(r.contracts === null ? {} : { contracts: JSON.parse(r.contracts) }), ...(r.cp === null ? {} : { cp: JSON.parse(r.cp) }) });
+  const basesQ = db.prepare('select rev, date, note, contracts, cp, handoffs from baselines where system_id=? order by pos');
+  const extras = r => ({ ...(r.contracts === null ? {} : { contracts: JSON.parse(r.contracts) }), ...(r.cp === null ? {} : { cp: JSON.parse(r.cp) }), ...(r.handoffs === null ? {} : { handoffs: JSON.parse(r.handoffs) }) });
   const chgQ = db.prepare('select at, item, code, name, kind, field, old_val, new_val from changes where system_id=? and rev=? order by pos');
   const chgOf = (sid, rev) => chgQ.all(sid, rev).map(r => ({ at: r.at, item: r.item, code: r.code, name: r.name, kind: r.kind, field: r.field, old: r.old_val, new: r.new_val }));
-  S.systems = db.prepare('select id, name, contracts, cp, people from systems order by pos').all().map(s => ({
+  S.systems = db.prepare('select id, name, contracts, cp, people, handoffs from systems order by pos').all().map(s => ({
     id: s.id, name: s.name,
     nodes: nodesQ.all(s.id).map(nodeOf),
     changes: chgOf(s.id, 0),
@@ -155,9 +155,9 @@ function save(db, S) {
 
 // Column names and primary-key width of each table. The primary key is always the first columns of a row.
 const COLS = {
-  meta: ['key', 'value'], systems: ['id', 'pos', 'name', 'contracts', 'cp', 'people'],
+  meta: ['key', 'value'], systems: ['id', 'pos', 'name', 'contracts', 'cp', 'people', 'handoffs'],
   nodes: ['system_id', 'id', 'pos', 'parent_id', 'type', 'name', 'note', 'ms', 'props'],
-  baselines: ['system_id', 'rev', 'pos', 'date', 'note', 'contracts', 'cp'],
+  baselines: ['system_id', 'rev', 'pos', 'date', 'note', 'contracts', 'cp', 'handoffs'],
   baseline_nodes: ['system_id', 'rev', 'pos', 'id', 'parent_id', 'type', 'name', 'note', 'ms', 'props'],
   changes: ['system_id', 'rev', 'pos', 'at', 'item', 'code', 'name', 'kind', 'field', 'old_val', 'new_val'],
 };
@@ -176,11 +176,12 @@ function rowsOf(S) {
   const changeRows = (sid, rev, list = []) => list.forEach((c, i) => put('changes', [sid, rev, i, c.at, c.item, c.code ?? null, c.name, c.kind, c.field ?? null, c.old ?? null, c.new ?? null]));
   // empty lists are stored as null, so a system with no contracts and no path reads back without the keys
   const ctr = x => (x.contracts?.length ? JSON.stringify(x.contracts) : null), cpOf = x => (x.cp && Object.values(x.cp).some(v => (Array.isArray(v) ? v.length : v != null && v !== '')) ? JSON.stringify(x.cp) : null); // any content (e.g. box positions), not only links
+  const hof = x => (x.handoffs?.length ? JSON.stringify(x.handoffs) : null);
   S.systems.forEach((s, si) => {
-    put('systems', [s.id, si, s.name, ctr(s), cpOf(s), s.people?.length ? JSON.stringify(s.people) : null]);
+    put('systems', [s.id, si, s.name, ctr(s), cpOf(s), s.people?.length ? JSON.stringify(s.people) : null, hof(s)]);
     s.nodes.forEach((n, i) => put('nodes', [s.id, n.id, i, n.p, n.t, n.name, n.note ?? null, tags(n), props(n)]));
     s.baselines.forEach((b, bi) => {
-      put('baselines', [s.id, b.rev, bi, b.date, b.note ?? null, ctr(b), cpOf(b)]);
+      put('baselines', [s.id, b.rev, bi, b.date, b.note ?? null, ctr(b), cpOf(b), hof(b)]);
       b.nodes.forEach((n, i) => put('baseline_nodes', [s.id, b.rev, i, n.id, n.p, n.t, n.name, n.note ?? null, tags(n), props(n)]));
       changeRows(s.id, b.rev, b.changes);
     });

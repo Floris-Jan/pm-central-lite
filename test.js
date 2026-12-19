@@ -194,7 +194,7 @@ db.close();
 {
   const v6 = path.join(dir, 'v6.db');
   let o = store.open(v6); store.save(o, got5); // a schema-7 db with got5's data...
-  o.exec("alter table systems drop column contracts; alter table systems drop column cp; alter table baselines drop column contracts; alter table baselines drop column cp; update meta set value='6' where key='schema'");
+  o.exec("alter table systems drop column contracts; alter table systems drop column cp; alter table systems drop column people; alter table systems drop column handoffs; alter table baselines drop column contracts; alter table baselines drop column cp; alter table baselines drop column handoffs; update meta set value='6' where key='schema'");
   o.close(); // ...turned back into the schema-6 layout
   assert.throws(() => store.open(v6, { allowMigrate: false }), /schema 6; the code expects 7/, 'refused without the flag');
   o = store.open(v6);
@@ -263,7 +263,7 @@ db.close();
   let o = store.open(f6);
   const st6 = { milestones: [], systems: [{ id: 's', name: 'S', nodes: [{ id: 'd', p: '', t: 'd', name: 'D', manager: 'Rosa' }], baselines: [{ rev: 1, date: '2026-01-01T00:00:00Z', nodes: [{ id: 'd', p: '', t: 'd', name: 'D', manager: 'Rosa' }], changes: [] }], changes: [] }] };
   store.save(o, st6);
-  o.exec("alter table systems drop column people; alter table systems drop column contracts; alter table systems drop column cp; alter table baselines drop column contracts; alter table baselines drop column cp; update meta set value='6' where key='schema'");
+  o.exec("alter table systems drop column people; alter table systems drop column handoffs; alter table baselines drop column handoffs; alter table systems drop column contracts; alter table systems drop column cp; alter table baselines drop column contracts; alter table baselines drop column cp; update meta set value='6' where key='schema'");
   o.exec("update nodes set props='{\"manager\":\"Rosa\"}'; update baseline_nodes set props='{\"manager\":\"Rosa\"}'; delete from meta where key='orgs'");
   o.close();
   o = store.open(f6);
@@ -274,6 +274,24 @@ db.close();
   assert.deepEqual(m7.systems[0].changes, [], 'no false pending changes');
   assert.equal(m7.orgs.length, 4, 'organizations start with the usual four');
   o.close();
+}
+// interface dates: planned date, flags, rows, the ask list, validation, change log
+{
+  const { handoffPlanned, handoffLv, handoffRows, handoffsToAsk, extraChanges } = require('./logic.js');
+  const byId = { a: { id: 'a', t: 'd', plannedFinish: '2026-03-01', status: 'Complete' }, b: { id: 'b', t: 'd', plannedFinish: '2026-03-20', status: 'Complete' }, c: { id: 'c', t: 'd' } };
+  assert.equal(handoffPlanned({ links: ['a', 'b', 'c'] }, byId), '2026-03-20', 'latest planned finish');
+  assert.equal(handoffPlanned({ links: ['c'] }, byId), '', 'no planned finish yet');
+  assert.deepEqual(['2026-03-19', '2026-03-20', '2026-03-27', '2026-03-28'].map(need => handoffLv({ links: ['b'], need }, byId)), ['r', 'y', 'y', ''], 'planned after need red; within 7 days before need yellow');
+  assert.equal(handoffLv({ links: ['b'], need: '2026-03-01', status: 'Complete' }, byId), '', 'complete: no flag');
+  assert.equal(handoffLv({ links: ['b'], need: '2027-01-01', keptOpen: '1' }, byId), 'y', 'kept open: yellow');
+  const sys = { id: 's', name: 'S', baselines: [], nodes: Object.values(byId).map(n => ({ ...n, p: '', name: n.id })), handoffs: [
+    { id: 'h1', name: 'Drawings', need: '2026-03-10', links: ['a', 'b'] }, { id: 'h2', name: 'Done', status: 'Complete', links: ['a'] }, { id: 'h3', name: 'Open', links: ['a', 'c'] }] };
+  assert.deepEqual(handoffRows({ systems: [sys] }, { open: true }).map(r => [r.h.id, r.lv, r.slip]), [['h1', 'r', 10], ['h3', '', null]], 'open only, sorted by need date, with slip');
+  assert.deepEqual(handoffsToAsk(sys).map(h => h.id), ['h1'], 'asked when every linked deliverable is complete');
+  assert.deepEqual(validate({ milestones: [], systems: [sys] }), []);
+  const bad = validate({ milestones: [], systems: [{ ...sys, handoffs: [{ id: 'x', need: 'soon', links: ['zz'], status: 'Done' }] }] });
+  assert(bad.some(m => /bad need date/.test(m)) && bad.some(m => /does not exist/.test(m)) && bad.some(m => /bad status/.test(m)), bad.join('|'));
+  assert.deepEqual(extraChanges({ handoffs: [{ id: 'h', name: 'D', need: '2026-01-01' }] }, { handoffs: [{ id: 'h', name: 'D', need: '2026-02-01' }] }).map(e => [e.item, e.field, e.old, e.new]), [['h', 'need', '2026-01-01', '2026-02-01']], 'a need date change is a pending change');
 }
 // contracts and critical path: validation and change log
 {

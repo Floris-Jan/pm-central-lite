@@ -145,6 +145,18 @@ td input,td select{width:100%}
 .rs .warn{background:#fff7d1;color:#6b5300;padding:6px 10px;border-radius:4px;margin:6px 0}
 #pdlg{width:480px;border:1px solid #c5c9d3;border-radius:8px;padding:16px}
 #pdlg label{display:block;margin:6px 0;font-size:13px}#pdlg input,#pdlg select{width:100%;margin-top:3px}
+.ifw{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:10px}
+.ifw.both{grid-template-columns:repeat(auto-fill,minmax(620px,1fr))}
+.ifc{border:1px solid #d5d8e0;border-radius:6px;background:#fff;overflow:hidden}
+.ifc>h4{margin:0;padding:7px 10px;font-size:14px;background:#eef1f6;display:flex;gap:10px;align-items:baseline}
+.ifc>h4 .cnt{margin-left:auto;font-size:12px;font-weight:600}
+.ifc.r>h4{background:#fdecea}.ifc.r .cnt{color:#b42318}.ifc.y>h4{background:#fff7d1}.ifc.y .cnt{color:#6b5300}.ifc.g>h4{background:#e6f4ea}.ifc.g .cnt{color:#177a37}
+.ifs{display:grid;grid-template-columns:minmax(0,1fr) 4px minmax(0,1fr);gap:10px;padding:8px 10px}
+.ifs.one{grid-template-columns:minmax(0,1fr)}
+.ifs h5{margin:0 0 4px;font-size:12px;color:#667;text-transform:none}
+.ifs .orow{grid-template-columns:6.2em minmax(0,1fr) auto}
+.orow.done{color:#889}
+#card select[multiple]{height:140px}
 #card{width:620px;border:1px solid #c5c9d3;border-radius:8px;padding:16px}
 #card label{display:block;margin:8px 0;font-size:13px}
 #card input,#card select,#card textarea{width:100%;margin-top:3px}
@@ -160,6 +172,7 @@ td input,td select{width:100%}
   <button data-act="tab" data-v="ms">Milestones</button>
   <button data-act="tab" data-v="ct">Contracts</button>
   <button data-act="tab" data-v="rs">Resources</button>
+  <button data-act="tab" data-v="if">Interfaces</button>
   <span class="sp"></span>
   <button data-act="undo" title="Ctrl/Cmd+Z">Undo</button><button data-act="redo" title="Ctrl/Cmd+Shift+Z">Redo</button>
   <button data-act="split">Side by side</button>
@@ -257,7 +270,22 @@ function track() {
   return changed;
 }
 // Saves only when the data changed. Selection and view changes just redraw (pane state is saved with the next data change).
-const commit = () => { if (track()) save(); render(); };
+const commit = () => { if (track()) { if (askHandoffs()) track(); save(); } render(); };
+// When every deliverable linked to an interface is Complete, ask once: complete the interface, or keep it open (then it is an open item
+// on the Overview). A kept-open interface whose deliverables are no longer all complete is asked about again later.
+function askHandoffs() {
+  let changed = false;
+  for (const s of S.systems) {
+    const byId = Object.fromEntries(s.nodes.map(n => [n.id, n]));
+    for (const h of s.handoffs || []) if (h.keptOpen && !linksDone(h, byId)) { delete h.keptOpen; changed = true; }
+    for (const h of handoffsToAsk(s)) {
+      if (confirm(`All deliverables linked to the interface “${h.name || 'unnamed'}” (${s.name}) are Complete.\n\nOK: mark the interface Complete.\nCancel: keep it open; it stays on the Overview as an open item.`)) h.status = 'Complete';
+      else h.keptOpen = '1';
+      changed = true;
+    }
+  }
+  return changed;
+}
 function step(from, to) {
   const prev = from.pop();
   if (prev === undefined) return;
@@ -348,8 +376,8 @@ const addPerson = (s, name) => new Promise(res => {
 // ---- baseline changes: the change log (logic.js changesOf / pendingOf) ----
 const sum = L => { const c = k => L.filter(e => e.kind === k).length; return `+${c('added')} −${c('removed')} ~${c('changed')} ↦${c('moved')} ⇅${c('reordered')}`; };
 const KIND_LABEL = { added: 'Added', removed: 'Removed', moved: 'Moved', reordered: 'Reordered' };
-const FIELD_NAME = k => ({ name: 'Name', note: 'Notes', ms: 'Milestone', t: 'Type', cam: 'CAM', status: 'Status', number: 'Number', vendor: 'Vendor', pm: 'PM', value: 'Value', start: 'Start', end: 'End', freq: 'Reporting frequency', lastReport: 'Last report', notes: 'Notes', wbs: 'WBS elements', due: 'Contracted date', done: 'Delivered on', links: 'Linked deliverables', crit: 'Critical items', ...Object.fromEntries([...CARD_TEXT, ...CARD_DATES]) })[k] ?? k;
-const chgVal = (e, v) => (v === null ? '<i>(empty)</i>' : e.field === 'ms' ? esc(msName(v)) : PERSON_KEYS.includes(e.field) || e.field === 'pm' ? esc(anyName(v)) : esc(v));
+const FIELD_NAME = k => ({ name: 'Name', note: 'Notes', ms: 'Milestone', t: 'Type', cam: 'CAM', status: 'Status', number: 'Number', vendor: 'Vendor', pm: 'PM', value: 'Value', start: 'Start', end: 'End', freq: 'Reporting frequency', lastReport: 'Last report', notes: 'Notes', wbs: 'WBS elements', due: 'Contracted date', done: 'Delivered on', links: 'Linked deliverables', need: 'Need date', fromOrg: 'From organization', toOrg: 'To organization', fromPerson: 'From person', toPerson: 'To person', keptOpen: 'Kept open', crit: 'Critical items', ...Object.fromEntries([...CARD_TEXT, ...CARD_DATES]) })[k] ?? k;
+const chgVal = (e, v) => (v === null ? '<i>(empty)</i>' : e.field === 'ms' ? esc(msName(v)) : PERSON_KEYS.includes(e.field) || ['pm', 'fromPerson', 'toPerson'].includes(e.field) ? esc(anyName(v)) : ['fromOrg', 'toOrg'].includes(e.field) ? esc(orgName(v) || v) : esc(v));
 // One row per change: when, item (code and name), what changed, old and new value
 function changeTable(L) {
   if (!L.length) return '<p class="empty">No changes.</p>';
@@ -587,7 +615,7 @@ const dueTxt = (date, today) => { const d = Math.round((Date.parse(date) - Date.
 function ovHTML(p) {
   const today = localDay(), now = Date.now(), sysPick = S.systems.find(x => x.id === p.ovSys), by = p.ovBy || 'count';
   const f = { ms: p.ovMs || '', sys: sysPick ? sysPick.id : '', l2: sysPick ? p.ovL2 || '' : '' };
-  const items = ovItems(S, f), con = ovContractUpcoming(S, f, today), A = ovAlerts(items, con, today, now);
+  const items = ovItems(S, f), con = ovContractUpcoming(S, f, today), A = ovAlerts(items, con, today, now), hand = handoffRows(S, { sys: f.sys, open: true }).filter(r => r.lv);
   const I = sysPick && info(sysPick.nodes), L2 = sysPick ? sysPick.nodes.filter(n => n.t === 'w' && I.lvl[n.id] === 2) : [];
   const bar = `<div class="tb">
     <label>Milestone ${ovSel('ovMs', f.ms, [['', 'All milestones'], ...S.milestones.map(m => [m.id, m.name]), ['none', 'No milestone']])}</label>
@@ -600,6 +628,7 @@ function ovHTML(p) {
     con: [...A.con, 'overdue', 'due soon or after WBS finish', 'all on track'],
     stale: [...A.stale, 'not updated in 2+ weeks', 'not updated in 1-2 weeks', 'all updated this week'],
     scope: [...A.scope, 'same person in two sign-off roles', 'on hold or no status', 'all have a status'],
+    ifc: [hand.filter(r => r.lv === 'r').length, hand.filter(r => r.lv === 'y').length, 'planned after need', 'tight or kept open', 'all on track'],
   };
   const lv = k => (C[k][0] ? 'r' : C[k][1] ? 'y' : 'g');
   const cnt = k => [C[k][0] && `${C[k][0]} ${C[k][2]}`, C[k][1] && `${C[k][1]} ${C[k][3]}`].filter(Boolean).join(' · ') || C[k][4];
@@ -609,7 +638,7 @@ function ovHTML(p) {
       <span class="l ${r ? 'r' : ''}">${rl ? `${r} ${rl}` : ''}</span><span class="l ${y ? 'y' : t ? '' : 'g'}">${y || t ? `${y} ${yl}` : ok}</span></div>`;
   };
   const sum = `<div class="osum">${col('wbs', 'WBS deliverables')}${col('con', 'Contracts')}${col('stale', 'Not updated')}${col('scope', 'Scope')}
-    <div><span class="t">Budget</span><span class="tot">—</span><span class="l">not tracked yet</span><span class="l"></span></div></div>`;
+${col('ifc', 'Interfaces')}</div>`;
   const none = t => `<div class="orows"><div class="orow" style="cursor:default"><span></span><span class="n k">${t}</span><span></span></div></div>`;
   const nodeRow = (x, cls, right, extra = '') => `<div class="orow ${cls}" data-act="ovcard" data-kind="node" data-sys="${x.s.id}" data-id="${x.n.id}" title="Click to edit"><span class="c">${esc(x.code)}</span><span class="n">${esc(x.n.name)} <span class="k">· ${esc(x.s.name)}${x.n.manager ? ' · ' + esc(personName(x.s, x.n.manager)) : ''}${extra}</span></span><span class="d">${right}</span></div>`;
   // scope: one stacked bar (deliverable counts) or one row per Level 2 element / system
@@ -624,6 +653,7 @@ function ovHTML(p) {
     scope: ['Scope by status', `${items.length} deliverables · ${views}`, scope + (A.scope[0] ? `<div class="orows" style="margin-top:6px">${items.filter(x => roleClash(x.n)).map(x => nodeRow(x, 'r', 'same person in two roles')).join('')}</div>` : '')],
     wbs: ['WBS deliverables', 'overdue and next 30 days', wbs.length ? `<div class="orows">${wbs.map(e => nodeRow(e.item, dueLv(e.date, today), dueTxt(e.date, today), ` · ${esc(e.item.n.status || 'Not set')}`)).join('')}</div>` : none('Nothing due in the next 30 days, and nothing overdue.')],
     con: ['Contracts', 'deliverables and reports, next 30 days', con.length ? `<div class="orows">${con.map(e => `<div class="orow ${dueLv(e.date, today) || (e.flag ? 'y' : '')}" data-act="ovcard" data-kind="${e.type === 'report' ? 'creport' : 'citem'}" data-sys="${e.sys.id}" data-cid="${e.cid}" data-iid="${e.iid || ''}" title="Click to edit"><span class="c">${e.type === 'report' ? 'Report' : 'Deliverable'}</span><span class="n">${esc(e.label)} <span class="k">· ${esc(e.sys.name)} · ${esc(e.detail || '')}</span></span><span class="d">${dueTxt(e.date, today)}</span></div>`).join('')}</div>` : none('No contract deliverable or report due in the next 30 days.')],
+    ifc: ['Interfaces', 'late, tight or kept open · system filter only', hand.length ? `<div class="orows">${hand.map(r => hRow(r, true)).join('')}</div>` : none('No interface is late, tight or kept open.')],
     stale: ['Not updated recently', `open deliverables not updated in the past week, oldest first${C.stale[0] + C.stale[1] > 16 ? ` (16 of ${C.stale[0] + C.stale[1]} shown)` : ''}`, stale.length ? `<div class="orows cols">${stale.map(x => { const d = daysSince(x.n.updated, now); return nodeRow(x, ageLv(d), d === null ? 'never updated' : `${d} d`); }).join('')}</div>` : none('Every open deliverable was updated in the past week.')],
   };
   const sec = (k, place) => `<div class="osec ${lv(k)}" style="${place}"><h4>${B[k][0]} <small>${B[k][1]}</small><span class="cnt">${cnt(k)}</span></h4><div class="ob">${B[k][2]}</div></div>`;
@@ -631,7 +661,7 @@ function ovHTML(p) {
   return `<div class="ovw">${bar}${sum}<div class="oq">
     ${sec('scope', 'grid-column:1;grid-row:1')}${nav(2, 1)}${sec('wbs', 'grid-column:3;grid-row:1')}
     ${nav(1, 2)}${nav(2, 2)}${nav(3, 2)}
-    <div class="osec" style="grid-column:1;grid-row:3"><h4>Budget <small>by system</small><span class="cnt">not tracked yet</span></h4><div class="ob"><p class="lv" style="margin:4px 2px">Budget per deliverable comes with backlog Priority 4 (estimating). This box will then show budget, actual to date, estimate at completion and the variance by system, in the same red and yellow.</p></div></div>
+    ${sec('ifc', 'grid-column:1;grid-row:3')}
     ${nav(2, 3)}${sec('con', 'grid-column:3;grid-row:3')}
     ${nav(1, 4)}${nav(2, 4)}${nav(3, 4)}
     ${sec('stale', 'grid-column:1/4;grid-row:5')}</div></div>`;
@@ -698,6 +728,67 @@ function ctHTML(p, s) {
   return `${pdl(s)}<div class="pb ct"><h3>Contracts in ${esc(s.name)} <button data-act="addct">+ Contract</button></h3>${list}${detail}</div>`;
 }
 
+// ---- Interfaces tab: one card per organization (option D, 2026-12-19). Owes = handoffs it gives, Needs = handoffs it receives; Both shows
+// the two side by side with a navy bar between. Filters per pane: p.ifSys, p.ifAll (show complete too), p.ifMode (owes | needs | both). ----
+const hSlip = r => (r.planned ? `planned ${r.planned}${r.slip > 0 ? ` (+${r.slip} d)` : ''}` : 'no planned date');
+const hRow = (r, withOrgs, dir) => {
+  const h = r.h, other = dir === 'owes' ? [h.toOrg, h.toPerson] : [h.fromOrg, h.fromPerson];
+  const who = withOrgs ? `${orgName(h.fromOrg) || '?'} → ${orgName(h.toOrg) || '?'}` : `${dir === 'owes' ? 'to' : 'from'} ${orgName(other[0]) || '?'}${other[1] ? ' (' + personName(r.s, other[1]) + ')' : ''}`;
+  const tag = h.status === 'Complete' ? 'complete' : h.keptOpen ? 'kept open, deliverables complete' : hSlip(r);
+  return `<div class="orow ${r.lv} ${h.status === 'Complete' ? 'done' : ''}" data-act="hcard" data-sys="${r.s.id}" data-id="${h.id}" title="Click to edit"><span class="c">${esc(h.need || 'no need date')}</span><span class="n">${esc(h.name || '(unnamed)')} <span class="k">· ${esc(who)} · ${esc(r.s.name)}</span></span><span class="d">${esc(tag)}</span></div>`;
+};
+function ifHTML(p, s) {
+  const sysPick = S.systems.find(x => x.id === p.ifSys), mode = p.ifMode || 'both';
+  const rows = handoffRows(S, { sys: sysPick?.id || '', open: !p.ifAll });
+  const known = id => (orgName(id) ? id : '');
+  const orgs = [...(S.orgs || []), ...(rows.some(r => !known(r.h.fromOrg) || !known(r.h.toOrg)) ? [{ id: '', name: 'No organization' }] : [])];
+  const bar = `<div class="tb" style="border:0;padding:0 0 8px">
+    <label>System ${ovSel('ifSys', sysPick?.id || '', [['', 'All systems'], ...S.systems.map(x => [x.id, x.name])])}</label>
+    <label>Show ${ovSel('ifAll', p.ifAll || '', [['', 'Open'], ['1', 'All, with complete']])}</label>
+    <span>|</span>${[['owes', 'Owes'], ['needs', 'Needs'], ['both', 'Both']].map(([v, l]) => `<button data-act="ifmode" data-v="${v}" style="${mode === v ? 'background:#dbe7ff;border-color:#2f6df6' : ''}">${l}</button>`).join('')}
+    <span>|</span><button data-act="hadd">+ Interface in ${esc(s.name)}</button></div>`;
+  const worst = list => (list.some(r => r.lv === 'r') ? 'r' : list.some(r => r.lv === 'y') ? 'y' : 'g');
+  const count = list => { const r = list.filter(x => x.lv === 'r').length, y = list.filter(x => x.lv === 'y').length; return [r && `${r} late`, y && `${y} tight or kept open`].filter(Boolean).join(' · ') || 'on track'; };
+  const list = (o, dir, L) => `<div><h5>${dir === 'owes' ? `What ${esc(o.name)} owes` : `What ${esc(o.name)} needs`} (${L.length})</h5>${L.length ? `<div class="orows">${L.map(r => hRow(r, false, dir)).join('')}</div>` : '<div class="lv">Nothing.</div>'}</div>`;
+  const cards = orgs.map(o => {
+    const owes = rows.filter(r => known(r.h.fromOrg) === o.id), needs = rows.filter(r => known(r.h.toOrg) === o.id);
+    const shown = mode === 'owes' ? owes : mode === 'needs' ? needs : [...owes, ...needs];
+    if (!owes.length && !needs.length) return '';
+    const body = mode === 'both' ? `<div class="ifs">${list(o, 'owes', owes)}<div class="obar"></div>${list(o, 'needs', needs)}</div>` : `<div class="ifs one">${list(o, mode, shown)}</div>`;
+    return `<div class="ifc ${worst(shown)}"><h4>${esc(o.name)}<span class="cnt">${count(shown)}</span></h4>${body}</div>`;
+  }).join('');
+  return `<div class="pb">${bar}${cards ? `<div class="ifw ${mode === 'both' ? 'both' : ''}">${cards}</div>` : `<p class="empty">No ${p.ifAll ? '' : 'open '}interfaces${sysPick ? ' in ' + esc(sysPick.name) : ''}. Use “+ Interface” to add one: who gives what to whom, by which need date, and the deliverables it comes from.</p>`}</div>`;
+}
+// Interface card: from and to (organization, person), what, need date, linked deliverables (planned date follows them), status
+function openHandCard(s, h) {
+  const I = info(s.nodes), byId = Object.fromEntries(s.nodes.map(n => [n.id, n])), D = dfs(I).filter(n => n.t === 'd'), x = h || {};
+  const og = (id, v) => `<select id="${id}"><option value="">(none)</option>${(S.orgs || []).map(o => `<option value="${o.id}" ${o.id === v ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select>`;
+  const pl = handoffPlanned(x, byId);
+  $("#cardbody").innerHTML = `<h3 style="margin:0 0 8px">${h ? 'Interface' : 'New interface'} <span class="lv">${esc(s.name)}</span></h3>${pdl(s)}
+    <label>What is handed over<input id="h_name" value="${esc(x.name)}"></label>
+    <div class="cgrid"><label>From organization${og('h_forg', x.fromOrg)}</label><label>From person${pin(s, 'id="h_fper"', x.fromPerson)}</label>
+    <label>To organization${og('h_torg', x.toOrg)}</label><label>To person${pin(s, 'id="h_tper"', x.toPerson)}</label>
+    <label>Need date (receiver)<input type="date" id="h_need" value="${esc(x.need)}"></label><label>Planned date (from the deliverables)<input value="${esc(pl || '—')}" disabled></label>
+    <label>Status<select id="h_status"><option value="">Open</option><option ${x.status === 'Complete' ? 'selected' : ''}>Complete</option></select></label></div>
+    <label>Linked deliverables <span class="lv">(Ctrl/Cmd-click to pick several; the planned date is the latest planned finish)</span><select id="h_links" multiple>${D.map(n => `<option value="${n.id}" ${(x.links || []).includes(n.id) ? 'selected' : ''}>${I.code[n.id]} ${esc(n.name)}${n.plannedFinish ? ' · finish ' + n.plannedFinish : ''}${n.status ? ' · ' + esc(n.status) : ''}</option>`).join('')}</select></label>
+    ${h ? `<p class="lv">${x.keptOpen ? 'Kept open after its deliverables completed. ' : ''}<button type="button" data-act="hdel" data-sys="${s.id}" data-id="${h.id}">Delete interface</button></p>` : ''}`;
+  card.dataset.kind = 'hand'; card.dataset.sys = s.id; card.dataset.hid = h ? h.id : '';
+  card.returnValue = ''; card.showModal(); $("#h_name").focus();
+}
+async function saveHandCard() {
+  const s = S.systems.find(x => x.id === card.dataset.sys);
+  if (!s) return;
+  const v = id => $("#" + id).value.trim(), name = v('h_name');
+  let h = (s.handoffs || []).find(x => x.id === card.dataset.hid);
+  if (!h) { if (!name) return; h = { id: uid() }; (s.handoffs ||= []).push(h); }
+  const fp = v('h_fper'), tp = v('h_tper'), links = [...$('#h_links').selectedOptions].map(o => o.value);
+  setOpt(h, 'name', name); setOpt(h, 'fromOrg', v('h_forg')); setOpt(h, 'toOrg', v('h_torg')); setOpt(h, 'need', v('h_need')); setOpt(h, 'status', v('h_status'));
+  if (links.length) h.links = links; else delete h.links;
+  if (h.status === 'Complete') delete h.keptOpen;
+  for (const [k, typed] of [['fromPerson', fp], ['toPerson', tp]]) { const id = await personFor(s, typed, h[k]); if (id !== null) setOpt(h, k, id); }
+  commit();
+}
+
 // ---- Resources tab (per system): org chart by organization with reporting lines, the people list, a person's items with reassign,
 // and the organizations (shared by all systems) ----
 function rsHTML(p, s) {
@@ -716,7 +807,7 @@ function rsHTML(p, s) {
     <td>${f(x, 'name')}</td><td><select data-pf="org" data-pid="${x.id}">${orgOpts(x.org)}</select></td><td>${f(x, 'title')}</td><td>${f(x, 'email', 'email')}</td>
     <td><select data-pf="reportsTo" data-pid="${x.id}">${repOpts(x)}</select></td><td>${personItems(s, x.id).length}</td>
     <td><button data-act="psel" data-id="${x.id}">Items</button>${x.left ? ` <span class="lv">left ${esc(x.left)}</span>` : ''}${x.imported ? ' <span class="lv">from typed names</span>' : ''}</td></tr>`).join('')}</table>` : '';
-  const ROLE = { manager: 'Manager', preparer: 'Preparer', reviewer: 'Reviewer', approver: 'Approver', cam: 'CAM', pm: 'Contract PM' };
+  const ROLE = { manager: 'Manager', preparer: 'Preparer', reviewer: 'Reviewer', approver: 'Approver', cam: 'CAM', pm: 'Contract PM', fromPerson: 'Interface: gives', toPerson: 'Interface: receives' };
   const others = act.filter(q => q.id !== p.psel), pick = attr => `<select ${attr}><option value="">reassign to…</option>${others.map(q => `<option value="${q.id}">${esc(q.name)}</option>`).join('')}</select>`;
   const its = sel ? personItems(s, sel.id) : [];
   const detail = !sel ? '' : `<h3>${esc(sel.name)} <small class="lv">${esc([orgName(sel.org), sel.title, sel.email].filter(Boolean).join(' · '))}</small></h3>
@@ -733,7 +824,7 @@ function paneHTML(p) {
   if (p.sel && !s.nodes.some(n => n.id === p.sel)) p.sel = null;
   return `<div class="ph"><select data-act="sys">${S.systems.map(x => `<option value="${x.id}" ${x.id === s.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
     <button data-act="newsys">+ System</button><button data-act="rensys">Rename</button><button data-act="delsys">Delete</button><span class="rev">Rev ${s.baselines.length + 1}</span></div>
-    ${{ ov: ovHTML, wbs: wbsHTML, base: baseHTML, del: delHTML, ms: msHTML, ct: ctHTML, rs: rsHTML }[S.tab](p, s)}`;
+    ${{ ov: ovHTML, wbs: wbsHTML, base: baseHTML, del: delHTML, ms: msHTML, ct: ctHTML, rs: rsHTML, if: ifHTML }[S.tab](p, s)}`;
 }
 
 let lastTab;
@@ -773,7 +864,7 @@ function openCard(p, n, s = sysOf(p)) {
   card.returnValue = ''; // a save from an earlier open must not make this Esc save too (#25)
   card.showModal(); $("#cname").select();
 }
-card.addEventListener("close", () => { if (card.returnValue === "save") (card.dataset.kind === "node" ? saveCard : saveCtCard)(); });
+card.addEventListener("close", () => { if (card.returnValue === "save") ({ node: saveCard, hand: saveHandCard }[card.dataset.kind] || saveCtCard)(); });
 async function saveCard() {
   const s = S.systems.find(x => x.id === card.dataset.sys), n = s?.nodes.find(x => x.id === card.dataset.node);
   if (!n) return;
@@ -828,6 +919,14 @@ async function run(act, a) {
     case 'dview': p.dview = a.dataset.v; break;
     case 'ovby': p.ovBy = a.dataset.v; break;
     case 'csel': p.csel = id; break;
+    case 'ifmode': p.ifMode = a.dataset.v; break;
+    case 'hadd': return openHandCard(s, null);
+    case 'hcard': { const x = S.systems.find(q => q.id === a.dataset.sys), h = x && (x.handoffs || []).find(q => q.id === id); return h && openHandCard(x, h); }
+    case 'hdel': {
+      const x = S.systems.find(q => q.id === a.dataset.sys), h = x && (x.handoffs || []).find(q => q.id === id);
+      if (!h || !confirm(`Delete the interface “${h.name || 'unnamed'}”?`)) return;
+      card.close(); x.handoffs = x.handoffs.filter(q => q !== h); break;
+    }
     case 'psel': p.psel = p.psel === id ? null : id; break;
     case 'padd': { const pid = await addPerson(s, ''); if (pid === null) return; p.psel = pid; break; }
     case 'pleft': case 'pback': { const x = (s.people || []).find(q => q.id === id); if (!x) return; if (act === 'pleft') x.left = localDay(); else delete x.left; break; }
@@ -1136,7 +1235,7 @@ async function importProject() {
   S.systems ||= [];
   if (!S.systems.length) S.systems.push(newSys('System 1'));
   if (!S.panes?.length) S.panes = [{}]; // #28
-  if (!['ov', 'wbs', 'base', 'del', 'ms', 'ct', 'rs'].includes(S.tab)) S.tab = 'wbs';
+  if (!['ov', 'wbs', 'base', 'del', 'ms', 'ct', 'rs', 'if'].includes(S.tab)) S.tab = 'wbs';
   S.panes.forEach(p => { p.edit = null; p.collapsed ||= {}; p.view ||= 'tree'; p.sys ||= S.systems[0].id; });
   const bad = validate(S);
   if (bad.length) alert('Problems in the saved data (nothing was changed):\n' + bad.slice(0, 8).join('\n'));
