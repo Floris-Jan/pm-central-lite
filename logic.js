@@ -282,7 +282,7 @@ function readFile(text, to = FILE_SCHEMA, mig = MIGRATIONS) {
 }
 const writeFile = (state, v = FILE_SCHEMA) => JSON.stringify({ schemaVersion: v, ...state });
 // Export file: the project (systems and milestones, not the screen layout) with schemaVersion and the time it was written.
-const exportText = (S, now) => JSON.stringify({ schemaVersion: FILE_SCHEMA, exportedAt: now, milestones: S.milestones || [], systems: S.systems });
+const exportText = (S, now) => JSON.stringify({ schemaVersion: FILE_SCHEMA, exportedAt: now, milestones: S.milestones || [], ...(S.orgs ? { orgs: S.orgs } : {}), systems: S.systems }); // orgs: people point at them (#62)
 // What an import would replace or bring in, for the preview.
 const countsOf = S => {
   const c = { systems: 0, elements: 0, deliverables: 0, baselines: 0 };
