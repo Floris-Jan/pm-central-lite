@@ -85,6 +85,16 @@ td input,td select{width:100%}
 .side .grp.warn>b{color:#8a6100}
 .side ul{margin:2px 0 0;padding-left:16px}
 .side a{cursor:pointer;color:#2f6df6}
+.ov h3{margin:14px 0 6px}
+.ov table{width:auto;min-width:520px}
+.ov td.n{text-align:right}
+.ov tr.od td{color:#b42318}
+.bd.od{background:#fde8e6;color:#b42318}
+.bd.wb{background:#e8ecf8;color:#2f4a8a}
+.bd.ct{background:#f3e8ff;color:#6b21a8}
+.ov tr.ctr td{background:#faf5ff}
+.odc input{color:#b42318;font-weight:600}
+.ov a{cursor:pointer;color:#2f6df6}
 #card{width:620px;border:1px solid #c5c9d3;border-radius:8px;padding:16px}
 #card label{display:block;margin:8px 0;font-size:13px}
 #card input,#card select,#card textarea{width:100%;margin-top:3px}
@@ -93,6 +103,7 @@ td input,td select{width:100%}
 </style>
 <header>
   <b>PM-Central Lite</b>
+  <button data-act="tab" data-v="ov">Overview</button>
   <button data-act="tab" data-v="wbs">WBS</button>
   <button data-act="tab" data-v="base">Baseline control</button>
   <button data-act="tab" data-v="del">Deliverables</button>
@@ -302,7 +313,7 @@ function rowsHTML(p, s, I, B, base) {
     const k = (I.kids[n.id] || []).length;
     return `<div class="row ${n.t === 'd' ? 'del' : ''} ${p.sel === n.id ? 'sel' : ''}" draggable="true" data-act="sel" data-sys="${s.id}" data-id="${n.id}" style="padding-left:${d * 20 + base}px">
       <span class="chev" ${k ? `data-act="tog" data-id="${n.id}"` : ''}>${k ? (p.collapsed[n.id] ? '▸' : '▾') : ''}</span>
-      <b class="code">${I.code[n.id]}</b>${p.edit === n.id ? editor(n) : `<span>${esc(n.name)}</span>`}${badge(B, n.id)}${n.t === 'd' ? tagChips(n) : ''}
+      <b class="code">${I.code[n.id]}</b>${p.edit === n.id ? editor(n) : `<span>${esc(n.name)}</span>`}${badge(B, n.id)}${n.t === 'd' ? tagChips(n) : ''}${isOverdue(n, localDay()) ? '<span class="bd od">overdue</span>' : ''}
       <span class="lv">L${I.lvl[n.id]}${n.t === 'd' ? ' deliverable' : ''}</span></div>`;
   }).join('');
 }
@@ -383,7 +394,8 @@ const COLUMNS = [
   { label: "WBS parent", w: 170, get: (n, c) => (n.p ? `${c.I.code[n.p]} ${c.byId[n.p].name}` : "(system root)"), cell: (n, c) => `<td><select data-f="p" data-id="${n.id}">${c.parents(n.p)}</select></td>` },
   { label: "Milestone", w: 130, get: n => (n.ms ? msName(n.ms) : ""), cell: (n, c) => `<td><select data-k="ms" data-id="${n.id}">${c.msOpts(n.ms)}</select></td>` },
   textCol("Manager", "manager", 140), textCol("Preparer", "preparer", 140), textCol("Reviewer", "reviewer", 140), textCol("Approver", "approver", 140),
-  textCol("EVM start", "evmStart", 120, "date"), textCol("EVM finish", "evmFinish", 120, "date"), textCol("Planned start", "plannedStart", 120, "date"), textCol("Planned finish", "plannedFinish", 120, "date"),
+  textCol("EVM start", "evmStart", 120, "date"), textCol("EVM finish", "evmFinish", 120, "date"), textCol("Planned start", "plannedStart", 120, "date"),
+  { ...textCol("Planned finish", "plannedFinish", 120, "date"), cell: n => `<td${isOverdue(n, localDay()) ? ' class="odc" title="Overdue: planned finish has passed and the status is not Complete"' : ""}><input type="date" data-k="plannedFinish" data-id="${n.id}" value="${esc(n.plannedFinish)}"></td>` },
   { label: "Status", w: 130, get: n => n.status, cell: (n, c) => `<td><select data-k="status" data-id="${n.id}">${c.stOpts(n.status)}</select></td>` },
   { label: "Notes", w: 260, get: n => n.note, cell: n => `<td><input data-f="note" data-id="${n.id}" value="${esc(n.note)}"></td>` },
   { label: "Last updated", w: 170, get: n => n.updated, cell: n => `<td class="ro">${esc(fmtStamp(n.updated))}</td>` },
@@ -392,10 +404,12 @@ const fmtStamp = t => (t ? new Date(t).toLocaleString() : "—");
 // Export the deliverables listed on the tab (Show filter and search applied) to a CSV file
 function exportCsv(p, s) {
   const I = info(s.nodes), byId = Object.fromEntries(s.nodes.map(n => [n.id, n]));
-  const ds = dfs(I).filter(n => n.t === "d" && showN(p, n) && matchQ(p.dq, n, I));
+  const ds = dfs(I).filter(n => n.t === "d" && listed(p, n, I));
   const rows = [COLUMNS.map(c => c.label), ...ds.map(n => COLUMNS.map(c => c.get(n, { I, byId })))];
   return io.exportCsv(`${s.name} deliverables.csv`, toCsv(rows));
 }
+// A deliverable listed on the Deliverables tab (sheet, cards and CSV): Show filter, status filter and search
+const listed = (p, n, I) => showN(p, n) && (!p.dst || (n.status || "Not set") === p.dst) && matchQ(p.dq, n, I);
 // Search box on the Deliverables tab: matches the code, name, any card field, and the milestone name (case-insensitive)
 function matchQ(q, n, I) {
   if (!q) return true;
@@ -403,9 +417,9 @@ function matchQ(q, n, I) {
   return text.includes(q.toLowerCase());
 }
 function delHTML(p, s) {
-  const I = info(s.nodes), W = dfs(I).filter(n => n.t === "w"), ds = dfs(I).filter(n => n.t === "d" && showN(p, n) && matchQ(p.dq, n, I));
+  const I = info(s.nodes), W = dfs(I).filter(n => n.t === "w"), ds = dfs(I).filter(n => n.t === "d" && listed(p, n, I));
   const view = p.dview || "sheet";
-  const bar = `<div class="tb" style="border:0;padding:0 0 8px">${showSelect(p)}<label>Search <input type="search" data-dq placeholder="name, person, status, date…" value="${esc(p.dq || "")}" style="width:220px"></label><span>|</span><button data-act="dview" data-v="sheet" style="${view === "sheet" ? "background:#dbe7ff" : ""}">Spreadsheet</button><button data-act="dview" data-v="list" style="${view === "list" ? "background:#dbe7ff" : ""}">Cards by level 2</button><button data-act="csv" title="Exports the deliverables listed here, with the Show filter and search applied">Export CSV</button></div>`;
+  const bar = `<div class="tb" style="border:0;padding:0 0 8px">${showSelect(p)}<label>Status <select data-ov="dst"><option value="">All</option>${STATUS_BUCKETS.map(b => `<option ${p.dst === b ? "selected" : ""}>${b}</option>`).join("")}</select></label><label>Search <input type="search" data-dq placeholder="name, person, status, date…" value="${esc(p.dq || "")}" style="width:220px"></label><span>|</span><button data-act="dview" data-v="sheet" style="${view === "sheet" ? "background:#dbe7ff" : ""}">Spreadsheet</button><button data-act="dview" data-v="list" style="${view === "list" ? "background:#dbe7ff" : ""}">Cards by level 2</button><button data-act="csv" title="Exports the deliverables listed here, with the Show filter and search applied">Export CSV</button></div>`;
   return `<div class="pb">${bar}${view === "list" ? listHTML(s, I, ds) : sheetHTML(I, W, ds, p)}</div>`;
 }
 // Default column widths in px (17 columns: row number, 15 fields, actions). Saved per pane when you drag a header edge.
@@ -478,12 +492,46 @@ function msHTML() {
     <p class="empty">Tag deliverables in the WBS tab: select a deliverable, then pick its milestone. Use “Show” on the WBS or Deliverables tab to filter by milestone. Tags are not part of baseline diffs.</p></div>`;
 }
 
+// ---- Overview tab: status summary, not updated recently, upcoming. Filters are per pane (p.ovMs, p.ovSys, p.ovL2, p.ovBy, p.ovType). ----
+const pct = (n, t) => (t ? Math.round((100 * n) / t) + '%' : '');
+const ovSel = (key, val, opts) => `<select data-ov="${key}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === val ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+const goto = (x, label) => `<a data-act="goto" data-sys="${x.s.id}" data-id="${x.n.id}" title="Show in the WBS">${esc(label)}</a>`;
+function ovHTML(p) {
+  const today = localDay(), sysPick = S.systems.find(x => x.id === p.ovSys), by = p.ovBy || 'count', type = p.ovType || 'all';
+  const f = { ms: p.ovMs || '', sys: sysPick ? sysPick.id : '', l2: sysPick ? p.ovL2 || '' : '' };
+  const items = ovItems(S, f), rows = ovCounts(items, by);
+  const I = sysPick && info(sysPick.nodes), L2 = sysPick ? sysPick.nodes.filter(n => n.t === 'w' && I.lvl[n.id] === 2) : [];
+  const bar = `<div class="tb" style="border:0;padding:0 0 4px">
+    <label>Milestone ${ovSel('ovMs', f.ms, [['', 'All milestones'], ...S.milestones.map(m => [m.id, m.name]), ['none', 'No milestone']])}</label>
+    <label>System ${ovSel('ovSys', f.sys, [['', 'All systems'], ...S.systems.map(x => [x.id, x.name])])}</label>
+    <label title="${sysPick ? '' : 'Pick a system first'}">Level 2 <select data-ov="ovL2" ${sysPick ? '' : 'disabled'}><option value="">All</option>${L2.map(n => `<option value="${n.id}" ${n.id === f.l2 ? 'selected' : ''}>${I.code[n.id]} ${esc(n.name)}</option>`).join('')}</select></label>
+    <span>|</span>View ${[['count', 'Deliverable counts'], ['l2', 'By Level 2'], ['sys', 'By system']].map(([v, l]) => `<button data-act="ovby" data-v="${v}" style="${by === v ? 'background:#dbe7ff' : ''}">${l}</button>`).join('')}</div>`;
+  const head = `<tr><th>${by === 'count' ? '' : by === 'sys' ? 'System' : 'Level 2 element'}</th>${STATUS_BUCKETS.map(b => `<th>${b}</th>`).join('')}<th>Total</th></tr>`;
+  const sum = `<table>${head}${rows.map(r => `<tr><td>${esc(r.label)}</td>${STATUS_BUCKETS.map(b => `<td class="n">${r.counts[b]} <span class="lv">${pct(r.counts[b], r.total)}</span></td>`).join('')}<td class="n"><b>${r.total}</b></td></tr>`).join('')}</table>`;
+  const days = t => (t ? Math.floor((Date.now() - new Date(t)) / 864e5) : '—');
+  const stale = ovStale(items);
+  const staleT = stale.length ? `<table><tr><th>Code</th><th>Deliverable</th><th>System</th><th>Status</th><th>Manager</th><th>Days since update</th></tr>${stale.map(x => `<tr><td>${esc(x.code)}</td><td>${goto(x, x.n.name)}</td><td>${esc(x.s.name)}</td><td>${esc(x.n.status || 'Not set')}</td><td>${esc(x.n.manager || '—')}</td><td class="n">${days(x.n.updated)}</td></tr>`).join('')}</table>` : '<p class="empty">No open deliverables.</p>';
+  const up = ovUpcomingAll(S, items, f, today).filter(e => type === 'all' || (type === 'wbs' ? e.type === 'wbs' : e.type !== 'wbs'));
+  const upT = up.length ? `<table><tr><th>Type</th><th>Due</th><th>Item</th><th>System</th><th>Detail</th></tr>${up.map(upRow).join('')}</table>` : '<p class="empty">Nothing due in the next 30 days, and nothing overdue.</p>';
+  return `<div class="pb ov">${bar}<h3>Scope by status <span class="lv">${items.length} deliverable${items.length === 1 ? '' : 's'}</span></h3>${sum}
+    <h3>Not updated recently <span class="lv">top 10 open deliverables, oldest update first</span></h3>${staleT}
+    <h3>Upcoming <span class="lv">next 30 days and overdue</span> ${ovSel('ovType', type, [['all', 'All'], ['wbs', 'WBS deliverables'], ['contract', 'Contract items']])}</h3>${upT}</div>`;
+}
+// One upcoming row: a badge names the type (WBS deliverable or contract item); overdue rows are red
+function upRow(e) {
+  const x = e.item, cls = (e.overdue ? 'od ' : '') + (e.type === 'wbs' ? '' : 'ctr');
+  if (e.type === 'wbs') return `<tr class="${cls}"><td><span class="bd wb">WBS deliverable</span></td><td>${e.date}${e.overdue ? ' <span class="bd od">overdue</span>' : ''}</td><td>${esc(x.code)} ${goto(x, x.n.name)}</td><td>${esc(x.s.name)}</td><td>${esc(x.n.status || 'Not set')}</td></tr>`;
+  return `<tr class="${cls}"><td><span class="bd ct">${e.type === 'report' ? 'Contract report' : 'Contract deliverable'}</span></td><td>${e.date}${e.overdue ? ' <span class="bd od">overdue</span>' : ''}</td><td>${esc(e.label)}</td><td>${esc(e.sys.name)}</td><td>${esc(e.detail || '')}</td></tr>`;
+}
+// Upcoming items of every type. Contract items join in with the contracts (schema 7).
+const ovUpcomingAll = (S, items, f, today) => ovUpcoming(items, today);
+
 function paneHTML(p) {
   const s = sysOf(p); p.sys = s.id;
   if (p.sel && !s.nodes.some(n => n.id === p.sel)) p.sel = null;
   return `<div class="ph"><select data-act="sys">${S.systems.map(x => `<option value="${x.id}" ${x.id === s.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
     <button data-act="newsys">+ System</button><button data-act="rensys">Rename</button><button data-act="delsys">Delete</button><span class="rev">Rev ${s.baselines.length + 1}</span></div>
-    ${{ wbs: wbsHTML, base: baseHTML, del: delHTML, ms: msHTML }[S.tab](p, s)}`;
+    ${{ ov: ovHTML, wbs: wbsHTML, base: baseHTML, del: delHTML, ms: msHTML }[S.tab](p, s)}`;
 }
 
 let lastTab;
@@ -575,6 +623,14 @@ async function run(act, a) {
       s.nodes.push({ id: uid(), p: pe.querySelector('.newp').value, t: 'd', name: nm, note: '' }); break;
     }
     case 'dview': p.dview = a.dataset.v; break;
+    case 'ovby': p.ovBy = a.dataset.v; break;
+    case 'goto': { // from the Overview to the item in the WBS: filters that would hide it are cleared, its branch is opened
+      const x = S.systems.find(q => q.id === a.dataset.sys), n = x?.nodes.find(q => q.id === id);
+      if (!n) return;
+      S.tab = 'wbs'; p.sys = x.id; p.sel = id; p.msf = ''; p.hideD = false; p.collapsed ||= {};
+      for (let q = n.p; q; q = x.nodes.find(z => z.id === q)?.p) delete p.collapsed[q];
+      break;
+    }
     case 'csv': return exportCsv(p, s);
     case 'addms': {
       const nm = pe.querySelector('.newms').value.trim();
@@ -664,6 +720,7 @@ document.addEventListener('change', e => {
     return commit();
   }
   if (t.dataset.dq !== undefined) { p.dq = t.value.trim(); return commit(); }
+  if (t.dataset.ov) { p[t.dataset.ov] = t.value; if (t.dataset.ov === 'ovSys') p.ovL2 = ''; return commit(); } // Overview filters, and the Deliverables status filter
   if (t.dataset.k !== undefined) { // spreadsheet cell
     const n = sysOf(p).nodes.find(x => x.id === t.dataset.id), v = t.value.trim();
     if (n) { if (v) n[t.dataset.k] = v; else delete n[t.dataset.k]; }
@@ -807,7 +864,7 @@ async function importProject() {
   S.systems ||= [];
   if (!S.systems.length) S.systems.push(newSys('System 1'));
   if (!S.panes?.length) S.panes = [{}]; // #28
-  if (!['wbs', 'base', 'del', 'ms'].includes(S.tab)) S.tab = 'wbs';
+  if (!['ov', 'wbs', 'base', 'del', 'ms'].includes(S.tab)) S.tab = 'wbs';
   S.panes.forEach(p => { p.edit = null; p.collapsed ||= {}; p.view ||= 'tree'; p.sys ||= S.systems[0].id; });
   const bad = validate(S);
   if (bad.length) alert('Problems in the saved data (nothing was changed):\n' + bad.slice(0, 8).join('\n'));

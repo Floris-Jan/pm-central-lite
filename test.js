@@ -607,6 +607,31 @@ assert.equal(path.dirname(store.dataFolder('pm-central-lite')), path.dirname(sto
     assert.equal(lastChangeAt({ systems: [{ nodes: [] }] }), '', 'no history means no changes seen');
   }
 }
+{ // Overview tab: filters, status counts, not updated recently, upcoming, overdue
+  const { ovItems, ovCounts, ovStale, ovUpcoming, isOverdue, addDays } = require('./logic.js');
+  const D = (id, p, extra) => ({ id, p, t: 'd', name: id, ...extra });
+  const s1 = { id: 's1', name: 'Alpha', baselines: [], nodes: [N('a', '', 'w'), N('a1', 'a', 'w'), N('a2', 'a', 'w'),
+    D('d1', 'a1', { ms: 'm1', status: 'Complete', plannedFinish: '2026-01-01' }), D('d2', 'a1', { ms: 'm1', status: 'In progress', updated: '2026-03-01T00:00:00Z', plannedFinish: '2026-01-10' }),
+    D('d3', 'a2', { updated: '2026-01-01T00:00:00Z', plannedFinish: '2026-02-05' }), D('d4', 'a', { status: 'On hold', plannedFinish: '2026-04-01' })] };
+  const s2 = { id: 's2', name: 'Beta', baselines: [], nodes: [N('b', '', 'w'), D('e1', 'b', { ms: 'm1', status: 'Not started' })] };
+  const S = { systems: [s1, s2], milestones: [{ id: 'm1', name: 'M1' }] };
+  assert.equal(ovItems(S).length, 5, 'all deliverables of all systems');
+  assert.deepEqual(ovItems(S, { ms: 'm1' }).map(x => x.n.id), ['d1', 'd2', 'e1'], 'one milestone');
+  assert.deepEqual(ovItems(S, { ms: 'none' }).map(x => x.n.id), ['d3', 'd4'], 'no milestone');
+  assert.deepEqual(ovItems(S, { sys: 's1', l2: 'a1' }).map(x => x.n.id), ['d1', 'd2'], 'system and level 2');
+  assert.equal(ovItems(S).find(x => x.n.id === 'd4').l2Name, '(above level 2)', 'a deliverable under L1 has no level-2 element');
+  const [all] = ovCounts(ovItems(S));
+  assert.deepEqual([all.counts.Complete, all.counts['In progress'], all.counts['Not started'], all.counts['On hold'], all.counts['Not set'], all.total], [1, 1, 1, 1, 1, 5]);
+  assert.deepEqual(ovCounts(ovItems(S), 'sys').map(r => [r.label, r.total]), [['Alpha', 4], ['Beta', 1]]);
+  assert.deepEqual(ovCounts(ovItems(S, { sys: 's1' }), 'l2').map(r => r.label), ['Alpha · 1.1 a1', 'Alpha · 1.2 a2', 'Alpha · (above level 2)']);
+  assert.deepEqual(ovCounts([]).map(r => r.total), [0], 'the counts view always has its row');
+  assert.deepEqual(ovStale(ovItems(S)).map(x => x.n.id), ['d4', 'e1', 'd3', 'd2'], 'open only; never stamped first, then oldest');
+  assert.equal(ovStale(ovItems(S), 2).length, 2);
+  assert.equal(addDays('2026-01-25', 10), '2026-02-04');
+  const up = ovUpcoming(ovItems(S), '2026-01-20');
+  assert.deepEqual(up.map(e => [e.item.n.id, e.overdue]), [['d2', true], ['d3', false]], 'overdue first; Complete and outside 30 days left out');
+  assert(isOverdue(s1.nodes[4], '2026-01-20') && !isOverdue(s1.nodes[3], '2026-01-20') && !isOverdue(s1.nodes[5], '2026-01-20'), 'overdue: past planned finish and not Complete');
+}
 // Electron's preload defines window.api; a top-level `const/let/var api` in the page is a SyntaxError next to it and leaves the window blank.
 assert(!/^\s*(const|let|var|function)\s+api\b/m.test(require('fs').readFileSync(require('path').join(__dirname, 'index.html'), 'utf8')), 'index.html must not declare a top-level `api`');
 console.log('all tests passed');

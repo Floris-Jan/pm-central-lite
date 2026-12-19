@@ -185,4 +185,47 @@ const countsOf = S => {
 // Latest recorded change or baseline time, or '' if none. An import file older than this would overwrite newer work.
 // ponytail: only changes logged after a first baseline are seen; edits before any baseline are not. Add a project-level saved-at if that bites.
 const lastChangeAt = S => (S.systems || []).flatMap(s => [...(s.changes || []), ...(s.baselines || []).flatMap(b => [{ at: b.date }, ...(b.changes || [])])]).reduce((m, c) => (c.at && c.at > m ? c.at : m), '');
-if (typeof module !== 'undefined') module.exports = { info, dfs, collapseIds, ok, why, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges, FILE_SCHEMA, readFile, writeFile, exportText, countsOf, lastChangeAt };
+// ---- Overview tab (pure, shared with the tests). Dates are local YYYY-MM-DD strings, so plain string compares order them. ----
+const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const addDays = (day, n) => { const t = new Date(day + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+const isOverdue = (n, today) => n.t === 'd' && !!n.plannedFinish && n.plannedFinish < today && n.status !== 'Complete';
+const STATUS_BUCKETS = [...DELIV_STATUSES, 'Not set'];
+// Deliverables of every system after the filters f = { ms: '' | 'none' | milestone id, sys: '' | system id, l2: '' | level-2 element id },
+// each with its system, code and level-2 element (deliverables above level 2 have none).
+function ovItems(S, f = {}) {
+  const out = [];
+  for (const s of S.systems) {
+    if (f.sys && s.id !== f.sys) continue;
+    const I = info(s.nodes), byId = Object.fromEntries(s.nodes.map(n => [n.id, n]));
+    const l2Of = n => { for (let q = n.p; q && byId[q]; q = byId[q].p) if (I.lvl[q] === 2) return q; return ''; };
+    for (const n of dfs(I)) {
+      if (n.t !== 'd' || (f.ms && (f.ms === 'none' ? n.ms : n.ms !== f.ms))) continue;
+      const l2 = l2Of(n);
+      if (f.l2 && l2 !== f.l2) continue;
+      out.push({ n, s, code: I.code[n.id], l2, l2Name: l2 ? `${I.code[l2]} ${byId[l2].name}` : '(above level 2)' });
+    }
+  }
+  return out;
+}
+// Status counts, one row per group: by 'count' (one row), 'sys' (per system) or 'l2' (per level-2 element)
+function ovCounts(items, by = 'count') {
+  const key = by === 'sys' ? x => x.s.name : by === 'l2' ? x => `${x.s.name} · ${x.l2Name}` : () => 'All deliverables';
+  const rows = new Map();
+  if (by === 'count') rows.set('All deliverables', null);
+  for (const x of items) {
+    const k = key(x);
+    const r = rows.get(k) || { label: k, counts: Object.fromEntries(STATUS_BUCKETS.map(b => [b, 0])), total: 0 };
+    r.counts[x.n.status || 'Not set']++; r.total++; rows.set(k, r);
+  }
+  return [...rows.entries()].map(([label, r]) => r || { label, counts: Object.fromEntries(STATUS_BUCKETS.map(b => [b, 0])), total: 0 });
+}
+// The open deliverables updated longest ago (never stamped counts as oldest)
+const ovStale = (items, n = 10) => items.filter(x => x.n.status !== 'Complete').sort((a, b) => (a.n.updated || '').localeCompare(b.n.updated || '')).slice(0, n);
+// Due within `days` (and overdue): open WBS deliverables by planned finish. Sorted by date, so overdue items come first.
+const ovUpcoming = (items, today, days = 30) => {
+  const end = addDays(today, days);
+  return items.filter(x => x.n.plannedFinish && x.n.status !== 'Complete' && x.n.plannedFinish <= end)
+    .map(x => ({ type: 'wbs', date: x.n.plannedFinish, overdue: x.n.plannedFinish < today, item: x }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+};
+if (typeof module !== 'undefined') module.exports = { info, dfs, collapseIds, ok, why, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges, FILE_SCHEMA, readFile, writeFile, exportText, countsOf, lastChangeAt, localDay, addDays, isOverdue, STATUS_BUCKETS, ovItems, ovCounts, ovStale, ovUpcoming };

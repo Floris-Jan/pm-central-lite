@@ -464,6 +464,25 @@ const A = (id, extra = '') => `({dataset:{id:${JSON.stringify(id)}${extra}}, clo
     assert.equal(store.load(db).systems[0].nodes.length, 2, 'both saves reached the db');
     db.close(); fs.rmSync(dir, { recursive: true, force: true });
   });
+  await run('Overview: renders counts, stale and upcoming; a link goes to the item in the WBS with its branch open', async () => {
+    const p = await loadPage({ loaded: sample() });
+    p.ev("S.tab = 'ov'; S.panes[0].collapsed = { w1: 1 }; S.panes[0].msf = 'm2'");
+    const h = p.ev('ovHTML(S.panes[0])');
+    assert(h.includes('Scope by status') && h.includes('Not updated recently') && h.includes('Upcoming'));
+    assert(h.includes('>3</b>'), 'three deliverables in total');
+    p.ev(`run('goto', {dataset:{sys:'s1', id:'d1'}, closest:()=>({dataset:{pane:'0'}})})`);
+    const st = p.state();
+    assert.equal(st.tab, 'wbs'); assert.equal(st.panes[0].sel, 'd1');
+    assert(!st.panes[0].collapsed.w1 && st.panes[0].msf === '', 'branch opened, filter cleared');
+  });
+  await run('Deliverables status filter applies to the sheet and the CSV', async () => {
+    const p = await loadPage({ loaded: sample() });
+    const pane = "{ sys:'s1', view:'tree', collapsed:{}, sel:null, msf:'', dq:'', dst:'In progress' }";
+    assert.equal((p.ev(`delHTML(${pane}, S.systems[0])`).match(/<td class="rn">\d/g) || []).length, 1, 'one row in the sheet');
+    p.ev("CAP = null; io.exportCsv = (n, t) => { CAP = t; return true; }");
+    p.ev(`exportCsv(${pane}, S.systems[0])`);
+    assert.equal(p.ev('CAP').trim().split('\r\n').length, 2, 'header and one row in the CSV');
+  });
   await run('first change after an outside reload can be undone (#26)', async () => {
     const p = await loadPage({ loaded: sample() });
     p.host.reload(sample());
