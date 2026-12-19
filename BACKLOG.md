@@ -29,7 +29,7 @@
 1. [x] Contracts tab (built on feature/contracts-tab, not shipped): per-system contracts, contract deliverables with contracted dates, reporting frequency and next report due, links to WBS elements and deliverables (DEV_PLAN_2026-12-19 steps 5-6)
 3. [x] Overview tab (built on feature/overview-tab, not shipped): status summary by milestone/system/Level 2, top 10 not updated, upcoming 30 days (DEV_PLAN_2026-12-19 step 3)
 7. [x] Resource pool / org chart (built on feature/resource-pool, not shipped): Resources tab, type-ahead person fields, reassign, sign-off role clash flag; typed names become people in the schema-7 migration
-8. [ ] Interface dates: one screen to align dates across engineering, supply chain, construction and procurement, tied to deliverables and people (DEV_PLAN_2026-12-19 step 11; layout mockups: https://claude.ai/artifact/1vworyv5hL2C14ah1Ay333)
+8. [x] Interface dates (built on feature/interface-dates, not shipped): Interfaces tab, one card per organization with Owes / Needs / Both; Interfaces box on the Overview in place of Budget
 5. [ ] Critical Path tab: one user-defined path per system from its deliverables; data model in schema 7; waiting for the option pick (mockups: https://claude.ai/artifact/T1ApquucBNyG5QgzpDhYXT)
 2. [ ] MCP server so Claude calls app tools (add_element, move, snap_baseline, ...) and reads milestone criteria and the not-updated query. Tool layer and stdio server shipped in v0.9.0 (550b2fe, fix/open-items); milestone criteria not started
 4. [ ] Allow hiding columns in the deliverable table (an attempt on feature/hide-columns stopped before changing anything; not built)
