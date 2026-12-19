@@ -162,6 +162,7 @@ function checkExtras(label, x, nodes, bad) {
           if (!it || typeof it !== 'object' || typeof it.id !== 'string' || !it.id) { bad.push(`${cl}: a contract deliverable has no id`); continue; }
           if (it.name !== undefined && typeof it.name !== 'string') bad.push(`${cl}: a contract deliverable name is not text`);
           if (it.due && !(typeof it.due === 'string' && isDate(it.due))) bad.push(`${cl}: "${it.name}" has a bad contracted date (${it.due})`);
+          if (it.done && !(typeof it.done === 'string' && isDate(it.done))) bad.push(`${cl}: "${it.name}" has a bad delivered date (${it.done})`);
           if (it.links !== undefined && !Array.isArray(it.links)) bad.push(`${cl}: "${it.name}" links is not a list`);
           else for (const d of it.links || []) if (type.get(d) !== 'd') bad.push(`${cl}: "${it.name}" links to a deliverable that does not exist (${d})`);
         }
@@ -311,4 +312,43 @@ const ovUpcoming = (items, today, days = 30) => {
     .map(x => ({ type: 'wbs', date: x.n.plannedFinish, overdue: x.n.plannedFinish < today, item: x }))
     .sort((a, b) => a.date.localeCompare(b.date));
 };
-if (typeof module !== 'undefined') module.exports = { info, dfs, collapseIds, ok, why, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges, FILE_SCHEMA, readFile, writeFile, exportText, countsOf, lastChangeAt, extraChanges, extrasOf, pruneLinks, FREQS, CONTRACT_STATUSES, localDay, addDays, isOverdue, STATUS_BUCKETS, ovItems, ovCounts, ovStale, ovUpcoming };
+// ---- Contracts (schema 7) ----
+// Next report due: the last report (or the contract start) plus the reporting frequency; '' when As required or no date is known.
+// Months keep the day of the month, clamped to the month's end (31 Jan + 1 month = 28/29 Feb).
+const FREQ_STEP = { Weekly: [0, 7], Biweekly: [0, 14], Monthly: [1, 0], Quarterly: [3, 0], Annually: [12, 0] };
+function nextReport(c) {
+  const st = FREQ_STEP[c.freq], from = c.lastReport || c.start;
+  if (!st || !from) return '';
+  const t = new Date(from + 'T00:00:00Z');
+  if (st[0]) {
+    const day = t.getUTCDate(); t.setUTCDate(1); t.setUTCMonth(t.getUTCMonth() + st[0]);
+    t.setUTCDate(Math.min(day, new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate()));
+  } else t.setUTCDate(t.getUTCDate() + st[1]);
+  return t.toISOString().slice(0, 10);
+}
+// The flag asked for on 2026-12-19: a contract deliverable whose contracted date is AFTER a linked WBS deliverable's planned finish.
+// Returns those linked WBS deliverables (a WBS finish after the contracted date is not flagged).
+const contractAfterWbs = (it, byId) => (it.due ? (it.links || []).map(id => byId[id]).filter(n => n && n.plannedFinish && it.due > n.plannedFinish) : []);
+// Overview: contract deliverables (contracted date, not yet delivered) and contract reports (next report due) within `days`, or overdue.
+// Only the system filter applies (contract items have no milestone or WBS level). Closed contracts are left out.
+function ovContractUpcoming(S, f, today, days = 30) {
+  const end = addDays(today, days), out = [];
+  for (const s of S.systems) {
+    if (f.sys && s.id !== f.sys) continue;
+    const I = info(s.nodes), byId = Object.fromEntries(s.nodes.map(n => [n.id, n]));
+    for (const c of s.contracts || []) {
+      if (c.status === 'Closed') continue;
+      const cn = [c.number, c.name].filter(Boolean).join(' ') || '(unnamed contract)';
+      for (const it of c.items || []) {
+        if (!it.due || it.done || it.due > end) continue;
+        const after = contractAfterWbs(it, byId);
+        out.push({ type: 'contract', date: it.due, overdue: it.due < today, label: `${cn}: ${it.name || '(unnamed)'}`, sys: s, flag: after.length > 0,
+          detail: after.length ? `Contract date after WBS finish: ${after.map(n => `${I.code[n.id]} (${n.plannedFinish})`).join(', ')}` : `PM ${c.pm || '—'}` });
+      }
+      const r = nextReport(c);
+      if (r && r <= end) out.push({ type: 'report', date: r, overdue: r < today, label: `${cn}: ${c.freq} report`, sys: s, detail: `PM ${c.pm || '—'}` });
+    }
+  }
+  return out;
+}
+if (typeof module !== 'undefined') module.exports = { info, dfs, collapseIds, ok, why, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges, FILE_SCHEMA, readFile, writeFile, exportText, countsOf, lastChangeAt, extraChanges, extrasOf, pruneLinks, FREQS, CONTRACT_STATUSES, nextReport, contractAfterWbs, ovContractUpcoming, localDay, addDays, isOverdue, STATUS_BUCKETS, ovItems, ovCounts, ovStale, ovUpcoming };

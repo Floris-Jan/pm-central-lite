@@ -499,6 +499,31 @@ const A = (id, extra = '') => `({dataset:{id:${JSON.stringify(id)}${extra}}, clo
     assert.deepEqual(s0.contracts[0].items[0].links, ['d2']); assert.deepEqual(s0.cp, { links: [], crit: [] }, 'links to the deleted deliverable are gone');
     assert.deepEqual(p.ev('validate(S)'), []);
   });
+  await run('Contracts tab: add a contract and a deliverable, link them, flag, report sent, and the Overview lists it', async () => {
+    const p = await loadPage({ loaded: sample() });
+    const pane = "closest:()=>({dataset:{pane:'0'}, querySelector:q=>({value: q === '.newci' ? 'Monthly report' : q === '.newcidue' ? '2099-01-01' : ''})})";
+    p.ev("S.tab = 'ct'");
+    p.ev(`run('addct', {dataset:{}, ${pane}})`);
+    const cid = p.state().panes[0].csel;
+    assert(cid && p.state().systems[0].contracts[0].id === cid, 'new contract selected');
+    p.ev(`run('addci', {dataset:{id:'${cid}'}, ${pane}})`);
+    const c0 = () => p.state().systems[0].contracts[0];
+    assert.equal(c0().items[0].due, '2099-01-01');
+    const change = (ds, value) => p.fire('change', { target: { dataset: ds, value, closest: () => ({ dataset: { pane: '0' } }) } });
+    change({ cf: 'pm', cid }, 'Pat'); change({ cf: 'freq', cid }, 'Monthly');
+    change({ cwbs: cid }, 'w2'); change({ clink: c0().items[0].id }, 'd1');
+    p.ev("S.systems[0].nodes.find(n => n.id === 'd1').plannedFinish = '2098-12-01'; commit()");
+    assert.deepEqual([c0().pm, c0().freq, c0().wbs, c0().items[0].links], ['Pat', 'Monthly', ['w2'], ['d1']]);
+    const h = p.ev('ctHTML(S.panes[0], S.systems[0])');
+    assert(h.includes('after WBS finish'), 'contracted date after the WBS finish is flagged');
+    change({ cf: 'lastReport', cid }, p.ev("addDays(localDay(), -40)"));
+    const ov = p.ev("S.tab = 'ov'; ovHTML(S.panes[0])");
+    assert(/Contract report<\/span><\/td><td>[\d-]+ <span class="bd od">overdue/.test(ov), 'a report last sent 40 days ago is overdue on the Overview');
+    p.ev(`run('creport', {dataset:{id:'${cid}'}, ${pane}})`);
+    assert.equal(c0().lastReport, p.ev('localDay()'), 'report sent today');
+    assert(!p.ev("ovHTML(S.panes[0])").includes('Contract report'), 'the next report is a month away, outside the 30 days');
+    assert.deepEqual(p.ev('validate(S)'), []);
+  });
   await run('first change after an outside reload can be undone (#26)', async () => {
     const p = await loadPage({ loaded: sample() });
     p.host.reload(sample());

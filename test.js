@@ -679,6 +679,28 @@ assert.equal(path.dirname(store.dataFolder('pm-central-lite')), path.dirname(sto
   assert.deepEqual(up.map(e => [e.item.n.id, e.overdue]), [['d2', true], ['d3', false]], 'overdue first; Complete and outside 30 days left out');
   assert(isOverdue(s1.nodes[4], '2026-01-20') && !isOverdue(s1.nodes[3], '2026-01-20') && !isOverdue(s1.nodes[5], '2026-01-20'), 'overdue: past planned finish and not Complete');
 }
+{ // contracts: next report due, the after-WBS flag, Overview upcoming contract items
+  const { nextReport, contractAfterWbs, ovContractUpcoming } = require('./logic.js');
+  assert.equal(nextReport({ freq: 'Monthly', lastReport: '2026-01-31' }), '2026-02-28', 'month end is clamped');
+  assert.equal(nextReport({ freq: 'Quarterly', start: '2026-01-15' }), '2026-04-15', 'no report yet: from the start date');
+  assert.equal(nextReport({ freq: 'Biweekly', lastReport: '2026-12-25' }), '2027-01-08');
+  assert.equal(nextReport({ freq: 'Annually', lastReport: '2024-02-29' }), '2025-02-28');
+  assert.equal(nextReport({ freq: 'As required', lastReport: '2026-01-01' }), '', 'As required has no due date');
+  assert.equal(nextReport({ freq: 'Monthly' }), '', 'no date known');
+  const byId = { a: { id: 'a', plannedFinish: '2026-03-01' }, b: { id: 'b', plannedFinish: '2026-03-20' }, c: { id: 'c' } };
+  assert.deepEqual(contractAfterWbs({ due: '2026-03-15', links: ['a', 'b', 'c', 'gone'] }, byId).map(n => n.id), ['a'], 'flag only when the contracted date is after the WBS finish');
+  assert.deepEqual(contractAfterWbs({ links: ['a'] }, byId), [], 'no contracted date, no flag');
+  const sys = { id: 's', name: 'S', baselines: [], nodes: [N('w', '', 'w'), { id: 'd', p: 'w', t: 'd', name: 'D', plannedFinish: '2026-01-05' }], contracts: [
+    { id: 'c1', number: 'C-1', name: 'Alpha', pm: 'Pat', freq: 'Monthly', lastReport: '2025-12-25', items: [
+      { id: 'i1', name: 'Due soon', due: '2026-01-10', links: ['d'] }, { id: 'i2', name: 'Late', due: '2026-01-01' }, { id: 'i3', name: 'Done', due: '2026-01-02', done: '2026-01-02' }, { id: 'i4', name: 'Far', due: '2026-06-01' }] },
+    { id: 'c2', name: 'Closed one', status: 'Closed', freq: 'Weekly', lastReport: '2026-01-01', items: [{ id: 'j', due: '2026-01-03' }] }] };
+  const up = ovContractUpcoming({ systems: [sys] }, {}, '2026-01-05');
+  assert.deepEqual(up.map(e => [e.type, e.label, e.overdue, !!e.flag]), [
+    ['contract', 'C-1 Alpha: Due soon', false, true], ['contract', 'C-1 Alpha: Late', true, false], ['report', 'C-1 Alpha: Monthly report', false, false]],
+    'delivered, far-off and closed-contract items are left out; the flag rides along');
+  assert.equal(ovContractUpcoming({ systems: [sys] }, { sys: 'other' }, '2026-01-05').length, 0, 'system filter');
+  assert.deepEqual(validate({ milestones: [], systems: [{ ...sys, contracts: [{ id: 'c', items: [{ id: 'i', done: 'soon' }] }] }] }).filter(m => /delivered date/.test(m)).length, 1);
+}
 // Electron's preload defines window.api; a top-level `const/let/var api` in the page is a SyntaxError next to it and leaves the window blank.
 assert(!/^\s*(const|let|var|function)\s+api\b/m.test(require('fs').readFileSync(require('path').join(__dirname, 'index.html'), 'utf8')), 'index.html must not declare a top-level `api`');
 console.log('all tests passed');
