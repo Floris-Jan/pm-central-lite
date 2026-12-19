@@ -159,7 +159,8 @@ old.exec(`create table meta(key text primary key, value text not null);
 old.close();
 db = store.open(v4);
 const got4 = store.load(db);
-assert.deepEqual(got4.systems[0].nodes, [{ id: 'w1', p: '', t: 'w', name: 'Root' }, { id: 'd1', p: 'w1', t: 'd', name: 'Deliv', ms: 'm1' }], 'schema-4 rows kept (a stored list reads as its first milestone)');
+assert(got4.systems[0].nodes[1].updated, 'migration stamps a deliverable that was never updated');
+assert.deepEqual(got4.systems[0].nodes.map(n => { const { updated, ...x } = n; return x; }), [{ id: 'w1', p: '', t: 'w', name: 'Root' }, { id: 'd1', p: 'w1', t: 'd', name: 'Deliv', ms: 'm1', status: 'Not started' }], 'schema-4 rows kept (a stored list reads as its first milestone); status defaults to Not started');
 db.close();
 
 // schema 5 -> 6: the change log. Baselines get the changes they approved; the pending log is worked out from the data.
@@ -242,7 +243,7 @@ db.close();
     contracts: [{ id: 'c', name: 'K', pm: 'Bo' }], baselines: [{ rev: 1, nodes: [{ id: 'd', p: '', t: 'd', name: 'D', manager: 'Old name' }] }] }] };
   namesToPeople(S, mk);
   const sy = S.systems[0];
-  assert.deepEqual(S.orgs.map(o => o.name), ['Engineering', 'Supply chain', 'Procurement', 'Construction']);
+  assert.deepEqual(S.orgs.map(o => o.name), ['Project management', 'Engineering', 'Supply chain', 'Procurement', 'Construction', 'Commissioning', 'Operations']);
   assert.deepEqual(sy.people.map(x => [x.name, x.imported]), [['Rosa', '1'], ['Bo', '1'], ['Old name', '1']], 'one person per distinct name (case ignored), baselines included');
   const rosa = sy.people[0].id, bo = sy.people[1].id;
   assert.deepEqual([sy.nodes[0].cam, sy.nodes[1].manager, sy.nodes[1].preparer, sy.contracts[0].pm, sy.baselines[0].nodes[0].manager], [rosa, rosa, bo, bo, sy.people[2].id]);
@@ -272,7 +273,7 @@ db.close();
   assert.equal(m7.systems[0].nodes[0].manager, m7.systems[0].people[0].id, 'the field now holds the person id');
   assert.equal(m7.systems[0].baselines[0].nodes[0].manager, m7.systems[0].people[0].id, 'baseline converted the same way');
   assert.deepEqual(m7.systems[0].changes, [], 'no false pending changes');
-  assert.equal(m7.orgs.length, 4, 'organizations start with the usual four');
+  assert.equal(m7.orgs.length, 7, 'organizations start with the usual seven');
   o.close();
 }
 // interface dates: planned date, flags, rows, the ask list, validation, change log
@@ -751,21 +752,25 @@ assert.equal(path.dirname(store.dataFolder('pm-central-lite')), path.dirname(sto
   assert.deepEqual(ovItems(S, { sys: 's1', l2: 'a1' }).map(x => x.n.id), ['d1', 'd2'], 'system and level 2');
   assert.equal(ovItems(S).find(x => x.n.id === 'd4').l2Name, '(above level 2)', 'a deliverable under L1 has no level-2 element');
   const [all] = ovCounts(ovItems(S));
-  assert.deepEqual([all.counts.Complete, all.counts['In progress'], all.counts['Not started'], all.counts['On hold'], all.counts['Not set'], all.total], [1, 1, 1, 1, 1, 5]);
+  assert.deepEqual([all.counts.Complete, all.counts['In progress'], all.counts['Not started'], all.counts['On hold'], all.total], [1, 1, 2, 1, 5], 'no status counts as Not started');
+  assert(!('Not set' in all.counts), 'there is no Not set bucket');
   assert.deepEqual(ovCounts(ovItems(S), 'sys').map(r => [r.label, r.total]), [['Alpha', 4], ['Beta', 1]]);
   assert.deepEqual(ovCounts(ovItems(S, { sys: 's1' }), 'l2').map(r => r.label), ['Alpha · 1.1 a1', 'Alpha · 1.2 a2', 'Alpha · (above level 2)']);
   assert.deepEqual(ovCounts([]).map(r => r.total), [0], 'the counts view always has its row');
-  assert.deepEqual(ovStale(ovItems(S), Date.parse('2026-03-05T00:00:00Z')).map(x => x.n.id), ['d4', 'e1', 'd3'], 'open, not updated in the past week (d2, 4 days ago, is left out); never updated first, then oldest');
+  const thu = new Date(2026, 2, 5, 12).getTime(), mon = new Date(2026, 2, 2, 0, 0, 1).toISOString(); // Thursday 5 March; that week starts Monday 2 March
+  assert.deepEqual(ovStale(ovItems(S), thu).map(x => x.n.id), ['d4', 'e1', 'd3', 'd2'], 'open, not updated this calendar week (d2 on Sunday 1 March is last week); never updated first, then oldest');
+  { const T = structuredClone(S); T.systems[0].nodes.find(n => n.id === 'd2').updated = mon;
+    assert(!ovStale(ovItems(T), thu).some(x => x.n.id === 'd2'), 'updated on Monday of this week: not listed'); }
   assert.equal(ovStale(Array.from({ length: 20 }, (_, i) => ({ n: { id: 'x' + i } }))).length, 16, 'the 16 oldest');
   { // Overview alerts: red and yellow counts per box
     const { ovAlerts, dueLv, daysSince, ageLv } = require('./logic.js');
     assert.deepEqual(['2026-01-19', '2026-01-20', '2026-01-27', '2026-01-28', ''].map(d => dueLv(d, '2026-01-20')), ['r', 'y', 'y', '', ''], 'past red, within 7 days yellow');
     const now = Date.parse('2026-03-31T00:00:00Z');
     assert.deepEqual([daysSince('2026-01-30T00:00:00Z', now), daysSince(undefined, now)], [60, null]);
-    assert.deepEqual([14, 13, 7, 6, 0, null].map(ageLv), ['r', 'y', 'y', '', '', 'r'], 'weekly cadence: 14+ days or never updated red, 7-13 yellow, past week fine');
+    assert.deepEqual([29, 28, 14, 13, 0, null].map(ageLv), ['r', 'y', 'y', '', '', 'r'], 'over 4 weeks (or never) red, 2-4 weeks yellow, below 2 weeks no colour');
     const con = [{ date: '2026-01-10' }, { date: '2026-01-22' }, { date: '2026-02-15', flag: true }, { date: '2026-02-15' }];
-    assert.deepEqual(ovAlerts(ovItems(S), con, '2026-01-20', now), { wbs: [1, 0], con: [1, 2], stale: [4, 0], scope: [0, 2] },
-      'wbs: d2 overdue; con: one late, one due soon, one after WBS finish; stale: d3 and d2 are 14+ days, d4 and e1 never updated (red); scope: d4 on hold, d3 no status');
+    assert.deepEqual(ovAlerts(ovItems(S), con, '2026-01-20', now), { wbs: [1, 1], D: { overdue: 1, clash: 0, soon: 0, hold: 1 }, con: [1, 2], stale: [4, 0] },
+      'wbs: d2 overdue (red), d4 on hold (yellow); con: one late, one due soon, one after WBS finish; stale: d3 89 d, d2 30 d, d4 and e1 never updated: all red');
   }
   assert.equal(ovStale(ovItems(S), 2).length, 2);
   assert.equal(addDays('2026-01-25', 10), '2026-02-04');

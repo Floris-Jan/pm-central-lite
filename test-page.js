@@ -464,11 +464,13 @@ const A = (id, extra = '') => `({dataset:{id:${JSON.stringify(id)}${extra}}, clo
     assert.equal(store.load(db).systems[0].nodes.length, 2, 'both saves reached the db');
     db.close(); fs.rmSync(dir, { recursive: true, force: true });
   });
-  await run('Overview: summary bar, four boxes and the strip; red/yellow/green headings; a row opens its card on the Overview', async () => {
+  await run('Overview: summary bar and a 2x2 (WBS deliverables with status | Contracts / Interfaces | Not updated); headings; a row opens its card', async () => {
     const p = await loadPage({ loaded: sample() });
     p.ev("S.tab = 'ov'; S.systems[0].nodes.find(n => n.id === 'd1').plannedFinish = addDays(localDay(), -3); S.systems[0].nodes.find(n => n.id === 'd2').plannedFinish = addDays(localDay(), 2)");
     const h = p.ev('ovHTML(S.panes[0])');
-    for (const t of ['Scope by status', 'WBS deliverables', 'Interfaces', 'Contracts', 'Not updated recently']) assert(h.includes(t), t);
+    for (const [t, place] of [['WBS deliverables', '1;grid-row:1'], ['Contracts', '3;grid-row:1'], ['Interfaces', '1;grid-row:3'], ['Not updated recently', '3;grid-row:3']]) assert(new RegExp(`grid-column:${place}"><h4>${t}`).test(h), t + ' in its quarter');
+    assert(!h.includes('Scope by status') && !h.includes('Not set'), 'the status bar lives in the WBS box; no Not set');
+    assert(h.includes('Not started <b>2'), 'deliverables with no status count as Not started');
     assert(!h.includes('Budget'), 'Interfaces takes the Budget box for now (option 3)');
     assert(/<div class="R"><span class="t">WBS deliverables<\/span><span class="tot">2<\/span>/.test(h), 'summary: WBS total 2, red');
     assert(h.includes('1 overdue · 1 due within 7 days'), 'WBS box heading counts');
@@ -477,6 +479,28 @@ const A = (id, extra = '') => `({dataset:{id:${JSON.stringify(id)}${extra}}, clo
     p.ev(`run('ovcard', {dataset:{kind:'node', sys:'s1', id:'d2'}, closest:()=>({dataset:{pane:'0'}})})`);
     assert.equal(p.card().dataset.node, 'd2'); assert.equal(p.card().dataset.kind, 'node');
     assert.equal(p.state().tab, 'ov', 'the tab stays on the Overview');
+  });
+  await run('status: new deliverables start Not started; the card and sheet offer no Not set; contracts list filters and shows details on click', async () => {
+    const p = await loadPage({ loaded: sample() });
+    p.ev("add(S.panes[0], 'w1', 'd', null)");
+    const nd = p.state().systems[0].nodes.at(-1);
+    assert.deepEqual([nd.t, nd.status, !!nd.updated], ['d', 'Not started', true], 'a new deliverable is Not started and stamped updated');
+    const sheet = p.ev(`delHTML({ sys:'s1', view:'tree', collapsed:{}, sel:null, msf:'', dq:'' }, S.systems[0])`);
+    assert(!sheet.includes('(not set)') && !sheet.includes('Not set'), 'no Not set anywhere on the sheet');
+    p.ev("S.tab = 'ct'; S.systems[0].contracts = [{ id: 'c1', number: 'C-1', name: 'Alpha', status: 'Active', freq: 'Monthly', lastReport: addDays(localDay(), -45) }, { id: 'c2', number: 'C-2', name: 'Beta', status: 'Closed' }]");
+    let h = p.ev('ctHTML(S.panes[0], S.systems[0])');
+    assert(h.includes('2 of 2') && !h.includes('class="ctd"'), 'the list first, no details until a contract is picked');
+    assert(/class="odt"/.test(h) && h.includes('class="pill cl"'), 'overdue report cell red; status pill');
+    const change = (ds, value) => p.fire('change', { target: { dataset: ds, value, closest: () => ({ dataset: { pane: '0' } }) } });
+    change({ ctf: 'due' }, 'overdue');
+    h = p.ev('ctHTML(S.panes[0], S.systems[0])');
+    assert(h.includes('1 of 2') && h.includes('Alpha') && !h.includes('<b>Beta</b>'), 'filter by next report due');
+    change({ ctf: 'due' }, ''); change({ ctf: 'name' }, 'bet');
+    assert(p.ev('ctHTML(S.panes[0], S.systems[0])').includes('<b>Beta</b>'), 'text filter, case ignored');
+    p.ev(`run('csel', {dataset:{id:'c2'}, closest:()=>({dataset:{pane:'0'}})})`);
+    assert(p.ev('ctHTML(S.panes[0], S.systems[0])').includes('class="ctd"'), 'click shows the details below');
+    p.ev(`run('csel', {dataset:{id:'c2'}, closest:()=>({dataset:{pane:'0'}})})`);
+    assert(!p.ev('ctHTML(S.panes[0], S.systems[0])').includes('class="ctd"'), 'click again hides them');
   });
   await run('Deliverables status filter applies to the sheet and the CSV', async () => {
     const p = await loadPage({ loaded: sample() });
