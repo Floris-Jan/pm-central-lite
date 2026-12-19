@@ -210,6 +210,30 @@ db.close();
   assert(!('contracts' in store.load(o).systems[0]), 'an empty contracts list reads back as absent');
   o.close();
 }
+// a failed 5 -> 7 migration leaves the db at schema 5, so it opens (and retries) next time (review of df33bc3)
+{
+  const f = path.join(dir, 'v5bad.db'), o = new DatabaseSync(f);
+  o.exec(`create table meta(key text primary key, value text not null);
+    create table systems(id text primary key, pos integer not null, name text not null);
+    create table nodes(system_id text not null, id text not null, pos integer not null, parent_id text not null, type text not null, name text not null, note text, ms text, props text, primary key(system_id, id));
+    create table baselines(system_id text not null, rev integer not null, pos integer not null, date text not null, note text, primary key(system_id, rev));
+    create table baseline_nodes(system_id text not null, rev integer not null, pos integer not null, id text not null, parent_id text not null, type text not null, name text not null, note text, ms text, props text, primary key(system_id, rev, pos));
+    insert into meta values('schema','5'), ('milestones','[]');
+    insert into systems values('s1',0,'Sys');
+    insert into nodes values('s1','w1',0,'','w','Root',null,null,'{bad');`);
+  o.close();
+  assert.throws(() => store.open(f), /JSON/, 'bad props stop the migration');
+  assert.throws(() => store.open(f, { allowMigrate: false }), /schema 5/, 'still schema 5 afterwards, not a broken schema 7');
+  const fix = new DatabaseSync(f); fix.exec("update nodes set props=null"); fix.close();
+  const ok5 = store.open(f); assert.equal(store.load(ok5).systems[0].nodes.length, 1, 'the retry migrates'); ok5.close();
+}
+{ // a critical path holding only layout (no links yet) is kept
+  const f = path.join(dir, 'cplayout.db'), o = store.open(f), st = structuredClone(got5);
+  st.systems[0].cp = { links: [], crit: [], pos: { d1: [10, 20] } };
+  store.save(o, st);
+  assert.deepEqual(store.load(o).systems[0].cp.pos, { d1: [10, 20] });
+  o.close();
+}
 // contracts and critical path: validation and change log
 {
   const { extraChanges } = require('./logic.js');

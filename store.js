@@ -62,7 +62,9 @@ function open(file, opts = {}) {
     refuseIf(opts, schema);
     backup(file, 'migrate');
     if (schema === '4') { migrateV4(db); }
-    migrateV6(db); // the schema-7 columns first: migrateV5 writes rows in the current layout
+    // the schema-7 columns first (migrateV5 writes rows in the current layout). On a 4/5 db the schema number is left to migrateV5,
+    // so a failed migrateV5 leaves the db at its old number and the next open retries (the column add is idempotent).
+    migrateV6(db, schema === '6');
     if (schema !== '6') migrateV5(db);
     return db;
   } catch (e) { db.close(); throw e; }
@@ -72,14 +74,14 @@ function refuseIf(opts, schema) {
 }
 
 // Schema 6 -> 7: contracts and critical path columns (none yet: null). Also run before migrateV5 on older dbs.
-function migrateV6(db) {
+function migrateV6(db, setSchema = true) {
   db.exec('begin');
   try {
     for (const t of ['systems', 'baselines']) {
       const have = new Set(db.prepare(`pragma table_info(${t})`).all().map(c => c.name));
       for (const c of ['contracts', 'cp']) if (!have.has(c)) db.exec(`alter table ${t} add column ${c} text`);
     }
-    db.exec("update meta set value='7' where key='schema';");
+    if (setSchema) db.exec("update meta set value='7' where key='schema';");
     db.exec('commit');
   } catch (e) { db.exec('rollback'); throw e; }
 }
@@ -159,7 +161,7 @@ function rowsOf(S) {
   const props = n => { const o = Object.fromEntries(Object.entries(n).filter(([k]) => !BASE.has(k))); return Object.keys(o).length ? JSON.stringify(o) : null; };
   const changeRows = (sid, rev, list = []) => list.forEach((c, i) => put('changes', [sid, rev, i, c.at, c.item, c.code ?? null, c.name, c.kind, c.field ?? null, c.old ?? null, c.new ?? null]));
   // empty lists are stored as null, so a system with no contracts and no path reads back without the keys
-  const ctr = x => (x.contracts?.length ? JSON.stringify(x.contracts) : null), cpOf = x => (x.cp && (x.cp.links?.length || x.cp.crit?.length) ? JSON.stringify(x.cp) : null);
+  const ctr = x => (x.contracts?.length ? JSON.stringify(x.contracts) : null), cpOf = x => (x.cp && Object.values(x.cp).some(v => (Array.isArray(v) ? v.length : v != null && v !== '')) ? JSON.stringify(x.cp) : null); // any content (e.g. box positions), not only links
   S.systems.forEach((s, si) => {
     put('systems', [s.id, si, s.name, ctr(s), cpOf(s)]);
     s.nodes.forEach((n, i) => put('nodes', [s.id, n.id, i, n.p, n.t, n.name, n.note ?? null, tags(n), props(n)]));
