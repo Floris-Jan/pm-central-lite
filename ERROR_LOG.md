@@ -67,6 +67,7 @@ Found by code review. Severity: High = loses data or breaks a feature, Med = wro
 
 | # | Sev | Issue | Status |
 |---|-----|-------|--------|
+| 62 | Med | Export JSON leaves out `orgs` (`exportText` in `logic.js` writes milestones and systems only). Re-importing an exported project whose people belong to organizations fails validation: a project with 11 such people gave 11 problems (shipped in v0.10.0). Importing a file without `orgs` also keeps the current project's organizations. | Open. Found while building the demo data (feature/demo-data, whose file carries `orgs` by hand). Fix: add `orgs` to `exportText`, plus a round-trip test. |
 | 24 | Med | Startup refusal or error gave no window and no message. | Fixed on release/0.7.0 (fix/data, startup in try with a message and quit). Also fixed on `fix/errors-20-24` (`1c4c036`, shipped in v0.9.0): the stored-state read after open is inside the try. The error path was run on a schema-99 db (the dialog could not be read from here); the visual check is still pending. |
 
 ## Won't fix (for now)
