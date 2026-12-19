@@ -85,18 +85,115 @@ td input,td select{width:100%}
 .side .grp.warn>b{color:#8a6100}
 .side ul{margin:2px 0 0;padding-left:16px}
 .side a{cursor:pointer;color:#2f6df6}
+.bd.od{background:#fde8e6;color:#b42318}
+.bd.wb{background:#e8ecf8;color:#2f4a8a}
+.odc input{color:#b42318;font-weight:600}
+.bd.af{background:#fff4d6;color:#8a6100}
+.ct table{width:auto;min-width:640px;margin-bottom:8px}
+.ctl{width:100%!important;border:1px solid #d5d8e0;border-radius:6px;border-collapse:separate;border-spacing:0;overflow:hidden;background:#fff}
+.ctl th{background:#1f2a44;color:#fff;font-weight:600;font-size:12px;padding:6px 8px}
+.ctl .flt td{background:#eef1f6;padding:4px 6px;border-bottom:1px solid #d5d8e0}
+.ctl .flt input,.ctl .flt select{width:100%;font-size:12px;padding:2px 4px;border:1px solid #c5c9d3;border-radius:3px}
+.ctl tbody tr{cursor:pointer}.ctl tbody tr:nth-child(even) td{background:#fafbfd}.ctl tbody tr:hover td{background:#eef4ff}
+.ctl tbody tr.sel td{background:#dbe7ff}
+.ctl td.odt{background:#fdecea!important;color:#b42318;font-weight:600}
+.pill{font-size:11px;font-weight:600;padding:1px 8px;border-radius:10px;white-space:nowrap}
+.pill.ac{background:#e8ecf8;color:#2f4a8a}.pill.oh{background:#fff7d1;color:#6b5300}.pill.cl{background:#eceef3;color:#667}
+.ctd{margin-top:10px;border:1px solid #d5d8e0;border-top:4px solid #1f2a44;border-radius:6px;padding:4px 12px 10px;background:#fff}
+.ct tr.sel td{background:#dbe7ff}
+.ct .cgrid{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:6px 12px;max-width:980px}
+.ct .cgrid label{display:flex;flex-direction:column;font-size:12px;color:#556}
+.ct .chip{display:inline-flex;gap:4px;align-items:center;margin:2px 4px 2px 0}
+.ct .chip i{font-style:normal;cursor:pointer;color:#667}
+/* Overview: summary bar, four boxes split by navy bars, a full-width strip; fills the pane. Red = act, yellow = watch, green = fine. */
+.ovw{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:8px}
+.ovw .tb{border:0;padding:0}
+.osum{flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid #d5d8e0;border-radius:6px}
+.osum>div{padding:6px 10px;border-left:1px solid #d5d8e0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;align-items:center}
+.osum>div:first-child{border-left:0}
+.osum .t{grid-column:1/3;font-size:12px;color:#667}
+.osum .tot{font-size:26px;font-weight:700;line-height:1;grid-row:2/4;font-variant-numeric:tabular-nums;color:#889}
+.osum .l{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#889}
+.osum .l.r,.osum .R .tot{color:#b42318;font-weight:600}.osum .l.y,.osum .Y .tot{color:#6b5300;font-weight:600}.osum .l.g,.osum .G .tot{color:#177a37;font-weight:600}
+.oq{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 4px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 4px minmax(0,1fr);gap:8px}
+.obar{border-radius:2px;background:#1f2a44}
+.osec{display:flex;flex-direction:column;min-height:0}
+.osec h4{flex:none;margin:0 0 6px;padding:6px 10px;border-radius:5px;font-size:14px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;background:#eef1f6}
+.osec h4 small{font-weight:400;color:#667;font-size:12px}
+.osec h4 .cnt{font-size:12px;font-weight:600;margin-left:auto;color:#667}
+.osec.r h4{background:#fdecea}.osec.r .cnt{color:#b42318}
+.osec.y h4{background:#fff7d1}.osec.y .cnt{color:#6b5300}
+.osec.g h4{background:#e6f4ea}.osec.g .cnt{color:#177a37}
+.osec .ob{flex:1;min-height:0;overflow:auto}
+.orows{display:grid;gap:2px;font-size:12px;align-content:start}
+.orows.cols{grid-template-columns:repeat(auto-fill,minmax(320px,1fr));column-gap:12px}
+.orow{display:grid;grid-template-columns:5.5em minmax(0,1fr) auto;gap:8px;align-items:center;padding:3px 8px;border-radius:4px;cursor:pointer}
+.orow:hover{outline:1px solid #2f6df6;outline-offset:-1px}
+.orow.r{background:#fdecea}.orow.y{background:#fff7d1}
+.orow .c{color:#667}.orow .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.orow .k{color:#667}
+.orow .d{color:#667;white-space:nowrap;font-variant-numeric:tabular-nums}
+.orow.r .d{color:#b42318;font-weight:600}.orow.y .d{color:#6b5300;font-weight:600}
+.ostack{display:flex;height:14px;border-radius:3px;overflow:hidden;gap:2px;min-width:60px}
+.ostack i{display:block;height:100%}
+.oleg{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:2px 12px;font-size:12px;margin-top:6px}
+.oleg span{display:flex;justify-content:space-between;gap:6px;padding:2px 6px;border-radius:4px}
+.oleg span.y{background:#fff7d1;color:#6b5300;font-weight:600}
+.otab{width:100%;font-size:12px}.otab td{padding:3px 6px}.otab td.y{background:#fff7d1;color:#6b5300;font-weight:600}
+.clashc input,td.clashc{color:#b42318;font-weight:600;background:#fdecea}
+.clash{color:#b42318;background:#fdecea;padding:4px 8px;border-radius:4px;font-size:12px}
+.rs h3{margin:12px 0 6px}
+.orgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.orgc{border:1px solid #d5d8e0;border-radius:6px;padding:8px 10px;background:#fff}
+.orgc h4{margin:0 0 6px;padding-bottom:4px;border-bottom:4px solid #1f2a44;font-size:14px}
+.orgc ul{list-style:none;margin:0;padding-left:14px;border-left:1px solid #d5d8e0}
+.orgc>ul{padding-left:0;border:0}
+.orgc li{margin:3px 0}
+.orgc .pp{cursor:pointer;padding:2px 4px;border-radius:4px}.orgc .pp:hover{background:#eef4ff}
+.orgc .pp small{color:#667}
+.rs table{width:auto;min-width:760px}
+.rs tr.sel td{background:#dbe7ff}
+.rs .warn{background:#fff7d1;color:#6b5300;padding:6px 10px;border-radius:4px;margin:6px 0}
+#pdlg{width:480px;border:1px solid #c5c9d3;border-radius:8px;padding:16px}
+#pdlg label{display:block;margin:6px 0;font-size:13px}#pdlg input,#pdlg select{width:100%;margin-top:3px}
+.ifw{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:10px}
+.ifw.both{grid-template-columns:repeat(auto-fill,minmax(620px,1fr))}
+.ifc{border:1px solid #d5d8e0;border-radius:6px;background:#fff;overflow:hidden}
+.ifc>h4{margin:0;padding:7px 10px;font-size:14px;background:#eef1f6;display:flex;gap:10px;align-items:baseline}
+.ifc>h4 .cnt{margin-left:auto;font-size:12px;font-weight:600}
+.ifc.r>h4{background:#fdecea}.ifc.r .cnt{color:#b42318}.ifc.y>h4{background:#fff7d1}.ifc.y .cnt{color:#6b5300}.ifc.g>h4{background:#e6f4ea}.ifc.g .cnt{color:#177a37}
+.ifs{display:grid;grid-template-columns:minmax(0,1fr) 4px minmax(0,1fr);gap:10px;padding:8px 10px}
+.ifs.one{grid-template-columns:minmax(0,1fr)}
+.ifs h5{margin:0 0 4px;font-size:12px;color:#667;text-transform:none}
+.ifs .orow{grid-template-columns:6.2em minmax(0,1fr) auto}
+.orow.done{color:#889}
+#card select[multiple]{height:140px}
 #card{width:620px;border:1px solid #c5c9d3;border-radius:8px;padding:16px}
 #card label{display:block;margin:8px 0;font-size:13px}
 #card input,#card select,#card textarea{width:100%;margin-top:3px}
 #card .cgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
 #card fieldset{border:1px solid #e3e6ec;border-radius:4px;margin:8px 0}
+.cpms{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+.cpm{border:1px solid #d5d8e0;border-radius:6px;padding:5px 10px;font-size:12px;background:#fff}.cpm b{display:block;font-size:13px}
+.cpm.late{background:#fdecea;border-color:#f3b8b2}.cpm.ok{background:#e6f4ea;border-color:#b7dfc3}
+.cpr{color:#b42318;font-weight:600}
+.cpg{background:#fff;border:1px solid #d5d8e0;border-radius:6px;overflow:auto;margin-bottom:10px}
+.cpg svg{display:block}
+.cpt td{white-space:nowrap}.cpt td.nm{cursor:pointer;color:#1f2430}.cpt td.nm:hover{color:#2f6df6;text-decoration:underline}
+.cpt input[type=number]{width:60px;text-align:right}
+.cpchip{display:inline-flex;align-items:center;border:1px solid #cddbfb;color:#173a8a;background:#eef3ff;border-radius:10px;padding:0 0 0 7px;margin:1px 3px 1px 0;font-size:11px}
+.cpchip button{border:0;background:none;padding:0 6px;cursor:pointer;color:#173a8a}
 </style>
 <header>
   <b>PM-Central Lite</b>
+  <button data-act="tab" data-v="ov">Overview</button>
   <button data-act="tab" data-v="wbs">WBS</button>
   <button data-act="tab" data-v="base">Baseline control</button>
   <button data-act="tab" data-v="del">Deliverables</button>
   <button data-act="tab" data-v="ms">Milestones</button>
+  <button data-act="tab" data-v="ct">Contracts</button>
+  <button data-act="tab" data-v="rs">Resources</button>
+  <button data-act="tab" data-v="if">Interfaces</button>
+  <button data-act="tab" data-v="cp">Critical path</button>
   <span class="sp"></span>
   <button data-act="undo" title="Ctrl/Cmd+Z">Undo</button><button data-act="redo" title="Ctrl/Cmd+Shift+Z">Redo</button>
   <button data-act="split">Side by side</button>
@@ -104,6 +201,7 @@ td input,td select{width:100%}
 </header>
 <main id="main"></main>
 <dialog id="dlg"><form method="dialog"><p id="dl"></p><input id="di"> <button value="ok">OK</button> <button value="" formnovalidate>Cancel</button></form></dialog>
+<dialog id="pdlg"><form method="dialog"><h3 id="pdh" style="margin:0 0 8px"></h3><div id="pdb"></div><p><button value="save">Add person</button> <button value="" formnovalidate>Cancel</button></p></form></dialog>
 <dialog id="card"><form method="dialog" id="cardform"><div id="cardbody"></div><p><button value="save">Save</button> <button value="cancel" formnovalidate>Cancel</button></p></form></dialog>
 <script src="logic.js"></script>
 <script>
@@ -143,7 +241,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const newSys = name => ({ id: uid(), name, nodes: [], baselines: [] });
 // Whole state is saved: systems (WBS, deliverables with milestone tags, baselines) and milestones.
 // A system list is never empty: a page with no systems gets "System 1" (#48)
-const applyState = j => { const J = JSON.parse(j); S.systems = J.systems?.length ? J.systems : [newSys('System 1')]; S.milestones = J.milestones || []; fixFilters(); refreshChanges(); };
+const applyState = j => { const J = JSON.parse(j); S.systems = J.systems?.length ? J.systems : [newSys('System 1')]; S.milestones = J.milestones || []; if (J.orgs) S.orgs = J.orgs; else delete S.orgs; fixFilters(); refreshChanges(); };
 // A Show filter that names a milestone which no longer exists (after an undo or an outside change) goes back to All (#43)
 const fixFilters = () => S.panes.forEach(p => { if (p.msf && p.msf !== 'none' && !S.milestones.some(m => m.id === p.msf)) p.msf = ''; });
 // One save in flight at a time. A save requested meanwhile runs after it, from the latest state and the base the last reply gave.
@@ -171,7 +269,7 @@ const doSave = () => {
 const hist = { undo: [], redo: [], last: null };
 // After an outside change the page is in step with the data: keep the current state as the comparison point (so new items are still stamped) and drop the old undo steps
 const resetHist = () => Object.assign(hist, { undo: [], redo: [], last: snap() });
-const snap = () => JSON.stringify([S.systems, S.milestones]);
+const snap = () => JSON.stringify([S.systems, S.milestones, S.orgs]); // organizations are data too (undo, save)
 // "Last updated" on a deliverable: set when its content changes. Selection and view changes do not count.
 // "Last updated" uses stampChanged() from logic.js (shared with the command-line tool)
 // Pending change log (systems[].changes): the changes since each system's last baseline. Worked out from the data,
@@ -184,7 +282,10 @@ function refreshChanges() {
 function track() {
   let j = snap(), changed = false;
   if (hist.last !== null && j !== hist.last) {
-    stampChanged(JSON.parse(hist.last)[0], S.systems, new Date().toISOString());
+    const prev = JSON.parse(hist.last)[0];
+    stampActuals(prev, S.systems, localDay()); // status -> actual dates
+    stampChanged(prev, S.systems, new Date().toISOString());
+    S.systems.forEach(applySchedule); // durations and links -> planned dates (after the stamps: a date that moves by the logic alone is not an update)
     refreshChanges();
     j = snap(); changed = true;
     hist.undo.push(hist.last); if (hist.undo.length > 100) hist.undo.shift(); hist.redo = [];
@@ -193,11 +294,26 @@ function track() {
   return changed;
 }
 // Saves only when the data changed. Selection and view changes just redraw (pane state is saved with the next data change).
-const commit = () => { if (track()) save(); render(); };
+const commit = () => { if (track()) { if (askHandoffs()) track(); save(); } render(); };
+// When every deliverable linked to an interface is Complete, ask once: complete the interface, or keep it open (then it is an open item
+// on the Overview). A kept-open interface whose deliverables are no longer all complete is asked about again later.
+function askHandoffs() {
+  let changed = false;
+  for (const s of S.systems) {
+    const byId = Object.fromEntries(s.nodes.map(n => [n.id, n]));
+    for (const h of s.handoffs || []) if (h.keptOpen && !linksDone(h, byId)) { delete h.keptOpen; changed = true; }
+    for (const h of handoffsToAsk(s)) {
+      if (confirm(`All deliverables linked to the interface “${h.name || 'unnamed'}” (${s.name}) are Complete.\n\nOK: mark the interface Complete.\nCancel: keep it open; it stays on the Overview as an open item.`)) h.status = 'Complete';
+      else h.keptOpen = '1';
+      changed = true;
+    }
+  }
+  return changed;
+}
 function step(from, to) {
   const prev = from.pop();
   if (prev === undefined) return;
-  to.push(snap()); const [sy, ms] = JSON.parse(prev); S.systems = sy; S.milestones = ms; fixFilters(); hist.last = prev; save(); render();
+  to.push(snap()); const [sy, ms, og] = JSON.parse(prev); S.systems = sy; S.milestones = ms; if (og) S.orgs = og; else delete S.orgs; fixFilters(); hist.last = prev; save(); render();
 }
 const undo = () => step(hist.undo, hist.redo), redo = () => step(hist.redo, hist.undo);
 const sysOf = p => S.systems.find(s => s.id === p.sys) || S.systems[0];
@@ -216,7 +332,7 @@ const NO = 'Not allowed: WBS is max 6 levels (use a deliverable for L7), and del
 
 function add(p, parent, t, after, keep) {
   const s = sysOf(p), I = info(s.nodes), n = { id: uid(), p: parent, t, name: t === 'w' ? 'New element' : 'New deliverable' };
-  if (t === 'd') n.note = '';
+  if (t === 'd') { n.note = ''; n.status = 'Not started'; } // every deliverable has a status; stampChanged marks it updated on creation
   if (!ok([...s.nodes, n], n, parent)) return alert(NO);
   s.nodes.splice(after ? s.nodes.findIndex(x => x.id === after) + 1 : s.nodes.length, 0, n);
   if (parent) delete p.collapsed[parent];
@@ -237,7 +353,7 @@ function remove(p, id, always) {
   w(id);
   const names = s.nodes.filter(n => gone.has(n.id)).map(n => `“${n.name}”`);
   if ((always || gone.size > 1) && !confirm(`Delete ${names.slice(0, 5).join(', ')}${names.length > 5 ? ` and ${names.length - 5} more` : ''}?`)) return;
-  s.nodes = s.nodes.filter(n => !gone.has(n.id)); p.sel = null; commit();
+  s.nodes = s.nodes.filter(n => !gone.has(n.id)); pruneLinks(s, gone); p.sel = null; commit();
 }
 const cur = p => sysOf(p).nodes.find(n => n.id === p.sel);
 const addChild = p => { const c = cur(p); add(p, c ? c.id : '', 'w', null, true); };
@@ -250,11 +366,42 @@ function rename(p, v) {
   commit();
 }
 
+// ---- resource pool: person fields hold a person id; they show the name and offer the system's people while typing (native datalist) ----
+const orgName = id => (S.orgs || []).find(o => o.id === id)?.name || '';
+const activeOf = s => (s.people || []).filter(x => !x.left);
+const pdl = s => `<datalist id="pp-${s.id}">${activeOf(s).map(x => `<option value="${esc(x.name)}">${esc([orgName(x.org), x.title].filter(Boolean).join(' · '))}</option>`).join('')}</datalist>`;
+const pin = (s, attrs, v) => `<input list="pp-${s.id}" autocomplete="off" ${attrs} value="${esc(personName(s, v))}" placeholder="Type a name">`;
+const anyName = v => S.systems.map(s => (s.people || []).find(x => x.id === v)?.name).find(Boolean) ?? v;
+// A name typed in a person field -> the person's id. '' clears the field; an unknown name asks to add the person; null = cancelled
+// (keep the old value). A typed value equal to what the field shows is left alone (keeps text typed before the pool).
+async function personFor(s, typed, old) {
+  const name = typed.trim();
+  if (name === personName(s, old)) return old ?? '';
+  if (!name) return '';
+  const hit = (s.people || []).find(x => x.name.toLowerCase() === name.toLowerCase());
+  return hit ? hit.id : addPerson(s, name);
+}
+const pdlg = $('#pdlg');
+const addPerson = (s, name) => new Promise(res => {
+  $('#pdh').textContent = `Add a person to ${s.name}`;
+  $('#pdb').innerHTML = `<label>Name<input id="p_name" value="${esc(name)}"></label><label>Organization<select id="p_org"><option value="">(none)</option>${(S.orgs || []).map(o => `<option value="${o.id}">${esc(o.name)}</option>`).join('')}</select></label>
+    <label>Title<input id="p_title"></label><label>Email<input id="p_email" type="email"></label><label>Reports to<select id="p_rep"><option value="">(nobody)</option>${activeOf(s).map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label>`;
+  pdlg.returnValue = '';
+  pdlg.onclose = () => {
+    const nm = $('#p_name').value.trim();
+    if (pdlg.returnValue !== 'save' || !nm) return res(null);
+    const x = { id: uid(), name: nm };
+    for (const [k, id] of [['org', 'p_org'], ['title', 'p_title'], ['email', 'p_email'], ['reportsTo', 'p_rep']]) setOpt(x, k, $('#' + id).value.trim());
+    (s.people ||= []).push(x); res(x.id);
+  };
+  pdlg.showModal();
+});
+
 // ---- baseline changes: the change log (logic.js changesOf / pendingOf) ----
 const sum = L => { const c = k => L.filter(e => e.kind === k).length; return `+${c('added')} −${c('removed')} ~${c('changed')} ↦${c('moved')} ⇅${c('reordered')}`; };
 const KIND_LABEL = { added: 'Added', removed: 'Removed', moved: 'Moved', reordered: 'Reordered' };
-const FIELD_NAME = k => ({ name: 'Name', note: 'Notes', ms: 'Milestone', t: 'Type', cam: 'CAM', status: 'Status', ...Object.fromEntries([...CARD_TEXT, ...CARD_DATES]) })[k] ?? k;
-const chgVal = (e, v) => (v === null ? '<i>(empty)</i>' : e.field === 'ms' ? esc(msName(v)) : esc(v));
+const FIELD_NAME = k => ({ name: 'Name', note: 'Notes', ms: 'Milestone', t: 'Type', cam: 'CAM', status: 'Status', number: 'Number', vendor: 'Vendor', pm: 'PM', value: 'Value', start: 'Start', end: 'End', freq: 'Reporting frequency', lastReport: 'Last report', notes: 'Notes', wbs: 'WBS elements', due: 'Contracted date', done: 'Delivered on', links: 'Linked deliverables', need: 'Need date', fromOrg: 'From organization', toOrg: 'To organization', fromPerson: 'From person', toPerson: 'To person', keptOpen: 'Kept open', crit: 'Critical items', dur: 'Duration (working days)', ...Object.fromEntries([...CARD_TEXT, ...CARD_DATES]) })[k] ?? k;
+const chgVal = (e, v) => (v === null ? '<i>(empty)</i>' : e.field === 'ms' ? esc(msName(v)) : PERSON_KEYS.includes(e.field) || ['pm', 'fromPerson', 'toPerson'].includes(e.field) ? esc(anyName(v)) : ['fromOrg', 'toOrg'].includes(e.field) ? esc(orgName(v) || v) : esc(v));
 // One row per change: when, item (code and name), what changed, old and new value
 function changeTable(L) {
   if (!L.length) return '<p class="empty">No changes.</p>';
@@ -302,7 +449,7 @@ function rowsHTML(p, s, I, B, base) {
     const k = (I.kids[n.id] || []).length;
     return `<div class="row ${n.t === 'd' ? 'del' : ''} ${p.sel === n.id ? 'sel' : ''}" draggable="true" data-act="sel" data-sys="${s.id}" data-id="${n.id}" style="padding-left:${d * 20 + base}px">
       <span class="chev" ${k ? `data-act="tog" data-id="${n.id}"` : ''}>${k ? (p.collapsed[n.id] ? '▸' : '▾') : ''}</span>
-      <b class="code">${I.code[n.id]}</b>${p.edit === n.id ? editor(n) : `<span>${esc(n.name)}</span>`}${badge(B, n.id)}${n.t === 'd' ? tagChips(n) : ''}
+      <b class="code">${I.code[n.id]}</b>${p.edit === n.id ? editor(n) : `<span>${esc(n.name)}</span>`}${badge(B, n.id)}${n.t === 'd' ? tagChips(n) : ''}${isOverdue(n, localDay()) ? '<span class="bd od">overdue</span>' : ''}
       <span class="lv">L${I.lvl[n.id]}${n.t === 'd' ? ' deliverable' : ''}</span></div>`;
   }).join('');
 }
@@ -377,13 +524,18 @@ function baseHTML(p, s) {
 // The deliverable columns: one list for the sheet and the CSV (#7). w = sheet width in px. get(n, ctx) is the value (CSV, and the sheet's
 // display text); cell(n, ctx) is the sheet's editable cell. The edit handlers read data-f (name, note, WBS parent) and data-k (the rest).
 const textCol = (label, k, w, type = "text") => ({ label, w, get: n => n[k], cell: n => `<td><input type="${type}" data-k="${k}" data-id="${n.id}" value="${esc(n[k])}"></td>` });
+// person column: shows the name, type-ahead from the system's people; preparer/reviewer/approver held by one person are red
+const personCol = (label, k) => ({ label, w: 140, get: (n, c) => personName(c.s, n[k]), cell: (n, c) => `<td class="${SIGN_KEYS.includes(k) && n[k] && SIGN_KEYS.some(o => o !== k && n[o] === n[k]) ? "clashc" : ""}">${pin(c.s, `data-k="${k}" data-person data-id="${n.id}"`, n[k])}</td>` });
 const COLUMNS = [
   { label: "Code", w: 70, get: (n, c) => c.I.code[n.id], cell: (n, c) => `<td class="cc">${c.I.code[n.id]}</td>` },
   { label: "Deliverable", w: 220, get: n => n.name, cell: n => `<td><input data-f="name" data-id="${n.id}" value="${esc(n.name)}"></td>` },
   { label: "WBS parent", w: 170, get: (n, c) => (n.p ? `${c.I.code[n.p]} ${c.byId[n.p].name}` : "(system root)"), cell: (n, c) => `<td><select data-f="p" data-id="${n.id}">${c.parents(n.p)}</select></td>` },
   { label: "Milestone", w: 130, get: n => (n.ms ? msName(n.ms) : ""), cell: (n, c) => `<td><select data-k="ms" data-id="${n.id}">${c.msOpts(n.ms)}</select></td>` },
-  textCol("Manager", "manager", 140), textCol("Preparer", "preparer", 140), textCol("Reviewer", "reviewer", 140), textCol("Approver", "approver", 140),
-  textCol("EVM start", "evmStart", 120, "date"), textCol("EVM finish", "evmFinish", 120, "date"), textCol("Planned start", "plannedStart", 120, "date"), textCol("Planned finish", "plannedFinish", 120, "date"),
+  personCol("Manager", "manager"), personCol("Preparer", "preparer"), personCol("Reviewer", "reviewer"), personCol("Approver", "approver"),
+  textCol("EVM start", "evmStart", 120, "date"), textCol("EVM finish", "evmFinish", 120, "date"), textCol("Days", "dur", 70, "number"),
+  { ...textCol("Planned start", "plannedStart", 120, "date"), cell: n => `<td><input type="date" data-k="plannedStart" data-id="${n.id}" value="${esc(n.plannedStart)}"${lockAttr(n, "plannedStart")}></td>` },
+  { ...textCol("Planned finish", "plannedFinish", 120, "date"), cell: n => `<td${isOverdue(n, localDay()) ? ' class="odc" title="Overdue: planned finish has passed and the status is not Complete"' : ""}><input type="date" data-k="plannedFinish" data-id="${n.id}" value="${esc(n.plannedFinish)}"${lockAttr(n, "plannedFinish")}></td>` },
+  textCol("Actual start", "actualStart", 120, "date"), textCol("Actual finish", "actualFinish", 120, "date"),
   { label: "Status", w: 130, get: n => n.status, cell: (n, c) => `<td><select data-k="status" data-id="${n.id}">${c.stOpts(n.status)}</select></td>` },
   { label: "Notes", w: 260, get: n => n.note, cell: n => `<td><input data-f="note" data-id="${n.id}" value="${esc(n.note)}"></td>` },
   { label: "Last updated", w: 170, get: n => n.updated, cell: n => `<td class="ro">${esc(fmtStamp(n.updated))}</td>` },
@@ -392,30 +544,32 @@ const fmtStamp = t => (t ? new Date(t).toLocaleString() : "—");
 // Export the deliverables listed on the tab (Show filter and search applied) to a CSV file
 function exportCsv(p, s) {
   const I = info(s.nodes), byId = Object.fromEntries(s.nodes.map(n => [n.id, n]));
-  const ds = dfs(I).filter(n => n.t === "d" && showN(p, n) && matchQ(p.dq, n, I));
-  const rows = [COLUMNS.map(c => c.label), ...ds.map(n => COLUMNS.map(c => c.get(n, { I, byId })))];
+  const ds = dfs(I).filter(n => n.t === "d" && listed(p, n, I));
+  const rows = [COLUMNS.map(c => c.label), ...ds.map(n => COLUMNS.map(c => c.get(n, { I, byId, s })))];
   return io.exportCsv(`${s.name} deliverables.csv`, toCsv(rows));
 }
+// A deliverable listed on the Deliverables tab (sheet, cards and CSV): Show filter, status filter and search
+const listed = (p, n, I) => showN(p, n) && (!p.dst || statusOf(n) === p.dst) && matchQ(p.dq, n, I, sysOf(p));
 // Search box on the Deliverables tab: matches the code, name, any card field, and the milestone name (case-insensitive)
-function matchQ(q, n, I) {
+function matchQ(q, n, I, s) {
   if (!q) return true;
-  const text = [I.code[n.id], n.name, n.manager, n.preparer, n.reviewer, n.approver, n.status, n.note, n.ms ? msName(n.ms) : "", n.evmStart, n.evmFinish, n.plannedStart, n.plannedFinish].filter(Boolean).join(" ").toLowerCase();
+  const text = [I.code[n.id], n.name, ...SIGN_KEYS.concat("manager").map(k => personName(s, n[k])), n.status, n.note, n.ms ? msName(n.ms) : "", n.evmStart, n.evmFinish, n.plannedStart, n.plannedFinish].filter(Boolean).join(" ").toLowerCase();
   return text.includes(q.toLowerCase());
 }
 function delHTML(p, s) {
-  const I = info(s.nodes), W = dfs(I).filter(n => n.t === "w"), ds = dfs(I).filter(n => n.t === "d" && showN(p, n) && matchQ(p.dq, n, I));
+  const I = info(s.nodes), W = dfs(I).filter(n => n.t === "w"), ds = dfs(I).filter(n => n.t === "d" && listed(p, n, I));
   const view = p.dview || "sheet";
-  const bar = `<div class="tb" style="border:0;padding:0 0 8px">${showSelect(p)}<label>Search <input type="search" data-dq placeholder="name, person, status, date…" value="${esc(p.dq || "")}" style="width:220px"></label><span>|</span><button data-act="dview" data-v="sheet" style="${view === "sheet" ? "background:#dbe7ff" : ""}">Spreadsheet</button><button data-act="dview" data-v="list" style="${view === "list" ? "background:#dbe7ff" : ""}">Cards by level 2</button><button data-act="csv" title="Exports the deliverables listed here, with the Show filter and search applied">Export CSV</button></div>`;
-  return `<div class="pb">${bar}${view === "list" ? listHTML(s, I, ds) : sheetHTML(I, W, ds, p)}</div>`;
+  const bar = `<div class="tb" style="border:0;padding:0 0 8px">${showSelect(p)}<label>Status <select data-ov="dst"><option value="">All</option>${STATUS_BUCKETS.map(b => `<option ${p.dst === b ? "selected" : ""}>${b}</option>`).join("")}</select></label><label>Search <input type="search" data-dq placeholder="name, person, status, date…" value="${esc(p.dq || "")}" style="width:220px"></label><span>|</span><button data-act="dview" data-v="sheet" style="${view === "sheet" ? "background:#dbe7ff" : ""}">Spreadsheet</button><button data-act="dview" data-v="list" style="${view === "list" ? "background:#dbe7ff" : ""}">Cards by level 2</button><button data-act="csv" title="Exports the deliverables listed here, with the Show filter and search applied">Export CSV</button></div>`;
+  return `<div class="pb">${bar}${view === "list" ? listHTML(s, I, ds) : sheetHTML(I, W, ds, p, s)}</div>${pdl(s)}`;
 }
 // Default column widths in px (17 columns: row number, 15 fields, actions). Saved per pane when you drag a header edge.
 const SHEET_W = [40, ...COLUMNS.map(c => c.w), 40];
-function sheetHTML(I, W, ds, p) {
+function sheetHTML(I, W, ds, p, s) {
   const colw = i => (p.colw && p.colw[i]) || SHEET_W[i];
   const parents = sel => `<option value="">(system root)</option>` + W.map(w => `<option value="${w.id}" ${w.id === sel ? "selected" : ""}>${I.code[w.id]} ${esc(w.name)}</option>`).join("");
   const msOpts = sel => `<option value="">(none)</option>` + S.milestones.map(m => `<option value="${m.id}" ${m.id === sel ? "selected" : ""}>${esc(m.name)}</option>`).join("");
-  const stOpts = sel => `<option value="">(not set)</option>` + DELIV_STATUSES.map(x => `<option ${x === sel ? "selected" : ""}>${x}</option>`).join("");
-  const ctx = { I, parents, msOpts, stOpts };
+  const stOpts = sel => DELIV_STATUSES.map(x => `<option ${x === (sel || "Not started") ? "selected" : ""}>${x}</option>`).join("");
+  const ctx = { I, parents, msOpts, stOpts, s };
   const head = `<tr><th class="rn"></th>${COLUMNS.map((c, i) => `<th><span class="ci">${String.fromCharCode(65 + i)}</span>${c.label}<span class="grip" data-grip="${i + 1}" title="Drag to resize"></span></th>`).join("")}<th></th></tr>`;
   const colgroup = `<colgroup>${SHEET_W.map((_, i) => `<col style="width:${colw(i)}px">`).join("")}</colgroup>`;
   const rows = ds.map((n, i) => `<tr><td class="rn">${i + 1}</td>${COLUMNS.map(c => c.cell(n, ctx)).join("")}
@@ -457,33 +611,320 @@ function listHTML(s, I, ds) {
   const rank = k => (k === "" ? -1 : order.indexOf(k));
   return [...groups.keys()].sort((a, b) => rank(a) - rank(b)).map(k => {
     const g = groups.get(k), head = k ? `${I.code[k]} ${esc(byId[k].name)}` : `${esc(s.name)} (system root)`;
-    return `<h3 style="margin:12px 0 4px">${head} <span class="lv">${g.length} deliverable${g.length === 1 ? "" : "s"}</span></h3><div class="dcards">${g.map(n => dcard(n, I)).join("")}</div>`;
+    return `<h3 style="margin:12px 0 4px">${head} <span class="lv">${g.length} deliverable${g.length === 1 ? "" : "s"}</span></h3><div class="dcards">${g.map(n => dcard(n, I, s)).join("")}</div>`;
   }).join("");
 }
-function dcard(n, I) {
+function dcard(n, I, s) {
   return `<div class="dcard" data-act="card" data-id="${n.id}" title="Double-click to open the card">
     <div><b class="code">${I.code[n.id]}</b> ${esc(n.name)}</div>
     <div class="dmeta">${n.ms ? `<span class="bd ms">${esc(msName(n.ms))}</span>` : '<span class="bd r">Untagged</span>'} ${n.status ? `<span class="bd">${esc(n.status)}</span>` : ""}</div>
-    <div class="dmeta">Manager: ${esc(n.manager || "—")} · Preparer: ${esc(n.preparer || "—")}</div>
+    <div class="dmeta">Manager: ${esc(personName(s, n.manager) || "—")} · Preparer: ${esc(personName(s, n.preparer) || "—")}</div>${roleClash(n) ? '<div class="clash">Same person in two of preparer, reviewer, approver</div>' : ""}
     <div class="dmeta">Planned: ${esc(n.plannedStart || "—")} → ${esc(n.plannedFinish || "—")}</div>
     <div class="dmeta">Last updated: ${esc(fmtStamp(n.updated))}</div></div>`;
 }
 function msHTML() {
   const count = m => S.systems.reduce((c, s) => c + s.nodes.filter(n => n.t === 'd' && n.ms === m.id).length, 0);
   const field = (m, k) => `<textarea rows="2" data-ms-field="${k}" data-ms-id="${m.id}" placeholder="${k === 'goal' ? 'What success looks like' : 'What this milestone covers'}">${esc(m[k])}</textarea>`;
+  const fcast = m => { const f = msForecast(S, m); return f.forecast ? `${esc(f.forecast)}${f.days != null ? ` <span class="${f.late ? 'cpr' : 'lv'}" style="margin:0">${f.late ? f.days + ' days late' : -f.days + ' days to spare'}</span>` : ''}` : '<span class="lv" style="margin:0">no planned finish yet</span>'; };
   return `<div class="pb"><h3>Milestones</h3>
-    <table class="mstable"><tr><th>Milestone<th>Description<th>Goal<th>Deliverables tagged<th></tr>
-    ${S.milestones.map(m => `<tr><td><input data-ms-name="${m.id}" value="${esc(m.name)}"><td>${field(m, 'description')}<td>${field(m, 'goal')}<td>${count(m)}<td><button data-act="delms" data-id="${m.id}">Delete</button></tr>`).join('')}
-    <tr><td><input class="newms" placeholder="New milestone name"><td><textarea class="newmsdesc" rows="2" placeholder="Description"></textarea><td><textarea class="newmsgoal" rows="2" placeholder="Goal"></textarea><td><td><button data-act="addms">Add milestone</button></tr></table>
+    <table class="mstable"><tr><th>Milestone<th>Description<th>Goal<th>Target date<th>Forecast<th>Deliverables tagged<th></tr>
+    ${S.milestones.map(m => `<tr><td><input data-ms-name="${m.id}" value="${esc(m.name)}"><td>${field(m, 'description')}<td>${field(m, 'goal')}<td><input type="date" data-ms-target="${m.id}" value="${esc(m.target)}"><td>${fcast(m)}<td>${count(m)}<td><button data-act="delms" data-id="${m.id}">Delete</button></tr>`).join('')}
+    <tr><td><input class="newms" placeholder="New milestone name"><td><textarea class="newmsdesc" rows="2" placeholder="Description"></textarea><td><textarea class="newmsgoal" rows="2" placeholder="Goal"></textarea><td><td><td><td><button data-act="addms">Add milestone</button></tr></table>
     <p class="empty">Tag deliverables in the WBS tab: select a deliverable, then pick its milestone. Use “Show” on the WBS or Deliverables tab to filter by milestone. Tags are not part of baseline diffs.</p></div>`;
 }
+
+// ---- Overview tab: summary bar (one column per area: total, red over yellow), four boxes split by navy bars
+// (scope | WBS deliverables / budget | contracts) and a full-width "not updated" strip. Every row opens its card in place.
+// Filters are per pane: p.ovMs, p.ovSys, p.ovL2, p.ovBy (scope view).
+const ovSel = (key, val, opts) => `<select data-ov="${key}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === val ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+const ST_GREY = { 'Not started': '#c9ced6', 'In progress': '#9aa1ad', Complete: '#5b6270' }, GAP = s => s === 'On hold';
+const dueTxt = (date, today) => { const d = Math.round((Date.parse(date) - Date.parse(today)) / 864e5); return d < 0 ? `${-d} d overdue` : d === 0 ? 'today' : `in ${d} d`; };
+function ovHTML(p) {
+  const today = localDay(), now = Date.now(), sysPick = S.systems.find(x => x.id === p.ovSys), by = p.ovBy || 'count';
+  const f = { ms: p.ovMs || '', sys: sysPick ? sysPick.id : '', l2: sysPick ? p.ovL2 || '' : '' };
+  const items = ovItems(S, f), con = ovContractUpcoming(S, f, today), A = ovAlerts(items, con, today, now), hand = handoffRows(S, { sys: f.sys, open: true }).filter(r => r.lv);
+  const I = sysPick && info(sysPick.nodes), L2 = sysPick ? sysPick.nodes.filter(n => n.t === 'w' && I.lvl[n.id] === 2) : [];
+  const bar = `<div class="tb">
+    <label>Milestone ${ovSel('ovMs', f.ms, [['', 'All milestones'], ...S.milestones.map(m => [m.id, m.name]), ['none', 'No milestone']])}</label>
+    <label>System ${ovSel('ovSys', f.sys, [['', 'All systems'], ...S.systems.map(x => [x.id, x.name])])}</label>
+    <label title="${sysPick ? '' : 'Pick a system first'}">Level 2 <select data-ov="ovL2" ${sysPick ? '' : 'disabled'}><option value="">All</option>${L2.map(n => `<option value="${n.id}" ${n.id === f.l2 ? 'selected' : ''}>${I.code[n.id]} ${esc(n.name)}</option>`).join('')}</select></label>
+    <span class="lv">Click any row to edit it</span></div>`;
+  const D = A.D, and = (...parts) => parts.filter(x => x[0]).map(x => `${x[0]} ${x[1]}`).join(', ');
+  // per area: [red, yellow, red label, yellow label, all-clear label]
+  const C = {
+    wbs: [...A.wbs, and([D.overdue, 'overdue'], [D.clash, 'sign-off clash']), and([D.soon, 'due within 7 days'], [D.hold, 'on hold']), 'nothing overdue'],
+    con: [...A.con, 'overdue', 'due soon or after WBS finish', 'all on track'],
+    ifc: [hand.filter(r => r.lv === 'r').length, hand.filter(r => r.lv === 'y').length, 'planned after need', 'tight or kept open', 'all on track'],
+    stale: [...A.stale, 'over 4 weeks', '2-4 weeks', 'all updated recently'],
+  };
+  const lv = k => (C[k][0] ? 'r' : C[k][1] ? 'y' : 'g');
+  const cnt = k => [C[k][0] && (C[k][2].match(/^\d/) ? C[k][2] : `${C[k][0]} ${C[k][2]}`), C[k][1] && (C[k][3].match(/^\d/) ? C[k][3] : `${C[k][1]} ${C[k][3]}`)].filter(Boolean).join(' · ') || C[k][4];
+  const col = (k, title) => {
+    const [r, y, rl, yl, ok] = C[k], t = r + y, lab = (n, l) => (/^\d/.test(l) ? l : `${n} ${l}`);
+    return `<div class="${lv(k).toUpperCase()}"><span class="t">${title}</span><span class="tot">${t || '✓'}</span>
+      <span class="l ${r ? 'r' : ''}">${r ? lab(r, rl) : t ? '0 red' : ''}</span><span class="l ${y ? 'y' : t ? '' : 'g'}">${y ? lab(y, yl) : t ? '0 yellow' : ok}</span></div>`;
+  };
+  const sum = `<div class="osum">${col('wbs', 'WBS deliverables')}${col('con', 'Contracts')}${col('ifc', 'Interfaces')}${col('stale', 'Not updated')}</div>`;
+  const none = t => `<div class="orows"><div class="orow" style="cursor:default"><span></span><span class="n k">${t}</span><span></span></div></div>`;
+  const nodeRow = (x, cls, right, extra = '') => `<div class="orow ${cls}" data-act="ovcard" data-kind="node" data-sys="${x.s.id}" data-id="${x.n.id}" title="Click to edit"><span class="c">${esc(x.code)}</span><span class="n">${esc(x.n.name)} <span class="k">· ${esc(x.s.name)}${x.n.manager ? ' · ' + esc(personName(x.s, x.n.manager)) : ''}${extra}</span></span><span class="d">${right}</span></div>`;
+  // status: one stacked bar (all deliverables) or one row per Level 2 element / system; On hold is the only yellow status
+  const stack = r => `<div class="ostack" role="img" aria-label="${STATUS_BUCKETS.map(b => `${b} ${r.counts[b]}`).join(', ')}">${STATUS_BUCKETS.map(b => r.counts[b] ? `<i style="width:${(100 * r.counts[b]) / r.total}%;background:${GAP(b) ? '#f0d36a' : ST_GREY[b]}"></i>` : '').join('')}</div>`;
+  const rows = ovCounts(items, by), all = rows[0];
+  const views = `${[['count', 'All'], ['l2', 'By Level 2'], ['sys', 'By system']].map(([v, l]) => `<a data-act="ovby" data-v="${v}" style="cursor:pointer;${by === v ? 'font-weight:600;color:#1f2430' : 'color:#2f6df6'}">${l}</a>`).join(' · ')}`;
+  const status = by === 'count'
+    ? `${all.total ? stack(all) : ''}<div class="oleg">${STATUS_BUCKETS.map(b => `<span class="${GAP(b) && all.counts[b] ? 'y' : ''}">${b} <b>${all.counts[b]} · ${all.total ? Math.round((100 * all.counts[b]) / all.total) : 0}%</b></span>`).join('')}</div>`
+    : `<table class="otab">${rows.map(r => `<tr><td>${esc(r.label)}</td><td style="width:40%">${stack(r)}</td><td class="${r.counts['On hold'] ? 'y' : ''}">${r.counts['On hold']} on hold</td><td><b>${r.total}</b></td></tr>`).join('')}</table>`;
+  const due = ovUpcoming(items, today), stale = ovStale(items, now), clash = items.filter(x => roleClash(x.n));
+  const sub = t => `<div class="lv" style="margin:8px 2px 3px">${t}</div>`;
+  const B = {
+    wbs: ['WBS deliverables', `${items.length} in the filters · ${views}`, status
+      + (clash.length ? sub('Same person in two of preparer, reviewer, approver') + `<div class="orows">${clash.map(x => nodeRow(x, 'r', 'sign-off clash')).join('')}</div>` : '')
+      + sub('Overdue and due in the next 30 days') + (due.length ? `<div class="orows">${due.map(e => nodeRow(e.item, dueLv(e.date, today), dueTxt(e.date, today), ` · ${esc(statusOf(e.item.n))}`)).join('')}</div>` : none('Nothing due in the next 30 days, and nothing overdue.'))],
+    con: ['Contracts', 'deliverables and reports, next 30 days', con.length ? `<div class="orows">${con.map(e => `<div class="orow ${dueLv(e.date, today) || (e.flag ? 'y' : '')}" data-act="ovcard" data-kind="${e.type === 'report' ? 'creport' : 'citem'}" data-sys="${e.sys.id}" data-cid="${e.cid}" data-iid="${e.iid || ''}" title="Click to edit"><span class="c">${e.type === 'report' ? 'Report' : 'Deliverable'}</span><span class="n">${esc(e.label)} <span class="k">· ${esc(e.sys.name)} · ${esc(e.detail || '')}</span></span><span class="d">${dueTxt(e.date, today)}</span></div>`).join('')}</div>` : none('No contract deliverable or report due in the next 30 days.')],
+    ifc: ['Interfaces', 'late, tight or kept open · system filter only', hand.length ? `<div class="orows">${hand.map(r => hRow(r, true)).join('')}</div>` : none('No interface is late, tight or kept open.')],
+    stale: ['Not updated recently', `not updated this week (Mon-Sun), oldest first${stale.length === 16 ? ' · 16 shown' : ''}`, stale.length ? `<div class="orows">${stale.map(x => { const d = daysSince(x.n.updated, now); return nodeRow(x, ageLv(d), d === null ? 'never updated' : `${d} d`); }).join('')}</div>` : none('Every open deliverable was updated this week.')],
+  };
+  const sec = (k, place) => `<div class="osec ${lv(k)}" style="${place}"><h4>${B[k][0]} <small>${B[k][1]}</small><span class="cnt">${cnt(k)}</span></h4><div class="ob">${B[k][2]}</div></div>`;
+  const nav = (c, r) => `<div class="obar" style="grid-column:${c};grid-row:${r}"></div>`;
+  return `<div class="ovw">${bar}${sum}<div class="oq">
+    ${sec('wbs', 'grid-column:1;grid-row:1')}${nav(2, 1)}${sec('con', 'grid-column:3;grid-row:1')}
+    ${nav(1, 2)}${nav(2, 2)}${nav(3, 2)}
+    ${sec('ifc', 'grid-column:1;grid-row:3')}${nav(2, 3)}${sec('stale', 'grid-column:3;grid-row:3')}</div></div>`;
+}
+// Card for a contract deliverable or a contract report, opened from the Overview (the deliverable card is openCard)
+function openCtCard(kind, s, c, it) {
+  const I = info(s.nodes), byId = Object.fromEntries(s.nodes.map(n => [n.id, n])), cn = [c.number, c.name].filter(Boolean).join(' ') || '(unnamed contract)';
+  const linked = (it?.links || []).map(id => byId[id] ? `${I.code[id]} ${esc(byId[id].name)}${byId[id].plannedFinish ? ` (finish ${byId[id].plannedFinish})` : ''}` : '').filter(Boolean).join(', ') || 'none';
+  $("#cardbody").innerHTML = kind === 'citem'
+    ? `<h3 style="margin:0 0 8px">Contract deliverable <span class="lv">${esc(cn)} · ${esc(s.name)}</span></h3>
+      <div class="cgrid"><label>Name<input id="ci_name" value="${esc(it.name)}"></label><label>Contracted date<input type="date" id="ci_due" value="${esc(it.due)}"></label>
+      <label>Delivered on<input type="date" id="ci_done" value="${esc(it.done)}"></label><label>PM<input value="${esc(personName(s, c.pm))}" disabled></label></div>
+      <p class="lv">Linked WBS deliverables: ${linked}. Links are edited on the Contracts tab.</p>`
+    : `<h3 style="margin:0 0 8px">Contract report <span class="lv">${esc(cn)} · ${esc(s.name)}</span></h3>
+      ${pdl(s)}<div class="cgrid"><label>PM${pin(s, 'id="cr_pm"', c.pm)}</label><label>Reporting frequency<select id="cr_freq"><option value="">(not set)</option>${FREQS.map(x => `<option ${x === c.freq ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+      <label>Last report sent<input type="date" id="cr_last" value="${esc(c.lastReport)}"></label><label>Next report due<input value="${esc(nextReport(c) || '—')}" disabled></label></div>
+      <p class="lv">Set Last report sent to the day a report goes out; the next due date moves on by the frequency.</p>`;
+  card.dataset.kind = kind; card.dataset.sys = s.id; card.dataset.cid = c.id; card.dataset.iid = it?.id || '';
+  card.returnValue = ''; card.showModal();
+}
+async function saveCtCard() {
+  const s = S.systems.find(x => x.id === card.dataset.sys), c = s && ctOf(s, card.dataset.cid);
+  if (!c) return;
+  const v = id => $("#" + id).value.trim();
+  if (card.dataset.kind === 'citem') {
+    const it = (c.items || []).find(x => x.id === card.dataset.iid);
+    if (!it) return;
+    if (v('ci_name')) it.name = v('ci_name');
+    setOpt(it, 'due', v('ci_due')); setOpt(it, 'done', v('ci_done'));
+  } else {
+    const pm = v('cr_pm'), freq = v('cr_freq'), last = v('cr_last'), id = await personFor(s, pm, c.pm);
+    if (id !== null) setOpt(c, 'pm', id);
+    setOpt(c, 'freq', freq); setOpt(c, 'lastReport', last);
+  }
+  commit();
+}
+
+// ---- Contracts tab (per system): contract list, then the selected contract's fields, WBS links and contract deliverables ----
+const CT_FIELDS = [['number', 'Number'], ['name', 'Name'], ['vendor', 'Vendor'], ['pm', 'PM'], ['value', 'Value'], ['start', 'Start', 'date'], ['end', 'End', 'date'], ['lastReport', 'Last report', 'date']];
+const ctOf = (s, id) => (s.contracts || []).find(c => c.id === id);
+function ctHTML(p, s) {
+  const I = info(s.nodes), byId = Object.fromEntries(s.nodes.map(n => [n.id, n])), today = localDay(), L = s.contracts || [];
+  const c = ctOf(s, p.csel), lab = id => (byId[id] ? `${I.code[id]} ${byId[id].name}` : '(deleted)');
+  const due = x => { const d = nextReport(x); return d ? `${d}${d < today ? ' <span class="bd od">overdue</span>' : ''}` : '—'; };
+  // option A (2026-12-19): one filter per column; p.ctf holds them. Next report due: overdue / due in 30 days / later / none.
+  const F = p.ctf || {}, has = (v, q) => !q || String(v || '').toLowerCase().includes(q.toLowerCase());
+  const dueCat = x => { const d = x.status === 'Closed' ? '' : nextReport(x); return !d ? 'none' : d < today ? 'overdue' : d <= addDays(today, 30) ? 'soon' : 'later'; };
+  const nCat = x => { const k = (x.items || []).length; return k === 0 ? '0' : k <= 2 ? '1-2' : '3+'; };
+  const flags = x => (x.items || []).filter(it => !it.done && (contractAfterWbs(it, byId).length || (it.due && it.due < today))).length;
+  const shown = L.filter(x => has(x.number, F.num) && has(x.name, F.name) && has(x.vendor, F.vendor) && has(personName(s, x.pm), F.pm) && (!F.status || (x.status || '') === F.status) && (!F.freq || (x.freq || '') === F.freq) && (!F.due || dueCat(x) === F.due) && (!F.n || nCat(x) === F.n));
+  const fin = k => `<input data-ctf="${k}" value="${esc(F[k])}" placeholder="filter">`, fsel = (k, opts) => `<select data-ctf="${k}"><option value="">all</option>${opts.map(([v, l]) => `<option value="${v}" ${F[k] === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  const PILL = { Active: 'ac', 'On hold': 'oh', Closed: 'cl' };
+  const list = L.length ? `<table class="ctl"><thead><tr><th>Number</th><th>Name</th><th>Vendor</th><th>PM</th><th>Status</th><th>Reporting</th><th>Next report due</th><th>Deliverables</th></tr>
+    <tr class="flt"><td>${fin('num')}</td><td>${fin('name')}</td><td>${fin('vendor')}</td><td>${fin('pm')}</td><td>${fsel('status', CONTRACT_STATUSES.map(v => [v, v]))}</td><td>${fsel('freq', FREQS.map(v => [v, v]))}</td>
+    <td>${fsel('due', [['overdue', 'Overdue'], ['soon', 'Due in 30 days'], ['later', 'Later'], ['none', 'None']])}</td><td>${fsel('n', [['0', '0'], ['1-2', '1-2'], ['3+', '3+']])}</td></tr></thead>
+    <tbody>${shown.map(x => { const d = x.status === 'Closed' ? '' : nextReport(x), late = d && d < today, fl = flags(x);
+      return `<tr class="${x.id === p.csel ? 'sel' : ''}" data-act="csel" data-id="${x.id}" title="Click to show or hide the details"><td>${esc(x.number || '')}</td><td><b>${esc(x.name || '(unnamed)')}</b></td><td>${esc(x.vendor || '')}</td><td>${esc(personName(s, x.pm))}</td>
+      <td>${x.status ? `<span class="pill ${PILL[x.status] || ''}">${esc(x.status)}</span>` : ''}</td><td>${esc(x.freq || '')}</td><td class="${late ? 'odt' : ''}">${d ? `${d}${late ? ` · ${Math.round((Date.parse(today) - Date.parse(d)) / 864e5)} d overdue` : ''}` : '—'}</td>
+      <td>${(x.items || []).length}${fl ? ` <span class="pill oh" title="Contract deliverables overdue or after their WBS finish">${fl} flagged</span>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="8" class="lv">No contract matches the filters.</td></tr>'}</tbody></table>`
+    : '<p class="empty">No contracts in this system yet.</p>';
+  const opt = (vals, cur) => `<option value="">(not set)</option>` + vals.map(v => `<option ${v === cur ? 'selected' : ''}>${v}</option>`).join('');
+  const chip = (id, act, extra = '') => `<span class="bd wb chip">${esc(lab(id))} <i data-act="${act}" data-v="${id}"${extra} title="Remove link">✕</i></span>`;
+  const W = dfs(I).filter(n => n.t === 'w'), D = dfs(I).filter(n => n.t === 'd');
+  const detail = !c ? '' : `<div class="ctd"><h3>${esc(c.number || '')} ${esc(c.name || '(unnamed)')} <button data-act="csel" data-id="${c.id}">Close</button> <button data-act="delct" data-id="${c.id}">Delete contract</button></h3>
+    <div class="cgrid">${CT_FIELDS.map(([k, l, t]) => `<label>${l}${k === 'pm' ? pin(s, `data-cf="pm" data-person data-cid="${c.id}"`, c.pm) : `<input ${t ? `type="${t}"` : ''} data-cf="${k}" data-cid="${c.id}" value="${esc(c[k])}">`}</label>`).join('')}
+      <label>Status<select data-cf="status" data-cid="${c.id}">${opt(CONTRACT_STATUSES, c.status)}</select></label>
+      <label>Reporting frequency<select data-cf="freq" data-cid="${c.id}">${opt(FREQS, c.freq)}</select></label>
+      <label>Next report due<span style="padding:4px 0">${due(c)} <button data-act="creport" data-id="${c.id}" title="Sets Last report to today">Report sent today</button></span></label></div>
+    <label style="display:block;margin-top:6px;font-size:12px;color:#556">Notes<textarea data-cf="notes" data-cid="${c.id}" rows="2" style="width:100%;max-width:980px">${esc(c.notes)}</textarea></label>
+    <h3>WBS elements</h3><div>${(c.wbs || []).map(id => chip(id, 'cwbsrm')).join('') || '<span class="lv">None linked.</span>'}
+      <select data-cwbs="${c.id}"><option value="">+ link a WBS element…</option>${W.filter(n => !(c.wbs || []).includes(n.id)).map(n => `<option value="${n.id}">${I.code[n.id]} ${esc(n.name)}</option>`).join('')}</select></div>
+    <h3>Contract deliverables</h3>
+    <table><tr><th>Name</th><th>Contracted date</th><th>Delivered on</th><th>Linked WBS deliverables</th><th>Flag</th><th></th></tr>
+    ${(c.items || []).map(it => { const after = contractAfterWbs(it, byId); return `<tr><td><input data-if="name" data-iid="${it.id}" value="${esc(it.name)}"></td><td><input type="date" data-if="due" data-iid="${it.id}" value="${esc(it.due)}"></td><td><input type="date" data-if="done" data-iid="${it.id}" value="${esc(it.done)}"></td>
+      <td>${(it.links || []).map(id => chip(id, 'clinkrm', ` data-iid="${it.id}"`)).join('')}<select data-clink="${it.id}"><option value="">+ link…</option>${D.filter(n => !(it.links || []).includes(n.id)).map(n => `<option value="${n.id}">${I.code[n.id]} ${esc(n.name)}</option>`).join('')}</select></td>
+      <td>${after.length ? `<span class="bd af" title="The contracted date is after the planned finish of: ${esc(after.map(n => `${I.code[n.id]} ${n.name} (${n.plannedFinish})`).join(', '))}">after WBS finish</span>` : ''}${it.due && !it.done && it.due < today ? ' <span class="bd od">overdue</span>' : ''}</td>
+      <td><button data-act="delci" data-id="${it.id}">✕</button></td></tr>`; }).join('')}
+    <tr><td><input class="newci" placeholder="New contract deliverable"></td><td><input type="date" class="newcidue"></td><td></td><td></td><td></td><td><button data-act="addci" data-id="${c.id}">Add</button></td></tr></table></div>`;
+  return `${pdl(s)}<div class="pb ct"><h3>Contracts in ${esc(s.name)} <span class="lv">${shown.length} of ${L.length}</span> <button data-act="addct">+ Contract</button>${Object.values(F).some(Boolean) ? ' <button data-act="ctfclear">Clear filters</button>' : ''}</h3>${list}${detail}</div>`;
+}
+
+// ---- Interfaces tab: one card per organization (option D, 2026-12-19). Owes = handoffs it gives, Needs = handoffs it receives; Both shows
+// the two side by side with a navy bar between. Filters per pane: p.ifSys, p.ifAll (show complete too), p.ifMode (owes | needs | both). ----
+const hSlip = r => (r.planned ? `planned ${r.planned}${r.slip > 0 ? ` (+${r.slip} d)` : ''}` : 'no planned date');
+const hRow = (r, withOrgs, dir) => {
+  const h = r.h, other = dir === 'owes' ? [h.toOrg, h.toPerson] : [h.fromOrg, h.fromPerson];
+  const who = withOrgs ? `${orgName(h.fromOrg) || '?'} → ${orgName(h.toOrg) || '?'}` : `${dir === 'owes' ? 'to' : 'from'} ${orgName(other[0]) || '?'}${other[1] ? ' (' + personName(r.s, other[1]) + ')' : ''}`;
+  const tag = h.status === 'Complete' ? 'complete' : h.keptOpen ? 'kept open, deliverables complete' : hSlip(r);
+  return `<div class="orow ${r.lv} ${h.status === 'Complete' ? 'done' : ''}" data-act="hcard" data-sys="${r.s.id}" data-id="${h.id}" title="Click to edit"><span class="c">${esc(h.need || 'no need date')}</span><span class="n">${esc(h.name || '(unnamed)')} <span class="k">· ${esc(who)} · ${esc(r.s.name)}</span></span><span class="d">${esc(tag)}</span></div>`;
+};
+function ifHTML(p, s) {
+  const sysPick = S.systems.find(x => x.id === p.ifSys), mode = p.ifMode || 'both';
+  const rows = handoffRows(S, { sys: sysPick?.id || '', open: !p.ifAll });
+  const known = id => (orgName(id) ? id : '');
+  const orgs = [...(S.orgs || []), ...(rows.some(r => !known(r.h.fromOrg) || !known(r.h.toOrg)) ? [{ id: '', name: 'No organization' }] : [])];
+  const bar = `<div class="tb" style="border:0;padding:0 0 8px">
+    <label>System ${ovSel('ifSys', sysPick?.id || '', [['', 'All systems'], ...S.systems.map(x => [x.id, x.name])])}</label>
+    <label>Show ${ovSel('ifAll', p.ifAll || '', [['', 'Open'], ['1', 'All, with complete']])}</label>
+    <span>|</span>${[['owes', 'Owes'], ['needs', 'Needs'], ['both', 'Both']].map(([v, l]) => `<button data-act="ifmode" data-v="${v}" style="${mode === v ? 'background:#dbe7ff;border-color:#2f6df6' : ''}">${l}</button>`).join('')}
+    <span>|</span><button data-act="hadd">+ Interface in ${esc(s.name)}</button></div>`;
+  const worst = list => (list.some(r => r.lv === 'r') ? 'r' : list.some(r => r.lv === 'y') ? 'y' : 'g');
+  const count = list => { const r = list.filter(x => x.lv === 'r').length, y = list.filter(x => x.lv === 'y').length; return [r && `${r} late`, y && `${y} tight or kept open`].filter(Boolean).join(' · ') || 'on track'; };
+  const list = (o, dir, L) => `<div><h5>${dir === 'owes' ? `What ${esc(o.name)} owes` : `What ${esc(o.name)} needs`} (${L.length})</h5>${L.length ? `<div class="orows">${L.map(r => hRow(r, false, dir)).join('')}</div>` : '<div class="lv">Nothing.</div>'}</div>`;
+  const cards = orgs.map(o => {
+    const owes = rows.filter(r => known(r.h.fromOrg) === o.id), needs = rows.filter(r => known(r.h.toOrg) === o.id);
+    const shown = mode === 'owes' ? owes : mode === 'needs' ? needs : [...owes, ...needs];
+    if (!owes.length && !needs.length) return '';
+    const body = mode === 'both' ? `<div class="ifs">${list(o, 'owes', owes)}<div class="obar"></div>${list(o, 'needs', needs)}</div>` : `<div class="ifs one">${list(o, mode, shown)}</div>`;
+    return `<div class="ifc ${worst(shown)}"><h4>${esc(o.name)}<span class="cnt">${count(shown)}</span></h4>${body}</div>`;
+  }).join('');
+  return `<div class="pb">${bar}${cards ? `<div class="ifw ${mode === 'both' ? 'both' : ''}">${cards}</div>` : `<p class="empty">No ${p.ifAll ? '' : 'open '}interfaces${sysPick ? ' in ' + esc(sysPick.name) : ''}. Use “+ Interface” to add one: who gives what to whom, by which need date, and the deliverables it comes from.</p>`}</div>`;
+}
+// Interface card: from and to (organization, person), what, need date, linked deliverables (planned date follows them), status
+function openHandCard(s, h) {
+  const I = info(s.nodes), byId = Object.fromEntries(s.nodes.map(n => [n.id, n])), D = dfs(I).filter(n => n.t === 'd'), x = h || {};
+  const og = (id, v) => `<select id="${id}"><option value="">(none)</option>${(S.orgs || []).map(o => `<option value="${o.id}" ${o.id === v ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select>`;
+  const pl = handoffPlanned(x, byId);
+  $("#cardbody").innerHTML = `<h3 style="margin:0 0 8px">${h ? 'Interface' : 'New interface'} <span class="lv">${esc(s.name)}</span></h3>${pdl(s)}
+    <label>What is handed over<input id="h_name" value="${esc(x.name)}"></label>
+    <div class="cgrid"><label>From organization${og('h_forg', x.fromOrg)}</label><label>From person${pin(s, 'id="h_fper"', x.fromPerson)}</label>
+    <label>To organization${og('h_torg', x.toOrg)}</label><label>To person${pin(s, 'id="h_tper"', x.toPerson)}</label>
+    <label>Need date (receiver)<input type="date" id="h_need" value="${esc(x.need)}"></label><label>Planned date (from the deliverables)<input value="${esc(pl || '—')}" disabled></label>
+    <label>Status<select id="h_status"><option value="">Open</option><option ${x.status === 'Complete' ? 'selected' : ''}>Complete</option></select></label></div>
+    <label>Linked deliverables <span class="lv">(Ctrl/Cmd-click to pick several; the planned date is the latest planned finish)</span><select id="h_links" multiple>${D.map(n => `<option value="${n.id}" ${(x.links || []).includes(n.id) ? 'selected' : ''}>${I.code[n.id]} ${esc(n.name)}${n.plannedFinish ? ' · finish ' + n.plannedFinish : ''}${n.status ? ' · ' + esc(n.status) : ''}</option>`).join('')}</select></label>
+    ${h ? `<p class="lv">${x.keptOpen ? 'Kept open after its deliverables completed. ' : ''}<button type="button" data-act="hdel" data-sys="${s.id}" data-id="${h.id}">Delete interface</button></p>` : ''}`;
+  card.dataset.kind = 'hand'; card.dataset.sys = s.id; card.dataset.hid = h ? h.id : '';
+  card.returnValue = ''; card.showModal(); $("#h_name").focus();
+}
+async function saveHandCard() {
+  const s = S.systems.find(x => x.id === card.dataset.sys);
+  if (!s) return;
+  const v = id => $("#" + id).value.trim(), name = v('h_name');
+  let h = (s.handoffs || []).find(x => x.id === card.dataset.hid);
+  if (!h) { if (!name) return; h = { id: uid() }; (s.handoffs ||= []).push(h); }
+  const fp = v('h_fper'), tp = v('h_tper'), links = [...$('#h_links').selectedOptions].map(o => o.value);
+  setOpt(h, 'name', name); setOpt(h, 'fromOrg', v('h_forg')); setOpt(h, 'toOrg', v('h_torg')); setOpt(h, 'need', v('h_need')); setOpt(h, 'status', v('h_status'));
+  if (links.length) h.links = links; else delete h.links;
+  if (h.status === 'Complete') delete h.keptOpen;
+  for (const [k, typed] of [['fromPerson', fp], ['toPerson', tp]]) { const id = await personFor(s, typed, h[k]); if (id !== null) setOpt(h, k, id); }
+  commit();
+}
+
+// ---- Resources tab (per system): org chart by organization with reporting lines, the people list, a person's items with reassign,
+// and the organizations (shared by all systems) ----
+function rsHTML(p, s) {
+  const people = s.people || [], act = activeOf(s), sel = people.find(x => x.id === p.psel), imported = people.filter(x => x.imported);
+  const kids = {}; // reporting lines inside one organization; someone whose manager is elsewhere starts a tree in their own organization
+  for (const x of act) { const m = act.find(q => q.id === x.reportsTo && q.org === x.org); (kids[m ? m.id : 'top:' + (x.org || '')] ||= []).push(x); }
+  const tree = (key, seen = new Set()) => (kids[key] || []).filter(x => !seen.has(x.id)).map(x => { seen.add(x.id);
+    const boss = x.reportsTo && !act.some(q => q.id === x.reportsTo && q.org === x.org) ? ` <small>· reports to ${esc(personName(s, x.reportsTo))}</small>` : '';
+    return `<li><div class="pp" data-act="psel" data-id="${x.id}"><b>${esc(x.name)}</b> <small>${esc(x.title || '')}</small>${boss}</div>${(kids[x.id] || []).length ? `<ul>${tree(x.id, seen)}</ul>` : ''}</li>`; }).join('');
+  const orgsUsed = [...(S.orgs || []), ...(act.some(x => !x.org || !orgName(x.org)) ? [{ id: '', name: 'No organization' }] : [])];
+  const chart = act.length ? `<div class="orgs">${orgsUsed.map(o => { const t = tree('top:' + o.id); return `<div class="orgc"><h4>${esc(o.name)} <small class="lv">${act.filter(x => (x.org || '') === o.id).length}</small></h4><ul>${t || '<li class="lv">Nobody yet</li>'}</ul></div>`; }).join('')}</div>` : '<p class="empty">No people in this system yet. Add one below, or type a new name in any person field.</p>';
+  const orgOpts = v => `<option value="">(none)</option>${(S.orgs || []).map(o => `<option value="${o.id}" ${o.id === v ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}`;
+  const repOpts = x => `<option value="">(nobody)</option>${act.filter(q => q.id !== x.id).map(q => `<option value="${q.id}" ${q.id === x.reportsTo ? 'selected' : ''}>${esc(q.name)}</option>`).join('')}`;
+  const f = (x, k, type = 'text') => `<input type="${type}" data-pf="${k}" data-pid="${x.id}" value="${esc(x[k])}">`;
+  const table = people.length ? `<table><tr><th>Name</th><th>Organization</th><th>Title</th><th>Email</th><th>Reports to</th><th>Items</th><th></th></tr>${people.map(x => `<tr class="${x.id === p.psel ? 'sel' : ''}">
+    <td>${f(x, 'name')}</td><td><select data-pf="org" data-pid="${x.id}">${orgOpts(x.org)}</select></td><td>${f(x, 'title')}</td><td>${f(x, 'email', 'email')}</td>
+    <td><select data-pf="reportsTo" data-pid="${x.id}">${repOpts(x)}</select></td><td>${personItems(s, x.id).length}</td>
+    <td><button data-act="psel" data-id="${x.id}">Items</button>${x.left ? ` <span class="lv">left ${esc(x.left)}</span>` : ''}${x.imported ? ' <span class="lv">from typed names</span>' : ''}</td></tr>`).join('')}</table>` : '';
+  const ROLE = { manager: 'Manager', preparer: 'Preparer', reviewer: 'Reviewer', approver: 'Approver', cam: 'CAM', pm: 'Contract PM', fromPerson: 'Interface: gives', toPerson: 'Interface: receives' };
+  const others = act.filter(q => q.id !== p.psel), pick = attr => `<select ${attr}><option value="">reassign to…</option>${others.map(q => `<option value="${q.id}">${esc(q.name)}</option>`).join('')}</select>`;
+  const its = sel ? personItems(s, sel.id) : [];
+  const detail = !sel ? '' : `<h3>${esc(sel.name)} <small class="lv">${esc([orgName(sel.org), sel.title, sel.email].filter(Boolean).join(' · '))}</small></h3>
+    <p>${its.length} item(s). ${its.length ? `Reassign all to ${pick('data-reall')}` : ''} ${sel.left ? `<button data-act="pback" data-id="${sel.id}">Mark as active</button>` : `<button data-act="pleft" data-id="${sel.id}" title="Hidden from type-ahead and the org chart; kept in history">Mark as left</button>`}</p>
+    ${its.length ? `<table><tr><th>Role</th><th>Item</th><th></th></tr>${its.map(it => `<tr><td>${ROLE[it.role]}</td><td>${esc(it.label)}</td><td>${pick(`data-reone="${it.kind}|${it.id}|${it.role}"`)}</td></tr>`).join('')}</table>` : ''}`;
+  const orgs = `<h3>Organizations <small class="lv">shared by all systems</small></h3><div class="tb" style="border:0;padding:0">${(S.orgs || []).map(o => `<input data-org="${o.id}" value="${esc(o.name)}" style="width:150px"><button data-act="orgdel" data-id="${o.id}" title="Delete (only when nobody is in it)">✕</button>`).join(' ')}
+    <input class="neworg" placeholder="New organization" style="width:150px"><button data-act="orgadd">+ Organization</button></div>`;
+  return `<div class="pb rs">${imported.length ? `<div class="warn">${imported.length} people were created from names typed before the resource pool. Check their names and organizations; merge duplicates with “Items” → Reassign all, then Mark as left. <button data-act="pimpok">Mark reviewed</button></div>` : ''}
+    <h3>Org chart: ${esc(s.name)} <button data-act="padd">+ Person</button></h3>${chart}${detail}<h3>People</h3>${table}${orgs}</div>`;
+}
+
+// ---- Critical path tab (per system): a duration (working days) and the predecessors of each deliverable. schedule() in logic.js works out
+// the dates (written into Planned start/finish on every change), the float and the critical path (float 0, red). Bars are drawn to
+// scale; milestones show the target (outline diamond) and the forecast (filled; red when late). Click a name or bar to open its card.
+function cpHTML(p, s) {
+  const I = info(s.nodes), D = dfs(I).filter(n => n.t === 'd'), sc = schedule(s), links = s.cp?.links || [];
+  const reach = (a, b) => { const st = [a], seen = new Set(); while (st.length) { const x = st.pop(); if (x === b) return true; if (seen.has(x)) continue; seen.add(x); links.forEach(([f, t]) => f === x && st.push(t)); } return false; };
+  const MS = S.milestones.filter(m => D.some(n => n.ms === m.id)).map(m => ({ m, ...msForecast(S, m) }));
+  const msBox = MS.map(x => `<div class="cpm ${x.late ? 'late' : x.forecast && x.m.target ? 'ok' : ''}"><b>${esc(x.m.name)}</b>Target ${esc(x.m.target || '— (set it on the Milestones tab)')} · forecast ${esc(x.forecast || '—')}${x.days != null ? ` · ${x.late ? `<span class="cpr">${x.days} days late</span>` : `${-x.days} days to spare`}` : ''}</div>`).join('');
+  const rows = D.filter(n => sc.ef[n.id]).sort((a, b) => (sc.es[a.id] < sc.es[b.id] ? -1 : sc.es[a.id] > sc.es[b.id] ? 1 : 0));
+  const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+  let chart = '<p class="empty">Nothing to draw yet: set the project start and give deliverables a duration.</p>';
+  if (rows.length) {
+    const ds = [...rows.flatMap(n => [sc.es[n.id], sc.lf[n.id] || sc.ef[n.id]]), ...MS.flatMap(x => [x.m.target, x.forecast])].filter(Boolean).sort();
+    const t0 = ds[0], span = days(t0, ds.at(-1)) + 21, LW = 270, RH = 24, TOP = 30, H = TOP + rows.length * RH + 34;
+    const px = Math.max(1.5, (Math.max((main.clientWidth || 1200) / S.panes.length, 700) - LW - 50) / span), X = d => LW + days(t0, d) * px, W = LW + span * px;
+    const y = {}; rows.forEach((n, i) => (y[n.id] = TOP + i * RH));
+    let g = '';
+    for (let d = t0.slice(0, 8) + '01'; d <= ds.at(-1); d = addDays(d, 32).slice(0, 8) + '01') if (d >= t0)
+      g += `<line x1="${X(d)}" y1="${TOP - 14}" x2="${X(d)}" y2="${H - 26}" stroke="#eceef2"/>` + (px * 30 > 40 ? `<text x="${X(d) + 3}" y="${TOP - 4}" font-size="10" fill="#667085">${d.slice(0, 7)}</text>` : '');
+    for (const [f, t] of links) if (y[f] != null && y[t] != null) {
+      const c = sc.crit.has(f) && sc.crit.has(t), x1 = X(sc.ef[f]) + px, x2 = X(sc.es[t]), mx = Math.max(x1 + 5, x2 - 6);
+      g += `<path d="M${x1} ${y[f] + RH / 2}H${mx}V${y[t] + RH / 2}H${x2 - 1}" fill="none" stroke="${c ? '#b42318' : '#98a2b3'}" stroke-width="${c ? 1.8 : 1}" marker-end="url(#cpa${c ? 'r' : 'g'})"/>`;
+    }
+    for (const x of MS) {
+      const dm = (d, fill, st) => `<path d="M${X(d)} ${H - 24}l6 6l-6 6l-6-6z" fill="${fill}" stroke="${st}" stroke-width="1.5"/>`, c = x.late ? '#b42318' : '#177a37';
+      if (x.m.target) g += `<line x1="${X(x.m.target)}" y1="${TOP - 14}" x2="${X(x.m.target)}" y2="${H - 24}" stroke="#98a2b3" stroke-dasharray="3 3"/>` + dm(x.m.target, '#fff', '#98a2b3');
+      if (x.forecast) g += `<line x1="${X(x.forecast)}" y1="${TOP - 14}" x2="${X(x.forecast)}" y2="${H - 24}" stroke="${c}" stroke-dasharray="2 2"/>` + dm(x.forecast, c, c);
+      const at = [x.m.target, x.forecast].filter(Boolean).sort().at(-1);
+      if (at) g += `<text x="${X(at) + 8}" y="${H - 6}" font-size="10" fill="${x.late ? '#b42318' : '#1f2430'}">${esc(x.m.name)}${x.late ? ' (late)' : ''}<title>${esc(x.m.name)}: target ${esc(x.m.target || '—')}, forecast ${esc(x.forecast || '—')}</title></text>`;
+    }
+    for (const n of rows) {
+      const cr = sc.crit.has(n.id), done = n.status === 'Complete', fl = sc.fl[n.id] || 0, yy = y[n.id], nm = n.name.length > 30 ? n.name.slice(0, 29) + '…' : n.name;
+      const fill = done ? '#9fc5a8' : cr ? '#b42318' : '#8ea3c7', w = Math.max((days(sc.es[n.id], sc.ef[n.id]) + 1) * px, 3);
+      g += `<g data-act="ovcard" data-kind="node" data-sys="${s.id}" data-id="${n.id}" style="cursor:pointer"><title>${esc(I.code[n.id] + ' ' + n.name)}\n${esc(sc.es[n.id])} to ${esc(sc.ef[n.id])}${n.dur ? ` · ${n.dur} working days` : ''}${done ? ' · Complete' : ` · float ${fl} working days`}</title>
+        <text x="6" y="${yy + RH / 2 + 4}" font-size="11" fill="${cr ? '#b42318' : '#1f2430'}" font-weight="${cr ? 700 : 400}">${esc(I.code[n.id])}  ${esc(nm)}</text>
+        ${fl && !done ? `<rect x="${X(sc.ef[n.id]) + px}" y="${yy + 9}" width="${days(sc.ef[n.id], sc.lf[n.id]) * px}" height="6" fill="url(#cph)" stroke="#c9d2e3"/>` : ''}
+        <rect x="${X(sc.es[n.id])}" y="${yy + 5}" width="${w}" height="${RH - 10}" rx="3" fill="${fill}"/>${w > 30 && n.dur ? `<text x="${X(sc.es[n.id]) + 4}" y="${yy + RH / 2 + 4}" font-size="10" fill="#fff">${esc(n.dur)}d</text>` : ''}</g>`;
+    }
+    const mk = (id, c) => `<marker id="cpa${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`;
+    chart = `<div class="cpg"><svg width="${W}" height="${H}"><defs>${mk('g', '#98a2b3')}${mk('r', '#b42318')}<pattern id="cph" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="3" height="6" fill="#c9d2e3"/></pattern></defs>${g}</svg></div>
+      <p class="lv" style="margin:-4px 0 8px">Red: critical (no float) · blue: has float (hatched = how far it can slip) · green: Complete · ◇ target · ◆ forecast</p>`;
+  }
+  const nc = rows.filter(n => sc.crit.has(n.id)).length;
+  const table = `<table class="ctl cpt"><tr><th>Code</th><th>Deliverable</th><th>Milestone</th><th>Status</th><th>Days</th><th>Comes after</th><th>Start</th><th>Finish</th><th>Float</th></tr>
+    ${D.map(n => {
+      const pre = links.filter(l => l[1] === n.id).map(l => l[0]), opts = D.filter(o => o.id !== n.id && !pre.includes(o.id) && !reach(n.id, o.id));
+      const done = n.status === 'Complete', fl = sc.fl[n.id], cr = sc.crit.has(n.id);
+      return `<tr><td class="${cr ? 'cpr' : ''}">${I.code[n.id]}</td><td class="nm" data-act="ovcard" data-kind="node" data-sys="${s.id}" data-id="${n.id}" title="Open the card">${esc(n.name)}</td><td>${n.ms ? esc(msName(n.ms)) : ''}</td><td>${esc(statusOf(n))}</td>
+        <td><input type="number" min="1" step="1" data-k="dur" data-id="${n.id}" value="${esc(n.dur)}" aria-label="Duration in working days"></td>
+        <td>${pre.map(f => `<span class="cpchip">${I.code[f]}<button data-act="cpdel" data-l="${f}>${n.id}" title="Remove the link from ${esc(I.code[f] + ' ' + byIdName(s, f))}">✕</button></span>`).join('')}<select data-cpadd="${n.id}" aria-label="Add a predecessor"><option value="">+ add</option>${opts.map(o => `<option value="${o.id}">${I.code[o.id]} ${esc(o.name)}</option>`).join('')}</select></td>
+        <td>${esc(sc.es[n.id] || '—')}</td><td>${esc(sc.ef[n.id] || '—')}${done ? ' <span class="lv" style="margin:0">actual</span>' : ''}</td>
+        <td class="${cr ? 'cpr' : ''}">${done || fl == null ? '' : fl === 0 ? '0 · critical' : fl + ' d'}</td></tr>`;
+    }).join('')}</table>`;
+  return `<div class="pb"><div class="tb" style="border:0;padding:0 0 6px"><label>Project start <input type="date" data-cpstart value="${esc(s.cp?.start)}"></label>
+    <span>${rows.length ? `Critical path: <span class="cpr">${nc} deliverable(s)</span> · finishes ${esc(sc.end)}` : ''}</span>
+    <span class="lv">Working days (Mon–Fri). Dates with a duration are worked out and written into Planned start/finish.</span></div>
+    ${MS.length ? `<div class="cpms">${msBox}</div>` : ''}${chart}${table}</div>`;
+}
+const byIdName = (s, id) => s.nodes.find(n => n.id === id)?.name || '';
 
 function paneHTML(p) {
   const s = sysOf(p); p.sys = s.id;
   if (p.sel && !s.nodes.some(n => n.id === p.sel)) p.sel = null;
   return `<div class="ph"><select data-act="sys">${S.systems.map(x => `<option value="${x.id}" ${x.id === s.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
     <button data-act="newsys">+ System</button><button data-act="rensys">Rename</button><button data-act="delsys">Delete</button><span class="rev">Rev ${s.baselines.length + 1}</span></div>
-    ${{ wbs: wbsHTML, base: baseHTML, del: delHTML, ms: msHTML }[S.tab](p, s)}`;
+    ${{ ov: ovHTML, wbs: wbsHTML, base: baseHTML, del: delHTML, ms: msHTML, ct: ctHTML, rs: rsHTML, if: ifHTML, cp: cpHTML }[S.tab](p, s)}`;
 }
 
 let lastTab;
@@ -506,25 +947,29 @@ function render() {
 const card = $('#card'), dlg = $('#dlg');
 // card fields: text, dates and status are stored on the deliverable (node) only when set
 const CARD_TEXT = [["manager", "Responsible manager"], ["preparer", "Preparer"], ["reviewer", "Reviewer"], ["approver", "Approver"]];
-const CARD_DATES = [["evmStart", "EVM start date"], ["evmFinish", "EVM finish date"], ["plannedStart", "Planned start"], ["plannedFinish", "Planned finish"]];
+const CARD_DATES = [["evmStart", "EVM start date"], ["evmFinish", "EVM finish date"], ["plannedStart", "Planned start"], ["plannedFinish", "Planned finish"], ["actualStart", "Actual start"], ["actualFinish", "Actual finish"]];
+// Planned dates are read-only when the logic sets them (a duration) or the deliverable is Complete (the actual dates then tell)
+const plannedLock = n => (n.status === "Complete" ? "Complete: planned dates are locked; the actual dates show what happened" : durOf(n) ? "Worked out from the duration and links (Critical path tab)" : "");
+const lockAttr = (n, k) => (/^planned/.test(k) && plannedLock(n) ? ` disabled title="${plannedLock(n)}"` : "");
+const cleanDur = v => (parseInt(v, 10) > 0 ? String(parseInt(v, 10)) : "");
 const setOpt = (o, k, v) => { if (v) o[k] = v; else delete o[k]; };
-function openCard(p, n) {
-  const s = sysOf(p), I = info(s.nodes), W = dfs(I).filter(x => x.t === "w" && x.id !== n.id);
+function openCard(p, n, s = sysOf(p)) {
+  const I = info(s.nodes), W = dfs(I).filter(x => x.t === "w" && x.id !== n.id);
   const parents = `<option value="" ${!n.p ? "selected" : ""}>(system root)</option>` + W.map(w => `<option value="${w.id}" ${w.id === n.p ? "selected" : ""}>${I.code[w.id]} ${esc(w.name)}</option>`).join("");
   const head = `<h3 style="margin:0 0 8px">${n.t === "w" ? "WBS element" : "Deliverable"} ${I.code[n.id]} <span class="lv">L${I.lvl[n.id]} · ${esc(s.name)}</span></h3>`;
   const name = `<label>Name<input id="cname" value="${esc(n.name)}"></label><label>WBS parent<select id="cpar">${parents}</select></label>`;
   const notes = `<label>Notes<textarea id="cnote" rows="3">${esc(n.note)}</textarea></label>`;
   $("#cardbody").innerHTML = n.t === "w"
-    ? head + `<div class="cgrid">${name}<label>Control Account Manager (CAM)<input id="c_cam" value="${esc(n.cam)}"></label></div>` + notes
-    : head + `<div class="cgrid">${name}${CARD_TEXT.map(([k, l]) => `<label>${l}<input id="c_${k}" value="${esc(n[k])}"></label>`).join("")}${CARD_DATES.map(([k, l]) => `<label>${l}<input type="date" id="c_${k}" value="${esc(n[k])}"></label>`).join("")}
-      <label>Status<select id="c_status"><option value="">(not set)</option>${DELIV_STATUSES.map(x => `<option ${n.status === x ? "selected" : ""}>${x}</option>`).join("")}</select></label></div>
+    ? head + `<div class="cgrid">${name}<label>Control Account Manager (CAM)${pin(s, 'id="c_cam"', n.cam)}</label></div>` + notes + pdl(s)
+    : head + (roleClash(n) ? '<p class="clash">Preparer, reviewer and approver should be three different people.</p>' : "") + pdl(s) + `<div class="cgrid">${name}${CARD_TEXT.map(([k, l]) => `<label>${l}${pin(s, `id="c_${k}"`, n[k])}</label>`).join("")}<label>Duration (working days)<input type="number" min="1" step="1" id="c_dur" value="${esc(n.dur)}"></label>${CARD_DATES.map(([k, l]) => `<label>${l}<input type="date" id="c_${k}" value="${esc(n[k])}"${lockAttr(n, k)}></label>`).join("")}
+      <label>Status<select id="c_status">${DELIV_STATUSES.map(x => `<option ${statusOf(n) === x ? "selected" : ""}>${x}</option>`).join("")}</select></label></div>
       <label>Milestone<select id="cms"><option value="">(none)</option>${S.milestones.map(m => `<option value="${m.id}" ${n.ms === m.id ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></label>` + notes + (n.t === "d" ? `<p class="lv" style="margin:6px 0 0">Last updated: ${esc(fmtStamp(n.updated))}</p>` : "");
-  card.dataset.sys = s.id; card.dataset.node = n.id;
+  card.dataset.kind = 'node'; card.dataset.sys = s.id; card.dataset.node = n.id;
   card.returnValue = ''; // a save from an earlier open must not make this Esc save too (#25)
   card.showModal(); $("#cname").select();
 }
-card.addEventListener("close", () => { if (card.returnValue === "save") saveCard(); });
-function saveCard() {
+card.addEventListener("close", () => { if (card.returnValue === "save") ({ node: saveCard, hand: saveHandCard }[card.dataset.kind] || saveCtCard)(); });
+async function saveCard() {
   const s = S.systems.find(x => x.id === card.dataset.sys), n = s?.nodes.find(x => x.id === card.dataset.node);
   if (!n) return;
   const np = $("#cpar").value;
@@ -534,9 +979,12 @@ function saveCard() {
   if (name) n.name = name;
   n.p = np;
   n.note = $("#cnote").value.trim();
-  if (n.t === "w") setOpt(n, "cam", val("c_cam"));
-  else {
-    for (const [k] of CARD_TEXT.concat(CARD_DATES)) setOpt(n, k, val("c_" + k));
+  const typed = Object.fromEntries((n.t === "w" ? ["cam"] : CARD_TEXT.map(([k]) => k)).map(k => [k, val("c_" + k)])); // read before any add-person dialog
+  for (const [k, v] of Object.entries(typed)) { const id = await personFor(s, v, n[k]); if (id !== null) setOpt(n, k, id); }
+  if (n.t !== "w") {
+    const locked = plannedLock(n);
+    for (const [k] of CARD_DATES) if (!(locked && /^planned/.test(k))) setOpt(n, k, val("c_" + k));
+    setOpt(n, "dur", cleanDur(val("c_dur")));
     setOpt(n, "status", val("c_status"));
     setOpt(n, "ms", val("cms"));
   }
@@ -572,9 +1020,60 @@ async function run(act, a) {
     case 'addd2': {
       const nm = pe.querySelector('.newname').value.trim();
       if (!nm) return;
-      s.nodes.push({ id: uid(), p: pe.querySelector('.newp').value, t: 'd', name: nm, note: '' }); break;
+      s.nodes.push({ id: uid(), p: pe.querySelector('.newp').value, t: 'd', name: nm, note: '', status: 'Not started' }); break;
     }
     case 'dview': p.dview = a.dataset.v; break;
+    case 'ovby': p.ovBy = a.dataset.v; break;
+    case 'csel': p.csel = p.csel === id ? null : id; break; // click again (or Close) hides the details
+    case 'ctfclear': p.ctf = {}; break;
+    case 'ifmode': p.ifMode = a.dataset.v; break;
+    case 'hadd': return openHandCard(s, null);
+    case 'hcard': { const x = S.systems.find(q => q.id === a.dataset.sys), h = x && (x.handoffs || []).find(q => q.id === id); return h && openHandCard(x, h); }
+    case 'hdel': {
+      const x = S.systems.find(q => q.id === a.dataset.sys), h = x && (x.handoffs || []).find(q => q.id === id);
+      if (!h || !confirm(`Delete the interface “${h.name || 'unnamed'}”?`)) return;
+      card.close(); x.handoffs = x.handoffs.filter(q => q !== h); break;
+    }
+    case 'psel': p.psel = p.psel === id ? null : id; break;
+    case 'padd': { const pid = await addPerson(s, ''); if (pid === null) return; p.psel = pid; break; }
+    case 'pleft': case 'pback': { const x = (s.people || []).find(q => q.id === id); if (!x) return; if (act === 'pleft') x.left = localDay(); else delete x.left; break; }
+    case 'pimpok': (s.people || []).forEach(x => delete x.imported); break;
+    case 'orgadd': { const nm = pe.querySelector('.neworg').value.trim(); if (!nm) return; (S.orgs ||= []).push({ id: uid(), name: nm }); break; }
+    case 'orgdel': {
+      const o = (S.orgs || []).find(q => q.id === id);
+      if (!o) return;
+      if (S.systems.some(x => (x.people || []).some(q => q.org === id))) return alert(`“${o.name}” still has people. Move them to another organization first.`);
+      if (!confirm(`Delete organization “${o.name}”?`)) return;
+      S.orgs = S.orgs.filter(q => q !== o); break;
+    }
+    case 'addct': { const c = { id: uid(), name: 'New contract', status: 'Active' }; (s.contracts ||= []).push(c); p.csel = c.id; break; }
+    case 'delct': {
+      const c = ctOf(s, id);
+      if (!c || !confirm(`Delete contract “${c.name || c.number || 'unnamed'}” and its ${(c.items || []).length} contract deliverable(s)?`)) return;
+      s.contracts = s.contracts.filter(x => x !== c); p.csel = null; break;
+    }
+    case 'creport': { const c = ctOf(s, id); if (!c) return; c.lastReport = localDay(); break; }
+    case 'cwbsrm': { const c = ctOf(s, p.csel); if (!c) return; c.wbs = (c.wbs || []).filter(x => x !== a.dataset.v); break; }
+    case 'addci': {
+      const c = ctOf(s, id), nm = pe.querySelector('.newci').value.trim(), due = pe.querySelector('.newcidue').value;
+      if (!c || !nm) return;
+      (c.items ||= []).push({ id: uid(), name: nm, ...(due ? { due } : {}) }); break;
+    }
+    case 'delci': case 'clinkrm': {
+      const c = ctOf(s, p.csel), it = c && (c.items || []).find(x => x.id === (act === 'delci' ? id : a.dataset.iid));
+      if (!it) return;
+      if (act === 'clinkrm') { it.links = (it.links || []).filter(x => x !== a.dataset.v); break; }
+      if (!confirm(`Delete contract deliverable “${it.name || 'unnamed'}”?`)) return;
+      c.items = c.items.filter(x => x !== it); break;
+    }
+    case 'ovcard': { // Overview row: edit its card in place (the tab stays on the Overview)
+      const x = S.systems.find(q => q.id === a.dataset.sys);
+      if (!x) return;
+      if (a.dataset.kind === 'node') { const n = x.nodes.find(q => q.id === id); return n && openCard(p, n, x); }
+      const c = ctOf(x, a.dataset.cid), it = c && (c.items || []).find(q => q.id === a.dataset.iid);
+      return c && (a.dataset.kind === 'creport' || it) && openCtCard(a.dataset.kind, x, c, it);
+    }
+    case 'cpdel': if (s.cp) s.cp.links = (s.cp.links || []).filter(l => l.join('>') !== a.dataset.l); break;
     case 'csv': return exportCsv(p, s);
     case 'addms': {
       const nm = pe.querySelector('.newms').value.trim();
@@ -608,13 +1107,13 @@ async function run(act, a) {
       if (!confirm(`Delete system “${s.name}” and all its baselines?`)) return;
       S.systems = S.systems.filter(x => x !== s); break;
     case 'snap': // approve: the pending changes become this baseline's changes, and the pending list is cleared
-      s.baselines.push({ rev: s.baselines.length + 1, date: new Date().toISOString(), note: pe.querySelector('.note').value.trim(), nodes: JSON.parse(JSON.stringify(s.nodes)), changes: s.changes || [] });
+      s.baselines.push({ rev: s.baselines.length + 1, date: new Date().toISOString(), note: pe.querySelector('.note').value.trim(), nodes: JSON.parse(JSON.stringify(s.nodes)), changes: s.changes || [], ...extrasOf(s) });
       s.changes = []; break;
     case 'reject': { // back to the last baseline (undo brings the changes back)
       const last = s.baselines.at(-1), n = (s.changes || []).length;
       if (!last || !n) return;
       if (!confirm(`Reject ${n} pending change${n === 1 ? '' : 's'} in “${s.name}”? The data goes back to baseline ${last.rev}.`)) return;
-      s.nodes = JSON.parse(JSON.stringify(last.nodes)); break;
+      s.nodes = JSON.parse(JSON.stringify(last.nodes)); delete s.contracts; delete s.cp; Object.assign(s, extrasOf(last)); break;
     }
     default: return;
   }
@@ -658,15 +1157,55 @@ document.addEventListener('change', e => {
     if (m) { if (v) m[t.dataset.msField] = v; else delete m[t.dataset.msField]; }
     return commit();
   }
+  if (t.dataset.msTarget !== undefined) { const m = S.milestones.find(x => x.id === t.dataset.msTarget); if (m) setOpt(m, 'target', t.value); return commit(); }
+  if (t.dataset.cpstart !== undefined) { const x = sysOf(p); x.cp = { ...(x.cp || {}) }; setOpt(x.cp, 'start', t.value); return commit(); }
+  if (t.dataset.cpadd && t.value) { const x = sysOf(p); x.cp = { ...(x.cp || {}), links: [...(x.cp?.links || []), [t.value, t.dataset.cpadd]] }; return commit(); }
   if (t.dataset.msName !== undefined) { // rename a milestone
     const m = S.milestones.find(x => x.id === t.dataset.msName);
     if (m && t.value.trim()) m.name = t.value.trim();
     return commit();
   }
   if (t.dataset.dq !== undefined) { p.dq = t.value.trim(); return commit(); }
+  if (t.dataset.cf || t.dataset.if || t.dataset.cwbs !== undefined || t.dataset.clink !== undefined) { // Contracts tab fields and links
+    const s = sysOf(p), c = ctOf(s, t.dataset.cid || p.csel), v = t.value.trim();
+    if (!c) return;
+    if (t.dataset.cf === 'pm') return personFor(s, t.value, c.pm).then(id => { if (id !== null) setOpt(c, 'pm', id); commit(); });
+    if (t.dataset.cf) setOpt(c, t.dataset.cf, v);
+    else if (t.dataset.cwbs !== undefined) { if (v) c.wbs = [...(c.wbs || []), v]; }
+    else {
+      const it = (c.items || []).find(x => x.id === (t.dataset.iid || t.dataset.clink));
+      if (!it) return;
+      if (t.dataset.if) setOpt(it, t.dataset.if, v); else if (v) it.links = [...(it.links || []), v];
+    }
+    return commit();
+  }
+  if (t.dataset.ctf) { p.ctf = { ...(p.ctf || {}), [t.dataset.ctf]: t.value.trim() }; return commit(); } // Contracts list filters (view only)
+  if (t.dataset.ov) { p[t.dataset.ov] = t.value; if (t.dataset.ov === 'ovSys') p.ovL2 = ''; return commit(); } // Overview filters, and the Deliverables status filter
+  if (t.dataset.person !== undefined && t.dataset.k) { // spreadsheet person cell: name -> person id (may ask to add the person)
+    const s = sysOf(p), n = s.nodes.find(x => x.id === t.dataset.id), k = t.dataset.k;
+    if (!n) return;
+    return personFor(s, t.value, n[k]).then(id => { if (id !== null) setOpt(n, k, id); commit(); });
+  }
+  if (t.dataset.pf) { // Resources tab: a person's field
+    const x = (sysOf(p).people || []).find(q => q.id === t.dataset.pid), v = t.value.trim();
+    if (!x || (t.dataset.pf === 'name' && !v)) return render();
+    if (t.dataset.pf === 'name') x.name = v; else setOpt(x, t.dataset.pf, v);
+    return commit();
+  }
+  if (t.dataset.reall !== undefined || t.dataset.reone !== undefined) { // Resources tab: reassign everything, or one item, to another person
+    const s = sysOf(p), from = p.psel;
+    if (!from || !t.value) return;
+    if (t.dataset.reall !== undefined) {
+      const n = personItems(s, from).length;
+      if (!confirm(`Reassign all ${n} item(s) of “${personName(s, from)}” to “${personName(s, t.value)}”?`)) return render();
+      reassign(s, from, t.value);
+    } else { const [kind, id, role] = t.dataset.reone.split('|'); reassign(s, from, t.value, [{ kind, id, role }]); }
+    return commit();
+  }
+  if (t.dataset.org !== undefined) { const o = (S.orgs || []).find(q => q.id === t.dataset.org); if (o && t.value.trim()) o.name = t.value.trim(); return commit(); }
   if (t.dataset.k !== undefined) { // spreadsheet cell
     const n = sysOf(p).nodes.find(x => x.id === t.dataset.id), v = t.value.trim();
-    if (n) { if (v) n[t.dataset.k] = v; else delete n[t.dataset.k]; }
+    if (n) setOpt(n, t.dataset.k, t.dataset.k === 'dur' ? cleanDur(v) : v);
     return commit();
   }
   const f = t.dataset.f, n = f && sysOf(p).nodes.find(x => x.id === t.dataset.id);
@@ -784,7 +1323,7 @@ async function importProject() {
     if (late && (!exportedAt || late > exportedAt)) msg += `\n\nWARNING: this project has changes (latest ${late.slice(0, 16).replace('T', ' ')}) newer than the file. They will be overwritten.`;
     if (!confirm(msg + '\n\nA backup of the current data is written first.')) return;
     await io.backupNow(exportText(S, new Date().toISOString())); // if this fails, nothing is replaced
-    S.systems = J.systems; S.milestones = J.milestones || [];
+    S.systems = J.systems; S.milestones = J.milestones || []; if (J.orgs) S.orgs = J.orgs;
     S.panes.forEach(p => { p.sys = S.systems[0].id; p.sel = null; p.collapsed = {}; });
     fixFilters(); refreshChanges(); resetHist(); save(); render();
   } catch (e) { if (e.name !== 'AbortError') alert('Import stopped, nothing was changed:\n' + e.message); }
@@ -804,16 +1343,20 @@ async function importProject() {
   synced = loaded;
   S = JSON.parse(loaded || 'null') || { systems: [], milestones: [], panes: [{}], tab: 'wbs' };
   S.milestones ||= [];
+  if (!loaded) S.orgs = DEFAULT_ORGS.map(name => ({ id: uid(), name })); // a new project starts with the usual organizations
   S.systems ||= [];
   if (!S.systems.length) S.systems.push(newSys('System 1'));
   if (!S.panes?.length) S.panes = [{}]; // #28
-  if (!['wbs', 'base', 'del', 'ms'].includes(S.tab)) S.tab = 'wbs';
+  if (!['ov', 'wbs', 'base', 'del', 'ms', 'ct', 'rs', 'if'].includes(S.tab)) S.tab = 'wbs';
   S.panes.forEach(p => { p.edit = null; p.collapsed ||= {}; p.view ||= 'tree'; p.sys ||= S.systems[0].id; });
   const bad = validate(S);
   if (bad.length) alert('Problems in the saved data (nothing was changed):\n' + bad.slice(0, 8).join('\n'));
   S.panes.forEach(p => p._seen = null);
   refreshChanges(); track();
-  if (!bad.length) save(); // with problems the data stays as loaded: nothing is written back (#27)
+  // Save only when startup changed the data (added System 1, re-worked the change log); opening the app writes nothing otherwise (#61).
+  // With problems the data stays as loaded: nothing is written back (#27). Pane defaults are saved with the next data change.
+  const L = JSON.parse(loaded || 'null');
+  if (!bad.length && snap() !== JSON.stringify([L?.systems, L?.milestones, L?.orgs])) save();
   render();
   io.onReload(j => { // outside edit (Claude or the command-line tool): refresh data, keep UI state
     reloads++;

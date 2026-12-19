@@ -49,7 +49,7 @@ function diff(a, b) {
 // old/new are display text, null when empty. `at` is kept from prev while the same change (item, kind, field, old, new) is still there;
 // otherwise it is now. `updated` (the deliverable stamp) and `id` are not changes.
 const CHG_SKIP = new Set(['id', 'p', 'updated']);
-const blankV = v => (v === undefined || v === null || v === '' ? null : typeof v === 'string' ? v : JSON.stringify(v));
+const blankV = v => (v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length) ? null : typeof v === 'string' ? v : JSON.stringify(v));
 function changesOf(a, b, prev = [], now = '') {
   const d = diff(a, b), { A, B, IA, IB } = d, out = [];
   const lab = (I, M, id) => (id ? `${I.code[id]} ${M[id].name}` : '(system root)');
@@ -67,17 +67,46 @@ function changesOf(a, b, prev = [], now = '') {
       put(n, IB.code[n.id], 'changed', k, blankV(o[k]), blankV(n[k]));
     }
   }
+  return keepAt(out, prev, now);
+}
+// `at` of each change: kept from prev while the same change (item, kind, field, old, new) is still there, otherwise now
+function keepAt(out, prev, now) {
   const was = new Map(prev.map(e => [[e.item, e.kind, e.field].join('|'), e]));
-  return out.map(e => {
+  return out.map(({ at, ...e }) => {
     const o = was.get([e.item, e.kind, e.field].join('|'));
     return { at: o && o.old === e.old && o.new === e.new ? o.at : now, ...e };
   });
 }
-// The pending change log of one system: changes since its last baseline (none before the first baseline).
-const pendingOf = (sys, now = '') => { const last = sys.baselines.at(-1); return last ? changesOf(last.nodes, sys.nodes, sys.changes || [], now) : []; };
+// Contracts and the critical path in the change log (schema 7). Each contract, each contract deliverable and the path is one record,
+// matched by id; its fields compare as text (lists as JSON). a and b are a baseline and a system (or two baselines).
+function recsOf(x) {
+  const out = [];
+  for (const c of x.contracts || []) {
+    const { id, items, ...f } = c;
+    out.push({ id, code: c.number || '', name: `Contract ${c.name || ''}`.trim(), f });
+    for (const it of items || []) { const { id: iid, ...g } = it; out.push({ id: iid, code: c.number || '', name: `Contract deliverable ${it.name || ''}`.trim(), f: g }); }
+  }
+  if (x.cp && ((x.cp.links || []).length || (x.cp.crit || []).length || x.cp.start)) out.push({ id: 'cp', code: '', name: 'Critical path', f: x.cp });
+  for (const h of x.handoffs || []) { const { id, ...f } = h; out.push({ id, code: '', name: `Interface ${h.name || ''}`.trim(), f }); }
+  return out;
+}
+function extraChanges(a, b) {
+  const A = new Map(recsOf(a).map(r => [r.id, r])), out = [];
+  const put = (r, kind, field, old, nw) => out.push({ item: r.id, code: r.code, name: r.name, kind, field, old, new: nw });
+  for (const r of recsOf(b)) {
+    const o = A.get(r.id);
+    if (!o) { put(r, 'added', null, null, null); continue; }
+    A.delete(r.id);
+    for (const k of new Set([...Object.keys(o.f), ...Object.keys(r.f)])) if (blankV(o.f[k]) !== blankV(r.f[k])) put(r, 'changed', k, blankV(o.f[k]), blankV(r.f[k]));
+  }
+  for (const r of A.values()) put(r, 'removed', null, null, null);
+  return out;
+}
+// The pending change log of one system: changes since its last baseline (none before the first baseline): WBS, contracts, critical path.
+const pendingOf = (sys, now = '') => { const last = sys.baselines.at(-1); return last ? keepAt([...changesOf(last.nodes, sys.nodes), ...extraChanges(last, sys)], sys.changes || [], now) : []; };
 
 // Schema-5 deliverable fields (#41). Blank or absent is fine; anything else must be a listed status or a real YYYY-MM-DD date.
-const DELIV_STATUSES = ['Not started', 'In progress', 'Complete', 'On hold'], DATE_KEYS = ['evmStart', 'evmFinish', 'plannedStart', 'plannedFinish'];
+const DELIV_STATUSES = ['Not started', 'In progress', 'Complete', 'On hold'], DATE_KEYS = ['evmStart', 'evmFinish', 'plannedStart', 'plannedFinish', 'actualStart', 'actualFinish'];
 const isDate = v => { if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false; const d = new Date(v + 'T00:00:00Z'); return !isNaN(d) && d.toISOString().slice(0, 10) === v; };
 const BASE_KEYS = new Set(['id', 'p', 't', 'name', 'note', 'ms']);
 
@@ -97,6 +126,7 @@ function checkNodes(label, nodes, msIds, bad, current) {
     if (n.t === 'd') {
       if (n.status && !DELIV_STATUSES.includes(n.status)) bad.push(`${label}: "${n.name}" has a bad status "${n.status}"`);
       for (const k of DATE_KEYS) if (n[k] && !(typeof n[k] === 'string' && isDate(n[k]))) bad.push(`${label}: "${n.name}" has a bad date in ${k} (${n[k]})`);
+      if (n.dur && !/^[1-9]\d*$/.test(n.dur)) bad.push(`${label}: "${n.name}" has a bad duration (${n.dur}): whole working days`);
     }
   }
   for (const n of nodes) {
@@ -109,23 +139,100 @@ function checkNodes(label, nodes, msIds, bad, current) {
   }
 }
 
+// Contracts (schema 7). Text fields, real dates, listed frequency and status, and links to items of the same list of nodes
+// (a system's WBS, or the baseline's own copy). The page drops links to an item it deletes, so a dangling link here is an outside edit.
+const FREQS = ['Weekly', 'Biweekly', 'Monthly', 'Quarterly', 'Annually', 'As required'], CONTRACT_STATUSES = ['Active', 'On hold', 'Closed'];
+const HANDOFF_TEXT = ['name', 'fromOrg', 'fromPerson', 'toOrg', 'toPerson', 'need', 'status', 'keptOpen'];
+const CONTRACT_TEXT = ['number', 'name', 'vendor', 'pm', 'value', 'status', 'notes', 'freq', 'start', 'end', 'lastReport'], CONTRACT_DATES = ['start', 'end', 'lastReport'];
+function checkExtras(label, x, nodes, bad) {
+  const type = new Map((Array.isArray(nodes) ? nodes : []).map(n => [n && n.id, n && n.t]));
+  if (x.contracts !== undefined) {
+    if (!Array.isArray(x.contracts)) bad.push(`${label}: contracts is not a list`);
+    else {
+      const seen = new Set();
+      for (const c of x.contracts) {
+        if (!c || typeof c !== 'object' || typeof c.id !== 'string' || !c.id) { bad.push(`${label}: a contract has no id`); continue; }
+        const cl = `${label}, contract "${c.name ?? c.id}"`, items = Array.isArray(c.items) ? c.items : [];
+        for (const k of CONTRACT_TEXT) if (c[k] !== undefined && typeof c[k] !== 'string') bad.push(`${cl}: ${k} is not text`);
+        for (const k of CONTRACT_DATES) if (c[k] && !(typeof c[k] === 'string' && isDate(c[k]))) bad.push(`${cl}: bad date in ${k} (${c[k]})`);
+        if (c.freq && !FREQS.includes(c.freq)) bad.push(`${cl}: bad reporting frequency "${c.freq}"`);
+        if (c.status && !CONTRACT_STATUSES.includes(c.status)) bad.push(`${cl}: bad status "${c.status}"`);
+        if (c.wbs !== undefined && !Array.isArray(c.wbs)) bad.push(`${cl}: wbs is not a list`);
+        else for (const w of c.wbs || []) if (type.get(w) !== 'w') bad.push(`${cl}: linked WBS element ${w} does not exist`);
+        if (c.items !== undefined && !Array.isArray(c.items)) bad.push(`${cl}: items is not a list`);
+        for (const id of [c.id, ...items.map(i => i && i.id)]) { if (seen.has(id)) bad.push(`${cl}: duplicate id ${id}`); seen.add(id); }
+        for (const it of items) {
+          if (!it || typeof it !== 'object' || typeof it.id !== 'string' || !it.id) { bad.push(`${cl}: a contract deliverable has no id`); continue; }
+          if (it.name !== undefined && typeof it.name !== 'string') bad.push(`${cl}: a contract deliverable name is not text`);
+          if (it.due && !(typeof it.due === 'string' && isDate(it.due))) bad.push(`${cl}: "${it.name}" has a bad contracted date (${it.due})`);
+          if (it.done && !(typeof it.done === 'string' && isDate(it.done))) bad.push(`${cl}: "${it.name}" has a bad delivered date (${it.done})`);
+          if (it.links !== undefined && !Array.isArray(it.links)) bad.push(`${cl}: "${it.name}" links is not a list`);
+          else for (const d of it.links || []) if (type.get(d) !== 'd') bad.push(`${cl}: "${it.name}" links to a deliverable that does not exist (${d})`);
+        }
+      }
+    }
+  }
+  if (x.handoffs !== undefined) { // interface handoffs: text fields, a real need date, links to deliverables of the same nodes
+    if (!Array.isArray(x.handoffs)) bad.push(`${label}: handoffs is not a list`);
+    else {
+      const seen = new Set();
+      for (const h of x.handoffs) {
+        if (!h || typeof h !== 'object' || typeof h.id !== 'string' || !h.id) { bad.push(`${label}: a handoff has no id`); continue; }
+        const hl = `${label}, handoff "${h.name ?? h.id}"`;
+        if (seen.has(h.id)) bad.push(`${hl}: duplicate id`); seen.add(h.id);
+        for (const k of HANDOFF_TEXT) if (h[k] !== undefined && typeof h[k] !== 'string') bad.push(`${hl}: ${k} is not text`);
+        if (h.need && !(typeof h.need === 'string' && isDate(h.need))) bad.push(`${hl}: bad need date (${h.need})`);
+        if (h.status && h.status !== 'Complete') bad.push(`${hl}: bad status "${h.status}"`);
+        if (h.links !== undefined && !Array.isArray(h.links)) bad.push(`${hl}: links is not a list`);
+        else for (const d of h.links || []) if (type.get(d) !== 'd') bad.push(`${hl}: links to a deliverable that does not exist (${d})`);
+      }
+    }
+  }
+  if (x.cp !== undefined) { // critical path: links [[from, to]] between deliverables, and crit (ids, or "from>to" for a link)
+    const cp = x.cp;
+    if (!cp || typeof cp !== 'object' || !Array.isArray(cp.links ?? []) || !Array.isArray(cp.crit ?? [])) bad.push(`${label}: critical path is malformed`);
+    else {
+      for (const l of cp.links || []) if (!Array.isArray(l) || l.length !== 2 || l.some(d => type.get(d) !== 'd')) bad.push(`${label}: critical path link ${JSON.stringify(l)} names a missing deliverable`);
+      for (const c of cp.crit || []) if (typeof c !== 'string') bad.push(`${label}: critical path has an entry that is not text`);
+      if (cp.start && !(typeof cp.start === 'string' && isDate(cp.start))) bad.push(`${label}: critical path has a bad project start (${cp.start})`);
+    }
+  }
+}
+// What a baseline copies besides the nodes (schema 7): contracts and the critical path, when there are any.
+const copy = v => JSON.parse(JSON.stringify(v));
+const extrasOf = x => ({ ...(x.contracts?.length ? { contracts: copy(x.contracts) } : {}), ...(x.cp ? { cp: copy(x.cp) } : {}), ...(x.handoffs?.length ? { handoffs: copy(x.handoffs) } : {}) });
+// After items leave a system's WBS, drop every contract and critical-path link to them (so validate() stays clean).
+function pruneLinks(s, gone) {
+  for (const c of s.contracts || []) {
+    if (c.wbs) c.wbs = c.wbs.filter(id => !gone.has(id));
+    for (const it of c.items || []) if (it.links) it.links = it.links.filter(id => !gone.has(id));
+  }
+  for (const h of s.handoffs || []) if (h.links) h.links = h.links.filter(id => !gone.has(id));
+  if (s.cp) {
+    s.cp.links = (s.cp.links || []).filter(l => !l.some(id => gone.has(id)));
+    s.cp.crit = (s.cp.crit || []).filter(k => !k.split('>').some(id => gone.has(id)));
+  }
+}
 // Returns a list of problems (empty = ok). Checks each system's WBS and baselines, and the milestone tags of the WBS.
 function validate(S) {
   const bad = [];
   if (!S || !Array.isArray(S.systems)) return ['state needs a systems array'];
   if (!S.systems.length) return ['state needs at least one system'];
   const msIds = new Set(Array.isArray(S.milestones) ? S.milestones.map(m => m && m.id) : []);
+  for (const m of Array.isArray(S.milestones) ? S.milestones : []) if (m?.target && !(typeof m.target === 'string' && isDate(m.target))) bad.push(`milestone "${m.name}" has a bad target date (${m.target})`);
   for (const s of S.systems) {
     if (!s || typeof s !== 'object') { bad.push('a system is not an object'); continue; }
     if (!Array.isArray(s.nodes)) bad.push(`${s.name}: has no nodes list`);
     else checkNodes(s.name, s.nodes, msIds, bad, true);
+    checkExtras(s.name, s, s.nodes, bad);
     const bases = s.baselines ?? [];
     if (!Array.isArray(bases)) { bad.push(`${s.name}: baselines is not a list`); continue; }
     for (const b of bases) {
       if (!b || !Array.isArray(b.nodes)) bad.push(`${s.name}: a baseline has no nodes list`);
-      else checkNodes(`${s.name}, baseline ${b.rev}`, b.nodes, msIds, bad, false);
+      else { checkNodes(`${s.name}, baseline ${b.rev}`, b.nodes, msIds, bad, false); checkExtras(`${s.name}, baseline ${b.rev}`, b, b.nodes, bad); }
     }
   }
+  checkPeople(S, bad);
   return bad;
 }
 // cli.js set: a system or baseline whose file has no `changes` list keeps what is stored (approved changes match by rev);
@@ -161,8 +268,8 @@ function toCsv(rows) {
 }
 // Data files (browser mode, export/import). The file is the state plus `schemaVersion`, the same number as SCHEMA in store.js.
 // Additive changes need no migration. A rename or restructure adds MIGRATIONS[n] (turns a version-n state into n+1) and a test.
-const FILE_SCHEMA = 6, MIGRATIONS = {};
-// Text of a file -> state, migrated up to `to`. Throws a message the page can show. A file with no schemaVersion is version 6 (written before the field existed).
+const FILE_SCHEMA = 7, MIGRATIONS = { 6: J => J }; // 6 -> 7 added contracts and cp (optional fields): nothing to change
+// Text of a file -> state, migrated up to `to`. Throws a message the page can show. A file with no schemaVersion is read as current (files without it were written at schema 6, and 6 -> 7 changes nothing).
 function readFile(text, to = FILE_SCHEMA, mig = MIGRATIONS) {
   let J; try { J = JSON.parse(text); } catch { throw new Error('This is not a JSON file.'); }
   if (!J || typeof J !== 'object' || Array.isArray(J)) throw new Error('This file is not PM-Central data.');
@@ -185,4 +292,280 @@ const countsOf = S => {
 // Latest recorded change or baseline time, or '' if none. An import file older than this would overwrite newer work.
 // ponytail: only changes logged after a first baseline are seen; edits before any baseline are not. Add a project-level saved-at if that bites.
 const lastChangeAt = S => (S.systems || []).flatMap(s => [...(s.changes || []), ...(s.baselines || []).flatMap(b => [{ at: b.date }, ...(b.changes || [])])]).reduce((m, c) => (c.at && c.at > m ? c.at : m), '');
-if (typeof module !== 'undefined') module.exports = { info, dfs, collapseIds, ok, why, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges, FILE_SCHEMA, readFile, writeFile, exportText, countsOf, lastChangeAt };
+// ---- Overview tab (pure, shared with the tests). Dates are local YYYY-MM-DD strings, so plain string compares order them. ----
+const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const addDays = (day, n) => { const t = new Date(day + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+const isOverdue = (n, today) => n.t === 'd' && !!n.plannedFinish && n.plannedFinish < today && n.status !== 'Complete';
+// Every deliverable has a status; none set (data typed before 2026-12-19, or cli.js) counts as Not started.
+const STATUS_BUCKETS = [...DELIV_STATUSES], statusOf = n => n.status || 'Not started';
+// Deliverables of every system after the filters f = { ms: '' | 'none' | milestone id, sys: '' | system id, l2: '' | level-2 element id },
+// each with its system, code and level-2 element (deliverables above level 2 have none).
+function ovItems(S, f = {}) {
+  const out = [];
+  for (const s of S.systems) {
+    if (f.sys && s.id !== f.sys) continue;
+    const I = info(s.nodes), byId = Object.fromEntries(s.nodes.map(n => [n.id, n]));
+    const l2Of = n => { for (let q = n.p; q && byId[q]; q = byId[q].p) if (I.lvl[q] === 2) return q; return ''; };
+    for (const n of dfs(I)) {
+      if (n.t !== 'd' || (f.ms && (f.ms === 'none' ? n.ms : n.ms !== f.ms))) continue;
+      const l2 = l2Of(n);
+      if (f.l2 && l2 !== f.l2) continue;
+      out.push({ n, s, code: I.code[n.id], l2, l2Name: l2 ? `${I.code[l2]} ${byId[l2].name}` : '(above level 2)' });
+    }
+  }
+  return out;
+}
+// Status counts, one row per group: by 'count' (one row), 'sys' (per system) or 'l2' (per level-2 element)
+function ovCounts(items, by = 'count') {
+  const key = by === 'sys' ? x => x.s.name : by === 'l2' ? x => `${x.s.name} · ${x.l2Name}` : () => 'All deliverables';
+  const rows = new Map();
+  if (by === 'count') rows.set('All deliverables', null);
+  for (const x of items) {
+    const k = key(x);
+    const r = rows.get(k) || { label: k, counts: Object.fromEntries(STATUS_BUCKETS.map(b => [b, 0])), total: 0 };
+    r.counts[statusOf(x.n)]++; r.total++; rows.set(k, r);
+  }
+  return [...rows.entries()].map(([label, r]) => r || { label, counts: Object.fromEntries(STATUS_BUCKETS.map(b => [b, 0])), total: 0 });
+}
+// What needs a status: the 16 open deliverables updated longest ago, leaving out any updated in the current calendar week (Monday-Sunday).
+const ovStale = (items, now = Date.now(), n = 16) => items.filter(x => x.n.status !== 'Complete' && notThisWeek(x.n.updated, now))
+  .sort((a, b) => { const x = a.n.updated || '', y = b.n.updated || ''; return x < y ? -1 : x > y ? 1 : 0; }).slice(0, n);
+// Due within `days` (and overdue): open WBS deliverables by planned finish. Sorted by date, so overdue items come first.
+const ovUpcoming = (items, today, days = 30) => {
+  const end = addDays(today, days);
+  return items.filter(x => x.n.plannedFinish && x.n.status !== 'Complete' && x.n.plannedFinish <= end)
+    .map(x => ({ type: 'wbs', date: x.n.plannedFinish, overdue: x.n.plannedFinish < today, item: x }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+};
+// ---- Contracts (schema 7) ----
+// Next report due: the last report (or the contract start) plus the reporting frequency; '' when As required or no date is known.
+// Months keep the day of the month, clamped to the month's end (31 Jan + 1 month = 28/29 Feb).
+const FREQ_STEP = { Weekly: [0, 7], Biweekly: [0, 14], Monthly: [1, 0], Quarterly: [3, 0], Annually: [12, 0] };
+function nextReport(c) {
+  const st = FREQ_STEP[c.freq], from = c.lastReport || c.start;
+  if (!st || !from) return '';
+  const t = new Date(from + 'T00:00:00Z');
+  if (st[0]) {
+    const day = t.getUTCDate(); t.setUTCDate(1); t.setUTCMonth(t.getUTCMonth() + st[0]);
+    t.setUTCDate(Math.min(day, new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate()));
+  } else t.setUTCDate(t.getUTCDate() + st[1]);
+  return t.toISOString().slice(0, 10);
+}
+// The flag asked for on 2026-12-19: a contract deliverable whose contracted date is AFTER a linked WBS deliverable's planned finish.
+// Returns those linked WBS deliverables (a WBS finish after the contracted date is not flagged).
+const contractAfterWbs = (it, byId) => (it.due ? (it.links || []).map(id => byId[id]).filter(n => n && n.plannedFinish && it.due > n.plannedFinish) : []);
+// Overview: contract deliverables (contracted date, not yet delivered) and contract reports (next report due) within `days`, or overdue.
+// Only the system filter applies (contract items have no milestone or WBS level). Closed contracts are left out.
+function ovContractUpcoming(S, f, today, days = 30) {
+  const end = addDays(today, days), out = [];
+  for (const s of S.systems) {
+    if (f.sys && s.id !== f.sys) continue;
+    const I = info(s.nodes), byId = Object.fromEntries(s.nodes.map(n => [n.id, n]));
+    for (const c of s.contracts || []) {
+      if (c.status === 'Closed') continue;
+      const cn = [c.number, c.name].filter(Boolean).join(' ') || '(unnamed contract)';
+      for (const it of c.items || []) {
+        if (!it.due || it.done || it.due > end) continue;
+        const after = contractAfterWbs(it, byId);
+        out.push({ type: 'contract', cid: c.id, iid: it.id, date: it.due, overdue: it.due < today, label: `${cn}: ${it.name || '(unnamed)'}`, sys: s, flag: after.length > 0,
+          detail: after.length ? `Contract date after WBS finish: ${after.map(n => `${I.code[n.id]} (${n.plannedFinish})`).join(', ')}` : `PM ${personName(s, c.pm) || '—'}` });
+      }
+      const r = nextReport(c);
+      if (r && r <= end) out.push({ type: 'report', cid: c.id, date: r, overdue: r < today, label: `${cn}: ${c.freq} report`, sys: s, detail: `PM ${personName(s, c.pm) || '—'}` });
+    }
+  }
+  return out;
+}
+// ---- Overview alerts: red = act, yellow = watch ----
+// Due dates: red when past, yellow within 7 days. Updates are due every calendar week (Monday-Sunday, decided 2026-12-19): a deliverable
+// updated this week is not listed; otherwise red when older than 4 weeks (or never updated), yellow at 2-4 weeks, no colour below 2 weeks.
+const dueLv = (date, today) => (!date ? '' : date < today ? 'r' : date <= addDays(today, 7) ? 'y' : '');
+const daysSince = (stamp, now = Date.now()) => (stamp ? Math.floor((now - Date.parse(stamp)) / 864e5) : null);
+const ageLv = days => (days === null || days > 28 ? 'r' : days >= 14 ? 'y' : '');
+const weekStart = (now = Date.now()) => { const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }; // local Monday 00:00
+const notThisWeek = (stamp, now = Date.now()) => !stamp || Date.parse(stamp) < weekStart(now);
+// Red and yellow counts per Overview box. items = ovItems(...), con = ovContractUpcoming(...). WBS deliverables: red = overdue or the same
+// person in two sign-off roles, yellow = due within 7 days or On hold (D has the four counts). A contract item is also yellow when its
+// contracted date is after a linked WBS finish. Stale counts every open deliverable in the filters not updated this week, not only the 16 shown.
+function ovAlerts(items, con, today, now = Date.now()) {
+  const n = (list, f, l) => list.filter(x => f(x) === l).length;
+  const wbs = ovUpcoming(items, today), cl = e => dueLv(e.date, today) || (e.flag ? 'y' : '');
+  const stale = items.filter(x => x.n.status !== 'Complete' && notThisWeek(x.n.updated, now)), lvS = x => ageLv(daysSince(x.n.updated, now));
+  const D = { overdue: n(wbs, e => dueLv(e.date, today), 'r'), clash: items.filter(x => roleClash(x.n)).length, soon: n(wbs, e => dueLv(e.date, today), 'y'), hold: items.filter(x => x.n.status === 'On hold').length };
+  return { wbs: [D.overdue + D.clash, D.soon + D.hold], D, con: [n(con, cl, 'r'), n(con, cl, 'y')], stale: [n(stale, lvS, 'r'), n(stale, lvS, 'y')] };
+}
+// ---- Resource pool (schema 7): people per system (systems[].people), organizations shared by all systems (S.orgs). ----
+// Person fields hold a person id: deliverable manager, preparer, reviewer, approver; WBS element CAM (node keys below); contract pm.
+// A value that is no person id (typed before the pool, or by cli.js) still shows as text.
+const PERSON_KEYS = ['manager', 'preparer', 'reviewer', 'approver', 'cam'], SIGN_KEYS = ['preparer', 'reviewer', 'approver'];
+const DEFAULT_ORGS = ['Project management', 'Engineering', 'Supply chain', 'Procurement', 'Construction', 'Commissioning', 'Operations'];
+const personName = (s, v) => (v ? (s?.people || []).find(p => p.id === v)?.name ?? v : '');
+// Preparer, reviewer and approver must be three different people (decided 2026-12-19: allowed, but flagged red)
+const roleClash = n => { const v = SIGN_KEYS.map(k => n[k]).filter(Boolean); return new Set(v).size < v.length; };
+// Every place a person is named in a system's current data, by role
+function personItems(s, pid) {
+  const I = info(s.nodes), out = [];
+  for (const n of dfs(I)) for (const k of PERSON_KEYS) if (n[k] === pid) out.push({ kind: 'node', id: n.id, role: k, label: `${I.code[n.id]} ${n.name}` });
+  for (const c of s.contracts || []) if (c.pm === pid) out.push({ kind: 'contract', id: c.id, role: 'pm', label: [c.number, c.name].filter(Boolean).join(' ') || '(unnamed contract)' });
+  for (const h of s.handoffs || []) for (const k of ['fromPerson', 'toPerson']) if (h[k] === pid) out.push({ kind: 'handoff', id: h.id, role: k, label: h.name || '(unnamed interface)' });
+  return out;
+}
+// Moves the given items (default: all) from one person to another; to = '' clears the field
+function reassign(s, from, to, items = personItems(s, from)) {
+  for (const it of items) {
+    const o = it.kind === 'node' ? s.nodes.find(n => n.id === it.id) : it.kind === 'handoff' ? (s.handoffs || []).find(h => h.id === it.id) : (s.contracts || []).find(c => c.id === it.id);
+    if (!o || o[it.role] !== from) continue;
+    if (to) o[it.role] = to; else delete o[it.role];
+  }
+}
+// Typed names -> people (the schema-7 migration): each distinct name in a system's person fields, current and baselines, becomes a person
+// of that system (imported: '1', organization, title and email blank) and the fields hold its id. Organizations start with DEFAULT_ORGS.
+function namesToPeople(S, mkId) {
+  S.orgs ??= DEFAULT_ORGS.map(name => ({ id: mkId(), name }));
+  for (const s of S.systems) {
+    s.people ??= [];
+    const ids = new Set(s.people.map(p => p.id)), byName = new Map(s.people.map(p => [p.name.toLowerCase(), p.id]));
+    const fix = (o, k) => {
+      const v = typeof o[k] === 'string' ? o[k].trim() : '';
+      if (!v || ids.has(v)) return;
+      let id = byName.get(v.toLowerCase());
+      if (!id) { id = mkId(); s.people.push({ id, name: v, imported: '1' }); byName.set(v.toLowerCase(), id); ids.add(id); }
+      o[k] = id;
+    };
+    const fixAll = (nodes, contracts) => { for (const n of nodes) PERSON_KEYS.forEach(k => fix(n, k)); for (const c of contracts || []) fix(c, 'pm'); };
+    fixAll(s.nodes, s.contracts);
+    for (const b of s.baselines || []) fixAll(b.nodes, b.contracts);
+  }
+  return S;
+}
+// Schema-7 defaults (migration): every deliverable gets a status (Not started when none) and an update stamp (now when none), so
+// nothing is 'never updated'. Baseline copies get the same status default, so the migration adds no pending changes.
+function deliverableDefaults(S, now) {
+  for (const s of S.systems) {
+    for (const n of s.nodes) if (n.t === 'd') { n.status ||= 'Not started'; n.updated ||= now; }
+    for (const b of s.baselines || []) for (const n of b.nodes) if (n.t === 'd') n.status ||= 'Not started';
+  }
+  return S;
+}
+// People and organizations: ids, text fields, organization and reports-to must exist
+function checkPeople(S, bad) {
+  if (S.orgs !== undefined && (!Array.isArray(S.orgs) || S.orgs.some(o => !o || typeof o.id !== 'string' || typeof o.name !== 'string'))) bad.push('organizations: each needs an id and a name');
+  const orgIds = new Set((Array.isArray(S.orgs) ? S.orgs : []).map(o => o && o.id));
+  for (const s of S.systems) {
+    if (!s || s.people === undefined) continue;
+    if (!Array.isArray(s.people)) { bad.push(`${s.name}: people is not a list`); continue; }
+    const ids = new Set();
+    for (const p of s.people) {
+      if (!p || typeof p.id !== 'string' || !p.id || typeof p.name !== 'string' || !p.name.trim()) { bad.push(`${s.name}: a person has no id or name`); continue; }
+      if (ids.has(p.id)) bad.push(`${s.name}: duplicate person id ${p.id}`);
+      ids.add(p.id);
+      for (const k of ['org', 'title', 'email', 'reportsTo', 'left', 'imported']) if (p[k] !== undefined && typeof p[k] !== 'string') bad.push(`${s.name}: "${p.name}" ${k} is not text`);
+      if (p.org && !orgIds.has(p.org)) bad.push(`${s.name}: "${p.name}" is in an organization that does not exist (${p.org})`);
+    }
+    for (const p of s.people) if (p && p.reportsTo && !ids.has(p.reportsTo)) bad.push(`${s.name}: "${p.name}" reports to a person who does not exist (${p.reportsTo})`);
+  }
+}
+// ---- Interface dates (schema 7): handoffs per system (systems[].handoffs). One organization and person gives something to another by a
+// need date. The planned date is the latest planned finish of the linked deliverables. Red when planned is after need; yellow when planned
+// is within 7 days before need, or when the handoff was kept open after all its deliverables completed. A Complete handoff has no flag.
+const handoffPlanned = (h, byId) => (h.links || []).map(id => byId[id]?.plannedFinish).filter(Boolean).sort().at(-1) || '';
+const linksDone = (h, byId) => (h.links || []).length > 0 && h.links.every(id => byId[id]?.status === 'Complete');
+function handoffLv(h, byId) {
+  if (h.status === 'Complete') return '';
+  if (h.keptOpen) return 'y';
+  const pl = handoffPlanned(h, byId);
+  if (!pl || !h.need) return '';
+  return pl > h.need ? 'r' : pl >= addDays(h.need, -7) ? 'y' : '';
+}
+// Handoffs of every system (f.sys filters), each with its system, planned date, slip in days (planned - need) and flag
+function handoffRows(S, f = {}) {
+  const out = [];
+  for (const s of S.systems) {
+    if (f.sys && s.id !== f.sys) continue;
+    const byId = Object.fromEntries(s.nodes.map(n => [n.id, n]));
+    for (const h of s.handoffs || []) {
+      if (f.open && h.status === 'Complete') continue;
+      const planned = handoffPlanned(h, byId);
+      out.push({ h, s, planned, lv: handoffLv(h, byId), done: linksDone(h, byId), slip: planned && h.need ? Math.round((Date.parse(planned) - Date.parse(h.need)) / 864e5) : null });
+    }
+  }
+  return out.sort((a, b) => { const x = a.h.need || '~', y = b.h.need || '~'; return x < y ? -1 : x > y ? 1 : 0; }); // no need date last (plain compare: '~' after any date)
+}
+// Handoffs whose deliverables are all Complete and that are still open and not yet asked about: the page asks to complete or keep open
+const handoffsToAsk = s => { const byId = Object.fromEntries(s.nodes.map(n => [n.id, n])); return (s.handoffs || []).filter(h => h.status !== 'Complete' && !h.keptOpen && linksDone(h, byId)); };
+// ---- Critical path (schema 7): s.cp = {links: [[from, to]], start?: project start}. Each deliverable with a duration (node.dur, whole
+// working days, as text) starts the working day after its latest predecessor finishes (finish-to-start), or at the project start when it
+// has none. The latest finish is the project end; float = working days an item can slip without moving the end; float 0 = critical.
+// Fixed: a Complete item keeps its actual (else planned) dates; an In progress item starts at its actual start. An item with no duration
+// but a typed planned finish counts as fixed too. Working days are Mon-Fri. ponytail: no holiday calendar; add one when it matters.
+const isWork = d => { const w = new Date(d + 'T00:00:00Z').getUTCDay(); return w > 0 && w < 6; };
+const onWork = (d, step = 1) => { while (!isWork(d)) d = addDays(d, step); return d; }; // d, or the nearest working day ahead (step -1: back)
+// whole weeks in one step (5 working days = 7 calendar days), then at most 4 single days: cheap on large systems
+const addWork = (d, n) => { const k = n < 0 ? -1 : 1, m = Math.abs(n); d = addDays(onWork(d, k), k * 7 * Math.floor(m / 5)); for (let i = 0; i < m % 5; i++) d = onWork(addDays(d, k), k); return d; };
+const workBetween = (a, b) => { if (b <= a) return 0; const n = Math.round((Date.parse(b) - Date.parse(a)) / 864e5), w = Math.floor(n / 7); let c = 5 * w; for (let d = addDays(a, 7 * w); d < b; d = addDays(d, 1)) if (isWork(addDays(d, 1))) c++; return c; }; // after a, up to b
+const durOf = n => (/^[1-9]\d*$/.test(n.dur || '') ? +n.dur : 0);
+function schedule(s) {
+  const D = new Map(s.nodes.filter(n => n.t === 'd').map(n => [n.id, n])), start = s.cp?.start;
+  const links = (s.cp?.links || []).filter(([f, t]) => D.has(f) && D.has(t)), pre = {}, suc = {};
+  for (const [f, t] of links) { (pre[t] ||= []).push(f); (suc[f] ||= []).push(t); }
+  const es = {}, ef = {}, held = {}, busy = new Set();
+  const F = id => {
+    if (id in ef) return ef[id];
+    if (busy.has(id)) return null; // a loop in the links: that link is ignored
+    busy.add(id);
+    const n = D.get(id), dur = durOf(n);
+    let a = null, b = null;
+    if (n.status === 'Complete' && (n.actualFinish || n.plannedFinish)) { b = n.actualFinish || n.plannedFinish; a = n.actualStart || n.plannedStart || b; held[id] = 1; }
+    else if (dur) {
+      if (n.status === 'In progress' && n.actualStart) { a = n.actualStart; held[id] = 1; }
+      else { const p = (pre[id] || []).map(F).filter(Boolean).sort(); a = p.length ? addWork(p.at(-1), 1) : start || n.plannedStart ? onWork(start || n.plannedStart) : null; }
+      if (a) b = addWork(a, dur - 1);
+    } else if (n.plannedFinish) { b = n.plannedFinish; a = n.plannedStart || b; held[id] = 1; }
+    busy.delete(id);
+    es[id] = a; ef[id] = b; return b;
+  };
+  for (const id of D.keys()) F(id);
+  const end = Object.values(ef).filter(Boolean).sort().at(-1) || '', lf = {}, ls = {}, fl = {};
+  const L = id => {
+    if (id in ls) return ls[id];
+    if (busy.has(id)) return null;
+    busy.add(id);
+    const ss = (suc[id] || []).filter(t => ef[t]).map(L).filter(Boolean).sort();
+    lf[id] = ss.length ? addWork(ss[0], -1) : end;
+    busy.delete(id);
+    return (ls[id] = held[id] ? es[id] : addWork(lf[id], 1 - durOf(D.get(id))));
+  };
+  for (const id of D.keys()) if (ef[id]) { L(id); fl[id] = workBetween(ef[id], lf[id]); }
+  const crit = new Set(Object.keys(fl).filter(id => fl[id] === 0 && D.get(id).status !== 'Complete'));
+  return { es, ef, lf, fl, end, crit, pre, links };
+}
+// Writes the scheduled dates into plannedStart/plannedFinish of each deliverable with a duration (not Complete: its planned dates are
+// locked). Returns how many changed. The page runs it on every data change; the dates then feed the Overview, Interfaces and Contracts.
+// ponytail: reschedules the whole system on every change (~150 ms at 5,000 linked deliverables on the Mac); skip unchanged systems if Windows needs it.
+function applySchedule(s) {
+  const sc = schedule(s);
+  let n = 0;
+  for (const x of s.nodes) if (x.t === 'd' && durOf(x) && x.status !== 'Complete' && sc.ef[x.id] && (x.plannedStart !== sc.es[x.id] || x.plannedFinish !== sc.ef[x.id])) { x.plannedStart = sc.es[x.id]; x.plannedFinish = sc.ef[x.id]; n++; }
+  return n;
+}
+// Actual dates from status changes (old vs new systems, matched by id): In progress or Complete stamps actualStart (Complete straight from
+// Not started uses a past planned start, else today); Complete stamps actualFinish; leaving Complete clears actualFinish. Both stay editable.
+function stampActuals(prevSystems, nextSystems, today) {
+  const was = {};
+  for (const s of prevSystems || []) for (const n of s.nodes) was[s.id + '|' + n.id] = n.status;
+  for (const s of nextSystems) for (const n of s.nodes) {
+    const w = was[s.id + '|' + n.id];
+    if (n.t !== 'd' || w === n.status) continue;
+    if (n.status === 'In progress' || n.status === 'Complete') n.actualStart ||= n.status === 'Complete' && n.plannedStart && n.plannedStart < today ? n.plannedStart : today;
+    if (n.status === 'Complete') n.actualFinish ||= today;
+    else if (w === 'Complete') delete n.actualFinish;
+  }
+}
+// A milestone's forecast: the latest finish (actual when Complete) of its deliverables in every system; late when after its target.
+const finishOf = n => (n.status === 'Complete' && n.actualFinish) || n.plannedFinish || '';
+function msForecast(S, m) {
+  const f = S.systems.flatMap(s => s.nodes.filter(n => n.t === 'd' && n.ms === m.id).map(finishOf)).filter(Boolean).sort().at(-1) || '';
+  return { forecast: f, late: !!(f && m.target && f > m.target), days: f && m.target ? Math.round((Date.parse(f) - Date.parse(m.target)) / 864e5) : null };
+}
+
+if (typeof module !== 'undefined') module.exports = { info, dfs, collapseIds, ok, why, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges, FILE_SCHEMA, readFile, writeFile, exportText, countsOf, lastChangeAt, extraChanges, extrasOf, pruneLinks, FREQS, CONTRACT_STATUSES, nextReport, contractAfterWbs, ovContractUpcoming, localDay, addDays, isOverdue, STATUS_BUCKETS, statusOf, weekStart, notThisWeek, deliverableDefaults, ovItems, ovCounts, ovStale, ovUpcoming, dueLv, daysSince, ageLv, ovAlerts, PERSON_KEYS, SIGN_KEYS, DEFAULT_ORGS, personName, roleClash, personItems, reassign, namesToPeople, checkPeople, handoffPlanned, linksDone, handoffLv, handoffRows, handoffsToAsk, isWork, addWork, workBetween, durOf, schedule, applySchedule, stampActuals, finishOf, msForecast };

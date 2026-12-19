@@ -61,13 +61,13 @@ Found by code review. Severity: High = loses data or breaks a feature, Med = wro
 | 58 | Med | `cli.js set` kept the pending change log from the file, so a file with a wrong log stored it, while the app and MCP recompute it from the data. | `cli.js set` recomputes the pending log after each write, as the app does (`fix/open-items`, shipped in v0.9.0). Covered by a test in `test-cli.js`. |
 | 20 | Med | Dev launch with `PMCL_DATA` set to a copy migrated the real db (14:17:29). Cause: the live guard compared folder paths, so a copy folder whose `pmcl.db` is a link to the live file was not live. The migration wrote through the link and the backups went to the copy folder. Reproduced with `cli.js` under a fake home (live schema 4 migrated to 6). | Live check uses the file after links are followed (`store.sameFile`) in cli.js, main.js and the MCP (`fix/errors-20-24`, `1c4c036`). Tests: `test.js` (sameFile), `test-cli.js` (#20 link case). |
 | 60 | High | Electron window blank on feature/browser-file: a top-level `const api` in index.html clashed with the preload's `window.api` (SyntaxError, page never started). Never on `main`. | Renamed to `io`; `test.js` fails if the page declares a top-level `api` (`ba9e6e1`, feature/schema-version). Checked in the dev app. Shipped in v0.9.0. |
+| 61 | Low | The page saved on every start, rewriting the db with no backup. | Startup saves only when it changed the data (System 1 added, change log re-worked); opening on stored data writes nothing. Checked on a copy of dev data (0 saves). Test: `test-page.js` (#61) (fix/startup-save). |
 
 ## Open
 
 | # | Sev | Issue | Status |
 |---|-----|-------|--------|
 | 24 | Med | Startup refusal or error gave no window and no message. | Fixed on release/0.7.0 (fix/data, startup in try with a message and quit). Also fixed on `fix/errors-20-24` (`1c4c036`, shipped in v0.9.0): the stored-state read after open is inside the try. The error path was run on a schema-99 db (the dialog could not be read from here); the visual check is still pending. |
-| 61 | Low | The page saves on every start (index.html init: `if (!bad.length) save();`), so opening the app rewrites the live db with no backup taken for that save. Seen after the v0.9.0 install: live db written at 20:17:53 with no new backup. Changed rows only, so the data is normally unchanged; the UI state (panes, tab) and the change log can change. (From docs/after-ship-0.9.0.) | Open. Decide: skip the save when nothing changed, and/or back up before a save that changes rows. |
 
 ## Won't fix (for now)
 
@@ -76,4 +76,4 @@ Found by code review. Severity: High = loses data or breaks a feature, Med = wro
 | 14 | `uid()` has no collision check. | About 36^7 ids for one user's data; `validate()` would flag a duplicate. |
 | 17 | Mac build is unsigned and Intel-only. | Signing needs an Apple Developer account; arm64 isn't needed on this Mac. First launch: right-click, Open. |
 | 44 | feature/last-updated (b51c894 and later) changes double-click on a WBS element from rename to opening its card (line 548 on that branch; main lines 444-445). Double-click rename is on main (fix/double-click-rename, `9ccd633`, merged). F2 and Enter still rename. Confirmed by reading. | Intended: double-click on a WBS element opens its card (confirmed by the user). F2 and Enter rename. |
-| 59 | Baseline and change rows are keyed by position, so inserting or moving a row renumbers the rows after it and those get rewritten. Data is correct; only write cost. | A key change to id would be a schema change, which needs your approval first. Revisit with the next schema change. |
+| 59 | Baseline and change rows are keyed by position, so inserting or moving a row renumbers the rows after it and those get rewritten. Data is correct; only write cost. | Looked at for schema 7 (2026-12-19): keying by id does not cut writes. Approved baselines never change, and a shifted pending-change row still changes its position column, so it is rewritten either way. Not bundled; the cost is small (bench: one-node save ~170 ms at 5,344 items, mostly the full reload in saveFromPage). |

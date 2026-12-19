@@ -29,7 +29,9 @@ app.whenReady().then(() => {
   }
   ipcMain.handle('load', () => last = store.storedText(db));
   // check and write in one transaction, so a cli.js set cannot land between them (#55); store.saveFromPage holds the rule
-  ipcMain.handle('save', (_, { json, base }) => { const r = store.saveFromPage(db, json, base); last = r.json; return r; });
+  let saves = 0; // a backup every 20 accepted saves, besides the daily one (backup.js keeps these apart)
+  ipcMain.handle('save', (_, { json, base }) => { const r = store.saveFromPage(db, json, base); last = r.json; if (r.ok && ++saves % 20 === 0) backup(file, 'save'); return r; });
+  app.on('before-quit', () => { if (saves) try { backup(file, 'quit'); } catch (e) { console.error('quit backup failed:', e && e.message); } }); // only if this run saved something
   ipcMain.handle('exportCsv', async (_, { name, text }) => { // save dialog, then write the file (no page downloads needed)
     const r = await dialog.showSaveDialog({ defaultPath: name, filters: [{ name: path.extname(name).slice(1).toUpperCase(), extensions: [path.extname(name).slice(1)] }] });
     if (r.canceled || !r.filePath) return false;

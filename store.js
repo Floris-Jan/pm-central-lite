@@ -4,13 +4,15 @@
 // is kept as JSON in the `props` column, so new fields need no schema change. Older dbs migrate on open, backup first:
 //   schema 4 = no props column; migration 4 -> 5 adds it
 //   schema 5 = no change log; migration 5 -> 6 adds table `changes` and fills it (see migrateV5)
+//   schema 6 = no contracts, critical path or people; migration 6 -> 7 adds columns `contracts` and `cp` (JSON) to systems and baselines,
+//   `people` (JSON) to systems, `handoffs` (JSON, interface dates) to systems and baselines, and turns typed person names into people (logic.namesToPeople); organizations go in meta (`orgs`)
 // Databases older than schema 4 (the blob, schemas 1-3) are refused, not migrated: none is kept any more.
-// Change log (schema 6): one row per change. rev 0 = the pending changes of a system (since its last baseline);
-// rev n = the changes that baseline n approved. Each entry: at, item (node id), code, name, kind, field, old, new.
+// Contracts and the critical path (schema 7) are JSON text per system and per baseline (null when there are none).
+// ponytail: the whole contracts list of a system is one value, rewritten when any contract changes; fine for tens of contracts, use tables for hundreds.
 // Change log (schema 6): one row per change. rev 0 = the pending changes of a system (since its last baseline);
 // rev n = the changes that baseline n approved. Each entry: at, item (node id), code, name, kind, field, old, new.
 const { DatabaseSync } = require('node:sqlite'), { createHash } = require('node:crypto'), path = require('path'), os = require('os'), fs = require('fs');
-const { validate, changesOf, pendingOf, stampChanged } = require('./logic.js'), backup = require('./backup.js');
+const { validate, changesOf, pendingOf, stampChanged, namesToPeople, deliverableDefaults } = require('./logic.js'), backup = require('./backup.js');
 // The data folder for a db name: 'pm-central-lite' (live) or 'pm-central-lite-dev' (dev). Used by cli.js and mcp-tools.js. main.js uses Electron's appData.
 const dataFolder = name => path.join({ darwin: path.join(os.homedir(), 'Library/Application Support'), win32: process.env.APPDATA }[process.platform] || path.join(os.homedir(), '.config'), name);
 // The real location of a file: its folder and the file itself with links followed (missing parts stay as written).
@@ -23,16 +25,16 @@ const canonical = p => {
 };
 // True when a and b are the same file. The live guard (#20) uses this: a copy folder whose pmcl.db links to live data is live data.
 const sameFile = (a, b) => canonical(a) === canonical(b);
-const SCHEMA = '6', TABLES = ['meta', 'systems', 'nodes', 'baselines', 'baseline_nodes', 'changes'];
+const SCHEMA = '7', TABLES = ['meta', 'systems', 'nodes', 'baselines', 'baseline_nodes', 'changes'];
 
-// Current layout (schema 6), used for a new database and by migrateV5 (create-if-not-exists: only the new table is added on an older db).
-const DDL6 = `
+// Current layout (schema 7), used for a new database and by migrateV5 (create-if-not-exists: only the new table is added on an older db).
+const DDL = `
 create table if not exists meta(key text primary key, value text not null);
-create table if not exists systems(id text primary key, pos integer not null, name text not null);
+create table if not exists systems(id text primary key, pos integer not null, name text not null, contracts text, cp text, people text, handoffs text);
 create table if not exists nodes(system_id text not null, id text not null, pos integer not null,
   parent_id text not null, type text not null, name text not null, note text, ms text, props text, primary key(system_id, id));
 create table if not exists baselines(system_id text not null, rev integer not null, pos integer not null,
-  date text not null, note text, primary key(system_id, rev));
+  date text not null, note text, contracts text, cp text, handoffs text, primary key(system_id, rev));
 create table if not exists baseline_nodes(system_id text not null, rev integer not null, pos integer not null,
   id text not null, parent_id text not null, type text not null, name text not null, note text, ms text, props text,
   primary key(system_id, rev, pos));
@@ -46,14 +48,14 @@ const msOf = r => { if (r.ms === null) return {}; const v = JSON.parse(r.ms), id
 
 // opts.allowMigrate: false refuses to migrate an older database (cli.js and the packaged app use this on live data; #20, #36).
 // Nothing is written before the schema is known, and a backup is taken only when a migration is about to run (#32).
-const MIGRATABLE = ['4', '5'];
+const MIGRATABLE = ['4', '5', '6'];
 function open(file, opts = {}) {
   const db = new DatabaseSync(file);
   try {
     const hasMeta = hasTable(db, 'meta');
     const schema = hasMeta ? db.prepare("select value from meta where key='schema'").get()?.value ?? null : null;
     if (schema === SCHEMA) return db;
-    if (schema === null && !hasTable(db, 'state')) { db.exec(DDL6); return db; } // new database
+    if (schema === null && !hasTable(db, 'state')) { db.exec(DDL); return db; } // new database
     // Refused before anything is written or backed up (#56). The blob and schemas 1-3 are not migrated by this build.
     if (schema === null) throw new Error('This is a pre-schema-2 database (a JSON blob). This build does not migrate it. Nothing was changed.');
     if (/^[1-3]$/.test(schema)) throw new Error(`This database is schema ${schema}. This build migrates from schema 4 only. Nothing was changed.`);
@@ -61,7 +63,10 @@ function open(file, opts = {}) {
     refuseIf(opts, schema);
     backup(file, 'migrate');
     if (schema === '4') { migrateV4(db); }
-    migrateV5(db);
+    // the schema-7 columns first (migrateV5 writes rows in the current layout). On a 4/5 db the schema number is left to migrateV5,
+    // so a failed migrateV5 leaves the db at its old number and the next open retries (the column add is idempotent).
+    migrateV6(db, schema === '6');
+    if (schema !== '6') migrateV5(db);
     return db;
   } catch (e) { db.close(); throw e; }
 }
@@ -69,18 +74,44 @@ function refuseIf(opts, schema) {
   if (opts.allowMigrate === false) throw new Error(`This database is schema ${schema}; the code expects ${SCHEMA}. Migrations run from the live folder: PMCL_ALLOW_MIGRATE=1 node cli.js get`);
 }
 
+// Schema 6 -> 7: contracts and critical path columns (none yet: null). Also run before migrateV5 on older dbs.
+function migrateV6(db, setSchema = true) {
+  db.exec('begin');
+  try {
+    for (const [t, cols] of [['systems', ['contracts', 'cp', 'people', 'handoffs']], ['baselines', ['contracts', 'cp', 'handoffs']]]) {
+      const have = new Set(db.prepare(`pragma table_info(${t})`).all().map(c => c.name));
+      for (const c of cols) if (!have.has(c)) db.exec(`alter table ${t} add column ${c} text`);
+    }
+    if (setSchema) { // from schema 6: typed names become people now; a 4/5 db does it in migrateV5
+      const S = load(db);
+      if (S) { toPeople(S); writeChanged(db, S); }
+      db.exec("update meta set value='7' where key='schema';");
+    }
+    db.exec('commit');
+  } catch (e) { db.exec('rollback'); throw e; }
+}
+// Typed person names become people (logic.namesToPeople), deliverables get their defaults (logic.deliverableDefaults); the pending log is
+// then worked out again, as person fields now hold ids.
+const mkId = () => Math.random().toString(36).slice(2, 9).padEnd(7, '0');
+function toPeople(S) {
+  const now = new Date().toISOString();
+  namesToPeople(S, mkId);
+  deliverableDefaults(S, now); // status Not started and an update stamp where none
+  for (const s of S.systems) s.changes = pendingOf(s, now);
+}
 // Schema 5 -> 6: adds the change log. Each baseline gets the changes it approved (against the baseline before it;
 // the first baseline has none), and the pending log is worked out from the current data.
 function migrateV5(db) {
   db.exec('begin');
   try {
-    db.exec(DDL6 + "update meta set value='6' where key='schema';");
+    db.exec(DDL + "update meta set value='7' where key='schema';");
     const S = load(db), now = new Date().toISOString();
     for (const s of S.systems) {
       s.baselines.forEach((b, i) => { b.changes = i ? changesOf(s.baselines[i - 1].nodes, b.nodes, [], b.date) : []; });
       s.changes = pendingOf(s, now);
     }
-    writeChanged(db, S); // only the change rows differ from what is stored
+    toPeople(S);
+    writeChanged(db, S); // only the change rows (and people) differ from what is stored
     db.exec('commit');
   } catch (e) { db.exec('rollback'); throw e; }
 }
@@ -104,14 +135,17 @@ function load(db) {
   const nodeOf = r => optNote({ id: r.id, p: r.parent_id, t: r.type, name: r.name, ...msOf(r), ...(r.props === null ? {} : JSON.parse(r.props)) }, r);
   const nodesQ = db.prepare('select id, parent_id, type, name, note, ms, props from nodes where system_id=? order by pos');
   const bnodesQ = db.prepare('select id, parent_id, type, name, note, ms, props from baseline_nodes where system_id=? and rev=? order by pos');
-  const basesQ = db.prepare('select rev, date, note from baselines where system_id=? order by pos');
+  const basesQ = db.prepare('select rev, date, note, contracts, cp, handoffs from baselines where system_id=? order by pos');
+  const extras = r => ({ ...(r.contracts === null ? {} : { contracts: JSON.parse(r.contracts) }), ...(r.cp === null ? {} : { cp: JSON.parse(r.cp) }), ...(r.handoffs === null ? {} : { handoffs: JSON.parse(r.handoffs) }) });
   const chgQ = db.prepare('select at, item, code, name, kind, field, old_val, new_val from changes where system_id=? and rev=? order by pos');
   const chgOf = (sid, rev) => chgQ.all(sid, rev).map(r => ({ at: r.at, item: r.item, code: r.code, name: r.name, kind: r.kind, field: r.field, old: r.old_val, new: r.new_val }));
-  S.systems = db.prepare('select id, name from systems order by pos').all().map(s => ({
+  S.systems = db.prepare('select id, name, contracts, cp, people, handoffs from systems order by pos').all().map(s => ({
     id: s.id, name: s.name,
     nodes: nodesQ.all(s.id).map(nodeOf),
     changes: chgOf(s.id, 0),
-    baselines: basesQ.all(s.id).map(b => optNote({ rev: b.rev, date: b.date, nodes: bnodesQ.all(s.id, b.rev).map(nodeOf), changes: chgOf(s.id, b.rev) }, b)),
+    baselines: basesQ.all(s.id).map(b => optNote({ rev: b.rev, date: b.date, nodes: bnodesQ.all(s.id, b.rev).map(nodeOf), changes: chgOf(s.id, b.rev), ...extras(b) }, b)),
+    ...extras(s),
+    ...(s.people === null ? {} : { people: JSON.parse(s.people) }),
   }));
   return S;
 }
@@ -123,9 +157,9 @@ function save(db, S) {
 
 // Column names and primary-key width of each table. The primary key is always the first columns of a row.
 const COLS = {
-  meta: ['key', 'value'], systems: ['id', 'pos', 'name'],
+  meta: ['key', 'value'], systems: ['id', 'pos', 'name', 'contracts', 'cp', 'people', 'handoffs'],
   nodes: ['system_id', 'id', 'pos', 'parent_id', 'type', 'name', 'note', 'ms', 'props'],
-  baselines: ['system_id', 'rev', 'pos', 'date', 'note'],
+  baselines: ['system_id', 'rev', 'pos', 'date', 'note', 'contracts', 'cp', 'handoffs'],
   baseline_nodes: ['system_id', 'rev', 'pos', 'id', 'parent_id', 'type', 'name', 'note', 'ms', 'props'],
   changes: ['system_id', 'rev', 'pos', 'at', 'item', 'code', 'name', 'kind', 'field', 'old_val', 'new_val'],
 };
@@ -142,11 +176,14 @@ function rowsOf(S) {
   const BASE = new Set(['id', 'p', 't', 'name', 'note', 'ms']);
   const props = n => { const o = Object.fromEntries(Object.entries(n).filter(([k]) => !BASE.has(k))); return Object.keys(o).length ? JSON.stringify(o) : null; };
   const changeRows = (sid, rev, list = []) => list.forEach((c, i) => put('changes', [sid, rev, i, c.at, c.item, c.code ?? null, c.name, c.kind, c.field ?? null, c.old ?? null, c.new ?? null]));
+  // empty lists are stored as null, so a system with no contracts and no path reads back without the keys
+  const ctr = x => (x.contracts?.length ? JSON.stringify(x.contracts) : null), cpOf = x => (x.cp && Object.values(x.cp).some(v => (Array.isArray(v) ? v.length : v != null && v !== '')) ? JSON.stringify(x.cp) : null); // any content (e.g. box positions), not only links
+  const hof = x => (x.handoffs?.length ? JSON.stringify(x.handoffs) : null);
   S.systems.forEach((s, si) => {
-    put('systems', [s.id, si, s.name]);
+    put('systems', [s.id, si, s.name, ctr(s), cpOf(s), s.people?.length ? JSON.stringify(s.people) : null, hof(s)]);
     s.nodes.forEach((n, i) => put('nodes', [s.id, n.id, i, n.p, n.t, n.name, n.note ?? null, tags(n), props(n)]));
     s.baselines.forEach((b, bi) => {
-      put('baselines', [s.id, b.rev, bi, b.date, b.note ?? null]);
+      put('baselines', [s.id, b.rev, bi, b.date, b.note ?? null, ctr(b), cpOf(b), hof(b)]);
       b.nodes.forEach((n, i) => put('baseline_nodes', [s.id, b.rev, i, n.id, n.p, n.t, n.name, n.note ?? null, tags(n), props(n)]));
       changeRows(s.id, b.rev, b.changes);
     });

@@ -108,6 +108,19 @@ const S = () => ({
     assert(left.includes('pmcl-2000-01-07T00-00-00-000Z.db'), 'the 30 newest stay');
     fs.rmSync(dir, { recursive: true, force: true });
   });
+  await run('automatic backups (save, quit) keep their own newest 10 and leave the others alone', async () => {
+    const dir = tmp(), file = path.join(dir, 'pmcl.db');
+    fs.writeFileSync(file, 'db');
+    fs.mkdirSync(path.join(dir, 'backups'));
+    for (let i = 0; i < 30; i++) fs.writeFileSync(path.join(dir, 'backups', `pmcl-2000-01-${String(i + 1).padStart(2, '0')}T00-00-00-000Z.db`), 'old');
+    for (let i = 0; i < 12; i++) fs.writeFileSync(path.join(dir, 'backups', `pmcl-auto-2000-01-${String(i + 1).padStart(2, '0')}T00-00-00-000Z.db`), 'old');
+    backup(file, 'save');
+    const left = backups(dir);
+    assert.equal(left.filter(f => f.startsWith('pmcl-auto-')).length, 10, 'newest 10 automatic copies');
+    assert.equal(left.filter(f => !f.startsWith('pmcl-auto-')).length, 30, 'the other 30 untouched');
+    assert(!left.includes('pmcl-auto-2000-01-03T00-00-00-000Z.db') && left.includes('pmcl-auto-2000-01-04T00-00-00-000Z.db'), 'oldest automatic copies go');
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
   await run('daily backup is taken once per day', async () => {
     const dir = tmp(), file = path.join(dir, 'pmcl.db');
     fs.writeFileSync(file, 'db');
@@ -188,7 +201,7 @@ const S = () => ({
     assert.deepEqual(fs.readFileSync(file), before, 'the live db is unchanged');
     assert(!fs.existsSync(path.join(live, 'backups')), 'no backup for a refused migration');
     assert.equal(runCli(['get'], withEnv({ HOME: h, PMCL_ALLOW_MIGRATE: '1' }, ['PMCL_DATA'])).status, 0, 'the flag migrates');
-    assert.equal(schemaOf(file), '6');
+    assert.equal(schemaOf(file), '7');
     fs.rmSync(h, { recursive: true, force: true });
   });
   await run('a copy folder whose pmcl.db links to the live db is refused, and the live db is unchanged (#20)', async () => {
@@ -208,7 +221,7 @@ const S = () => ({
   await run('a dev copy (PMCL_DATA set to another folder) still migrates (#36)', async () => {
     const dir = tmp(); oldDb(path.join(dir, 'pmcl.db'));
     assert.equal(runCli(['get'], withEnv({ PMCL_DATA: dir })).status, 0);
-    assert.equal(schemaOf(path.join(dir, 'pmcl.db')), '6');
+    assert.equal(schemaOf(path.join(dir, 'pmcl.db')), '7');
     fs.rmSync(dir, { recursive: true, force: true });
   });
   await run('set recomputes the pending change log from the data, ignoring the file (#pending-log)', async () => {
