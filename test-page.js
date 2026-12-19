@@ -187,15 +187,15 @@ const A = (id, extra = '') => `({dataset:{id:${JSON.stringify(id)}${extra}}, clo
   // ---- Deliverable card ----
   await run('card: Save writes the fields; blank values clear them', async () => {
     const p = await loadPage({ loaded: sample() });
-    p.ev("openCard(S.panes[0], S.systems[0].nodes.find(n=>n.id==='d1'))");
-    Object.entries({ cpar: 'w2', cname: 'Spec', c_manager: 'Ann', c_plannedStart: '2027-01-05', c_status: 'Complete', cms: 'm2', cnote: ' hi ' }).forEach(([k, v]) => p.setVal(k, v));
-    p.closeCard('save');
+    p.ev("S.systems[0].people = [{ id: 'pAnn', name: 'Ann' }]; openCard(S.panes[0], S.systems[0].nodes.find(n=>n.id==='d1'))");
+    Object.entries({ cpar: 'w2', cname: 'Spec', c_manager: 'ann', c_plannedStart: '2027-01-05', c_status: 'Complete', cms: 'm2', cnote: ' hi ' }).forEach(([k, v]) => p.setVal(k, v));
+    p.closeCard('save'); await new Promise(r => setImmediate(r));
     const d = p.state().systems[0].nodes.find(n => n.id === 'd1');
-    assert.equal(d.manager, 'Ann'); assert.equal(d.plannedStart, '2027-01-05'); assert.equal(d.status, 'Complete');
+    assert.equal(d.manager, 'pAnn', 'a typed name links to the person (case ignored)'); assert.equal(d.plannedStart, '2027-01-05'); assert.equal(d.status, 'Complete');
     assert.equal(d.ms, 'm2'); assert.equal(d.note, 'hi');
     p.ev("openCard(S.panes[0], S.systems[0].nodes.find(n=>n.id==='d1'))");
     Object.entries({ cpar: 'w2', cname: 'Spec', c_manager: '', c_plannedStart: '', c_status: '', cms: '', cnote: '' }).forEach(([k, v]) => p.setVal(k, v));
-    p.closeCard('save');
+    p.closeCard('save'); await new Promise(r => setImmediate(r));
     const e = p.state().systems[0].nodes.find(n => n.id === 'd1');
     assert.equal(e.manager, undefined); assert.equal(e.plannedStart, undefined); assert.equal(e.status, undefined); assert.equal(e.ms, undefined);
     assert.equal(e.note, '');
@@ -512,10 +512,11 @@ const A = (id, extra = '') => `({dataset:{id:${JSON.stringify(id)}${extra}}, clo
     const c0 = () => p.state().systems[0].contracts[0];
     assert.equal(c0().items[0].due, '2099-01-01');
     const change = (ds, value) => p.fire('change', { target: { dataset: ds, value, closest: () => ({ dataset: { pane: '0' } }) } });
-    change({ cf: 'pm', cid }, 'Pat'); change({ cf: 'freq', cid }, 'Monthly');
+    p.ev("S.systems[0].people = [{ id: 'pPat', name: 'Pat' }]");
+    change({ cf: 'pm', cid }, 'Pat'); await new Promise(r => setImmediate(r)); change({ cf: 'freq', cid }, 'Monthly');
     change({ cwbs: cid }, 'w2'); change({ clink: c0().items[0].id }, 'd1');
     p.ev("S.systems[0].nodes.find(n => n.id === 'd1').plannedFinish = '2098-12-01'; commit()");
-    assert.deepEqual([c0().pm, c0().freq, c0().wbs, c0().items[0].links], ['Pat', 'Monthly', ['w2'], ['d1']]);
+    assert.deepEqual([c0().pm, c0().freq, c0().wbs, c0().items[0].links], ['pPat', 'Monthly', ['w2'], ['d1']]);
     const h = p.ev('ctHTML(S.panes[0], S.systems[0])');
     assert(h.includes('after WBS finish'), 'contracted date after the WBS finish is flagged');
     change({ cf: 'lastReport', cid }, p.ev("addDays(localDay(), -40)"));
@@ -524,8 +525,9 @@ const A = (id, extra = '') => `({dataset:{id:${JSON.stringify(id)}${extra}}, clo
     p.ev(`run('ovcard', {dataset:{kind:'creport', sys:'s1', cid:'${cid}'}, ${pane}})`);
     assert.equal(p.card().dataset.kind, 'creport');
     p.setVal('cr_pm', 'Pat'); p.setVal('cr_freq', 'Monthly'); p.setVal('cr_last', p.ev('localDay()'));
-    p.closeCard('save');
+    p.closeCard('save'); await new Promise(r => setImmediate(r));
     assert.equal(c0().lastReport, p.ev('localDay()'), 'report sent today, from the Overview card');
+    assert.equal(c0().pm, 'pPat', 'the PM stays linked');
     p.ev(`run('ovcard', {dataset:{kind:'citem', sys:'s1', cid:'${cid}', iid:'${c0().items[0].id}'}, ${pane}})`);
     p.setVal('ci_name', 'Monthly report'); p.setVal('ci_due', '2099-01-01'); p.setVal('ci_done', '2098-12-30');
     p.closeCard('save');
@@ -543,6 +545,35 @@ const A = (id, extra = '') => `({dataset:{id:${JSON.stringify(id)}${extra}}, clo
     const again = await loadPage({ loaded: store.storedText(db), saveResult: q => store.saveFromPage(db, q.json, q.base) });
     assert.equal(again.host.saves.length, 0, 'no save when startup changed nothing');
     db.close(); fs.rmSync(dir, { recursive: true, force: true });
+  });
+  await run('resource pool: an unknown name asks to add the person; Cancel keeps the old value; sheet clash cells are red; reassign and leave', async () => {
+    const p = await loadPage({ loaded: sample() });
+    p.ev("S.orgs = [{ id: 'o1', name: 'Engineering' }]; S.systems[0].people = [{ id: 'pA', name: 'Ann' }, { id: 'pB', name: 'Bob' }]");
+    const change = (ds, value) => p.fire('change', { target: { dataset: ds, value, closest: () => ({ dataset: { pane: '0' } }) } });
+    change({ k: 'preparer', person: '', id: 'd1' }, 'Ann'); await new Promise(r => setImmediate(r));
+    assert.equal(p.state().systems[0].nodes.find(n => n.id === 'd1').preparer, 'pA');
+    change({ k: 'reviewer', person: '', id: 'd1' }, 'Cara'); await new Promise(r => setImmediate(r));
+    p.ev("$('#p_name').value = 'Cara'; $('#p_org').value = 'o1'; $('#p_title').value = 'Lead'; $('#p_email').value = ''; $('#p_rep').value = 'pA'; pdlg.returnValue = 'save'; pdlg.onclose()"); await new Promise(r => setImmediate(r));
+    const st = p.state(), cara = st.systems[0].people.find(x => x.name === 'Cara');
+    assert.deepEqual([cara.org, cara.title, cara.reportsTo], ['o1', 'Lead', 'pA'], 'added with the card fields');
+    assert.equal(st.systems[0].nodes.find(n => n.id === 'd1').reviewer, cara.id, 'and linked');
+    change({ k: 'approver', person: '', id: 'd1' }, 'Dan'); await new Promise(r => setImmediate(r));
+    p.ev("pdlg.returnValue = ''; pdlg.onclose()"); await new Promise(r => setImmediate(r));
+    assert.equal(p.state().systems[0].nodes.find(n => n.id === 'd1').approver, undefined, 'Cancel keeps the old value');
+    change({ k: 'approver', person: '', id: 'd1' }, 'Ann'); await new Promise(r => setImmediate(r));
+    const sheet = p.ev(`delHTML({ sys:'s1', view:'tree', collapsed:{}, sel:null, msf:'', dq:'' }, S.systems[0])`);
+    assert.equal((sheet.match(/class="clashc"/g) || []).length, 2, 'preparer and approver are the same person: both red');
+    assert(sheet.includes('value="Ann"') && sheet.includes('<datalist id="pp-s1">'), 'names shown, type-ahead list present');
+    p.ev("S.panes[0].psel = 'pA'");
+    const rs = p.ev('rsHTML(S.panes[0], S.systems[0])');
+    assert(rs.includes('Org chart') && rs.includes('Engineering') && rs.includes('2 item(s)'), 'Resources tab with the org chart and Ann\'s two items');
+    change({ reall: '' }, 'pB'); await new Promise(r => setImmediate(r));
+    const d1 = p.state().systems[0].nodes.find(n => n.id === 'd1');
+    assert.deepEqual([d1.preparer, d1.approver], ['pB', 'pB'], 'reassigned all to Bob');
+    p.ev(`run('pleft', {dataset:{id:'pA'}, closest:()=>({dataset:{pane:'0'}})})`);
+    assert(p.state().systems[0].people.find(x => x.id === 'pA').left, 'marked as left');
+    assert(!p.ev('pdl(S.systems[0])').includes('Ann'), 'left people are not offered while typing');
+    assert.deepEqual(p.ev('validate(S)'), []);
   });
   await run('first change after an outside reload can be undone (#26)', async () => {
     const p = await loadPage({ loaded: sample() });

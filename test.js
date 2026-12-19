@@ -234,6 +234,47 @@ db.close();
   assert.deepEqual(store.load(o).systems[0].cp.pos, { d1: [10, 20] });
   o.close();
 }
+// resource pool: typed names become people (schema-7 migration), reassign, role clash, validation
+{
+  const { namesToPeople, personItems, reassign, roleClash, personName } = require('./logic.js');
+  let k = 0; const mk = () => 'p' + (++k);
+  const S = { milestones: [], systems: [{ id: 's', name: 'S', nodes: [{ id: 'w', p: '', t: 'w', name: 'W', cam: 'Rosa' }, { id: 'd', p: 'w', t: 'd', name: 'D', manager: 'rosa', preparer: 'Bo', reviewer: 'Bo' }],
+    contracts: [{ id: 'c', name: 'K', pm: 'Bo' }], baselines: [{ rev: 1, nodes: [{ id: 'd', p: '', t: 'd', name: 'D', manager: 'Old name' }] }] }] };
+  namesToPeople(S, mk);
+  const sy = S.systems[0];
+  assert.deepEqual(S.orgs.map(o => o.name), ['Engineering', 'Supply chain', 'Procurement', 'Construction']);
+  assert.deepEqual(sy.people.map(x => [x.name, x.imported]), [['Rosa', '1'], ['Bo', '1'], ['Old name', '1']], 'one person per distinct name (case ignored), baselines included');
+  const rosa = sy.people[0].id, bo = sy.people[1].id;
+  assert.deepEqual([sy.nodes[0].cam, sy.nodes[1].manager, sy.nodes[1].preparer, sy.contracts[0].pm, sy.baselines[0].nodes[0].manager], [rosa, rosa, bo, bo, sy.people[2].id]);
+  assert.equal(personName(sy, bo), 'Bo'); assert.equal(personName(sy, 'typed'), 'typed', 'text that is no id shows as is');
+  assert(roleClash(sy.nodes[1]), 'Bo prepares and reviews');
+  assert.deepEqual(personItems(sy, bo).map(i => i.role), ['preparer', 'reviewer', 'pm']);
+  reassign(sy, bo, rosa, personItems(sy, bo).filter(i => i.role === 'reviewer'));
+  assert(!roleClash(sy.nodes[1]) && sy.nodes[1].reviewer === rosa, 'one item moved');
+  reassign(sy, bo, rosa);
+  assert.deepEqual(personItems(sy, bo), [], 'all moved');
+  assert.deepEqual(validate(S), []);
+  const v = f => { const x = structuredClone(S); f(x); return validate(x); };
+  assert(v(x => x.systems[0].people[0].org = 'nope').some(m => /organization that does not exist/.test(m)));
+  assert(v(x => x.systems[0].people[0].reportsTo = 'nope').some(m => /reports to a person who does not exist/.test(m)));
+  assert(v(x => x.systems[0].people.push({ id: rosa, name: 'Dup' })).some(m => /duplicate person id/.test(m)));
+  // the 6 -> 7 migration turns typed names into people and keeps the pending log consistent
+  const f6 = path.join(dir, 'names6.db');
+  let o = store.open(f6);
+  const st6 = { milestones: [], systems: [{ id: 's', name: 'S', nodes: [{ id: 'd', p: '', t: 'd', name: 'D', manager: 'Rosa' }], baselines: [{ rev: 1, date: '2026-01-01T00:00:00Z', nodes: [{ id: 'd', p: '', t: 'd', name: 'D', manager: 'Rosa' }], changes: [] }], changes: [] }] };
+  store.save(o, st6);
+  o.exec("alter table systems drop column people; alter table systems drop column contracts; alter table systems drop column cp; alter table baselines drop column contracts; alter table baselines drop column cp; update meta set value='6' where key='schema'");
+  o.exec("update nodes set props='{\"manager\":\"Rosa\"}'; update baseline_nodes set props='{\"manager\":\"Rosa\"}'; delete from meta where key='orgs'");
+  o.close();
+  o = store.open(f6);
+  const m7 = store.load(o);
+  assert.equal(m7.systems[0].people[0].name, 'Rosa');
+  assert.equal(m7.systems[0].nodes[0].manager, m7.systems[0].people[0].id, 'the field now holds the person id');
+  assert.equal(m7.systems[0].baselines[0].nodes[0].manager, m7.systems[0].people[0].id, 'baseline converted the same way');
+  assert.deepEqual(m7.systems[0].changes, [], 'no false pending changes');
+  assert.equal(m7.orgs.length, 4, 'organizations start with the usual four');
+  o.close();
+}
 // contracts and critical path: validation and change log
 {
   const { extraChanges } = require('./logic.js');
