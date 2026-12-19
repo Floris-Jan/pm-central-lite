@@ -547,7 +547,7 @@ function ovHTML(p) {
   const C = {
     wbs: [...A.wbs, 'overdue', 'due within 7 days', 'nothing overdue'],
     con: [...A.con, 'overdue', 'due soon or after WBS finish', 'all on track'],
-    stale: [...A.stale, 'not updated in 60+ days', 'not updated in 30-59 days', 'all updated within 30 days'],
+    stale: [...A.stale, 'not updated in 2+ weeks', 'not updated in 1-2 weeks', 'all updated this week'],
     scope: [...A.scope, '', 'on hold or no status', 'all have a status'],
   };
   const lv = k => (C[k][0] ? 'r' : C[k][1] ? 'y' : 'g');
@@ -568,12 +568,12 @@ function ovHTML(p) {
   const scope = by === 'count'
     ? `${all.total ? stack(all) : ''}<div class="oleg">${STATUS_BUCKETS.map(b => `<span class="${GAP(b) && all.counts[b] ? 'y' : ''}">${b} <b>${all.counts[b]} · ${all.total ? Math.round((100 * all.counts[b]) / all.total) : 0}%</b></span>`).join('')}</div>`
     : `<table class="otab">${rows.map(r => `<tr><td>${esc(r.label)}</td><td style="width:40%">${stack(r)}</td><td class="${r.counts['On hold'] + r.counts['Not set'] ? 'y' : ''}">${r.counts['On hold'] + r.counts['Not set']} gaps</td><td><b>${r.total}</b></td></tr>`).join('')}</table>`;
-  const wbs = ovUpcoming(items, today), stale = ovStale(items);
+  const wbs = ovUpcoming(items, today), stale = ovStale(items, now);
   const B = {
     scope: ['Scope by status', `${items.length} deliverables · ${views}`, scope],
     wbs: ['WBS deliverables', 'overdue and next 30 days', wbs.length ? `<div class="orows">${wbs.map(e => nodeRow(e.item, dueLv(e.date, today), dueTxt(e.date, today), ` · ${esc(e.item.n.status || 'Not set')}`)).join('')}</div>` : none('Nothing due in the next 30 days, and nothing overdue.')],
     con: ['Contracts', 'deliverables and reports, next 30 days', con.length ? `<div class="orows">${con.map(e => `<div class="orow ${dueLv(e.date, today) || (e.flag ? 'y' : '')}" data-act="ovcard" data-kind="${e.type === 'report' ? 'creport' : 'citem'}" data-sys="${e.sys.id}" data-cid="${e.cid}" data-iid="${e.iid || ''}" title="Click to edit"><span class="c">${e.type === 'report' ? 'Report' : 'Deliverable'}</span><span class="n">${esc(e.label)} <span class="k">· ${esc(e.sys.name)} · ${esc(e.detail || '')}</span></span><span class="d">${dueTxt(e.date, today)}</span></div>`).join('')}</div>` : none('No contract deliverable or report due in the next 30 days.')],
-    stale: ['Not updated recently', 'open deliverables, oldest update first', stale.length ? `<div class="orows cols">${stale.map(x => { const d = daysSince(x.n.updated, now); return nodeRow(x, ageLv(d), d === null ? 'no date' : `${d} d`); }).join('')}</div>` : none('No open deliverables.')],
+    stale: ['Not updated recently', `open deliverables not updated in the past week, oldest first${C.stale[0] + C.stale[1] > 16 ? ` (16 of ${C.stale[0] + C.stale[1]} shown)` : ''}`, stale.length ? `<div class="orows cols">${stale.map(x => { const d = daysSince(x.n.updated, now); return nodeRow(x, ageLv(d), d === null ? 'never updated' : `${d} d`); }).join('')}</div>` : none('Every open deliverable was updated in the past week.')],
   };
   const sec = (k, place) => `<div class="osec ${lv(k)}" style="${place}"><h4>${B[k][0]} <small>${B[k][1]}</small><span class="cnt">${cnt(k)}</span></h4><div class="ob">${B[k][2]}</div></div>`;
   const nav = (c, r) => `<div class="obar" style="grid-column:${c};grid-row:${r}"></div>`;

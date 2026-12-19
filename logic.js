@@ -303,8 +303,9 @@ function ovCounts(items, by = 'count') {
   }
   return [...rows.entries()].map(([label, r]) => r || { label, counts: Object.fromEntries(STATUS_BUCKETS.map(b => [b, 0])), total: 0 });
 }
-// The open deliverables updated longest ago. Never stamped goes after the dated ones (its age is unknown, so it is not a concern by itself).
-const ovStale = (items, n = 10) => items.filter(x => x.n.status !== 'Complete').sort((a, b) => { const x = a.n.updated || '~', y = b.n.updated || '~'; return x < y ? -1 : x > y ? 1 : 0; }).slice(0, n); // plain compare: '~' sorts after any date
+// What needs a status: the open deliverables not updated in the past week (updates are due weekly), oldest first, never updated first of all.
+const ovStale = (items, now = Date.now(), n = 16) => items.filter(x => x.n.status !== 'Complete' && ageLv(daysSince(x.n.updated, now)))
+  .sort((a, b) => { const x = a.n.updated || '', y = b.n.updated || ''; return x < y ? -1 : x > y ? 1 : 0; }).slice(0, n);
 // Due within `days` (and overdue): open WBS deliverables by planned finish. Sorted by date, so overdue items come first.
 const ovUpcoming = (items, today, days = 30) => {
   const end = addDays(today, days);
@@ -352,10 +353,11 @@ function ovContractUpcoming(S, f, today, days = 30) {
   return out;
 }
 // ---- Overview alerts: red = act, yellow = watch ----
-// Due dates: red when past, yellow within 7 days. Age since the last update: red at 60+ days, yellow at 30-59, null when never stamped.
+// Due dates: red when past, yellow within 7 days. Age since the last update (weekly cadence, decided 2026-12-19): red at 14+ days or
+// never updated, yellow at 7-13 days, nothing within the past week.
 const dueLv = (date, today) => (!date ? '' : date < today ? 'r' : date <= addDays(today, 7) ? 'y' : '');
 const daysSince = (stamp, now = Date.now()) => (stamp ? Math.floor((now - Date.parse(stamp)) / 864e5) : null);
-const ageLv = days => (days === null ? '' : days >= 60 ? 'r' : days >= 30 ? 'y' : '');
+const ageLv = days => (days === null || days >= 14 ? 'r' : days >= 7 ? 'y' : '');
 // Red and yellow counts per Overview box. items = ovItems(...), con = ovContractUpcoming(...). A contract item is also yellow when its
 // contracted date is after a linked WBS finish. Stale counts every open deliverable in the filters, not only the top 10.
 function ovAlerts(items, con, today, now = Date.now()) {
