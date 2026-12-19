@@ -663,6 +663,19 @@ const A = (id, extra = '') => `({dataset:{id:${JSON.stringify(id)}${extra}}, clo
     assert.deepEqual(p.state().systems[0].cp.links, []);
     assert.equal(n('d3').plannedStart, '2027-01-04', 'without its predecessor it starts at the project start');
   });
+  await run('import: an export with people in organizations round-trips; a v0.10.0 file without orgs uses the current ones (#62)', async () => {
+    const p = await loadPage({ loaded: sample() });
+    p.ev("S.orgs = [{ id: 'o1', name: 'Engineering' }]; S.systems[0].people = [{ id: 'pA', name: 'Ann', org: 'o1' }]; commit()");
+    const file = p.ev('exportText(S, new Date().toISOString())');
+    assert(JSON.parse(file).orgs, 'the export carries the organizations');
+    p.ev(`io.importFile = async () => ${JSON.stringify(file)}; io.backupNow = async () => true`);
+    await p.ev('importProject()');
+    assert.deepEqual(p.host.alerts, []); assert.deepEqual(p.state().orgs, [{ id: 'o1', name: 'Engineering' }]);
+    const old = JSON.parse(file); delete old.orgs; // as v0.10.0 wrote it
+    p.ev(`io.importFile = async () => ${JSON.stringify(JSON.stringify(old))}`);
+    await p.ev('importProject()');
+    assert.deepEqual(p.host.alerts, [], 'no validation problems'); assert.equal(p.state().systems[0].people[0].org, 'o1');
+  });
   await run('first change after an outside reload can be undone (#26)', async () => {
     const p = await loadPage({ loaded: sample() });
     p.host.reload(sample());

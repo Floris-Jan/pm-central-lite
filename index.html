@@ -1315,7 +1315,9 @@ document.addEventListener('drop', e => {
 async function importProject() {
   try {
     const text = await io.importFile(); if (text == null) return;
-    const J = readFile(text), bad = validate(J); // refuses newer files and bad data with a message
+    const J = readFile(text);
+    if (!J.orgs && S.orgs) J.orgs = S.orgs; // a v0.10.0 export has no orgs (#62): its people use this project's organizations
+    const bad = validate(J); // refuses newer files and bad data with a message
     if (bad.length) throw new Error('The file has problems:\n' + bad.slice(0, 8).join('\n'));
     const exportedAt = JSON.parse(text).exportedAt || '', now = countsOf(S), inc = countsOf(J), late = lastChangeAt(S);
     const f = c => `${c.systems} systems, ${c.elements} WBS elements, ${c.deliverables} deliverables, ${c.baselines} baselines`;

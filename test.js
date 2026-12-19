@@ -735,6 +735,9 @@ assert.equal(path.dirname(store.dataFolder('pm-central-lite')), path.dirname(sto
     assert(!('panes' in ex) && !('tab' in ex), 'screen layout is not exported');
     assert.deepEqual(readFile(exportText(P, 'x')), { milestones: P.milestones, systems: P.systems }, 'export reads back, exportedAt stripped');
     assert.equal(lastChangeAt(P), '2026-01-05T00:00:00Z');
+    const Q = { ...P, orgs: [{ id: 'o1', name: 'Engineering' }], systems: [{ ...sy, people: [{ id: 'p1', name: 'Ann', org: 'o1' }] }] }; // #62: organizations travel with the export
+    const back = readFile(exportText(Q, 'x'));
+    assert.deepEqual(back.orgs, Q.orgs); assert.deepEqual(validate(back), [], 'an exported project with people in organizations imports cleanly');
     assert.equal(lastChangeAt({ systems: [{ nodes: [] }] }), '', 'no history means no changes seen');
   }
 }
