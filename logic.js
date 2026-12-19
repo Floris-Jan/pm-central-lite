@@ -500,8 +500,9 @@ const handoffsToAsk = s => { const byId = Object.fromEntries(s.nodes.map(n => [n
 // but a typed planned finish counts as fixed too. Working days are Mon-Fri. ponytail: no holiday calendar; add one when it matters.
 const isWork = d => { const w = new Date(d + 'T00:00:00Z').getUTCDay(); return w > 0 && w < 6; };
 const onWork = (d, step = 1) => { while (!isWork(d)) d = addDays(d, step); return d; }; // d, or the nearest working day ahead (step -1: back)
-const addWork = (d, n) => { const k = n < 0 ? -1 : 1; d = onWork(d, k); for (let i = 0; i < Math.abs(n); i++) d = onWork(addDays(d, k), k); return d; };
-const workBetween = (a, b) => { let n = 0; for (let d = a; d < b; d = addDays(d, 1)) if (isWork(addDays(d, 1))) n++; return n; }; // after a, up to b
+// whole weeks in one step (5 working days = 7 calendar days), then at most 4 single days: cheap on large systems
+const addWork = (d, n) => { const k = n < 0 ? -1 : 1, m = Math.abs(n); d = addDays(onWork(d, k), k * 7 * Math.floor(m / 5)); for (let i = 0; i < m % 5; i++) d = onWork(addDays(d, k), k); return d; };
+const workBetween = (a, b) => { if (b <= a) return 0; const n = Math.round((Date.parse(b) - Date.parse(a)) / 864e5), w = Math.floor(n / 7); let c = 5 * w; for (let d = addDays(a, 7 * w); d < b; d = addDays(d, 1)) if (isWork(addDays(d, 1))) c++; return c; }; // after a, up to b
 const durOf = n => (/^[1-9]\d*$/.test(n.dur || '') ? +n.dur : 0);
 function schedule(s) {
   const D = new Map(s.nodes.filter(n => n.t === 'd').map(n => [n.id, n])), start = s.cp?.start;
@@ -540,6 +541,7 @@ function schedule(s) {
 }
 // Writes the scheduled dates into plannedStart/plannedFinish of each deliverable with a duration (not Complete: its planned dates are
 // locked). Returns how many changed. The page runs it on every data change; the dates then feed the Overview, Interfaces and Contracts.
+// ponytail: reschedules the whole system on every change (~150 ms at 5,000 linked deliverables on the Mac); skip unchanged systems if Windows needs it.
 function applySchedule(s) {
   const sc = schedule(s);
   let n = 0;
