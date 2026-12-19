@@ -61,7 +61,7 @@
 3. [ ] Windows package check in the workflow: stamp the version into dist-browser, hash the files, test the unzipped copy in Chrome on Windows (smoke list), and block the ship until it passes on the same hash
 
 ## Needs your input (left open by the lazymode run; answer and I will pick them up)
-1. [x] Lazymode #11: pre-Electron db import cut from main.js (feature/lazy-cut-import-7, not merged).
+1. [ ] Lazymode #11: pre-Electron db import cut from main.js: not done (the cut was never committed; main.js still has the import code)
 2. [x] ERROR_LOG #20: reproduced (a copy folder whose pmcl.db links to live) and fixed in v0.9.0 (fix/errors-20-24, 1c4c036).
 3. [ ] ERROR_LOG #24: fixed in v0.9.0 (1c4c036). Still needs your look: start the app on a schema-99 db (PMCL_DATA set to a folder holding one) and confirm the error box shows the message; then it moves to Fixed.
 4. [x] Merge and ship: the lazymode stack and fixes #20 and #24 merged to main and shipped as v0.9.0 (item 18 of Done). Note: branch feature/lazy-migrations-4 refuses dbs older than schema 4 (live is schema 6, checked read-only).
@@ -82,3 +82,32 @@
 19. [ ] Contracts tab: fields, and how a contract links to a deliverable?
 20. [ ] Future 1: in-app chat: provide an API key source and approve the cost?
 21. [ ] Future 2: embedded terminal: scope and whether it is wanted now?
+
+## Proposed (for review)
+Ideas from the Dec 2026 review, not yet approved. Sizes: S = small, M = medium.
+
+1. [ ] [S] Search box across all systems: find a WBS element or deliverable by name or code and jump to it
+2. [ ] [S] Duplicate the selected element or deliverable with its children and fields (Ctrl+D)
+3. [ ] [M] Multi-select for move, delete and milestone tagging (FUTURE_IMPROVEMENTS open item)
+4. [ ] [S] Overdue flag: deliverables whose planned finish has passed and whose status is not Complete
+5. [ ] [S] Status roll-up on each WBS element: count of deliverables by status
+6. [ ] [S] Filter the deliverables by status, manager or preparer, next to the Show filter
+7. [ ] [S] Owner workload: deliverables per manager, preparer and reviewer across all systems
+8. [ ] [M] Milestone target date, with a late flag when a tagged deliverable's planned finish is after it
+9. [ ] [S] Data health check panel: validation problems, dangling milestone tags, and leaf WBS elements with no deliverables
+10. [ ] [S] Validate deliverable dates and status values in validate() and `cli.js set` (ERROR_LOG #41)
+11. [ ] [M] Restore a deleted element or deliverable from the last baseline (FUTURE_IMPROVEMENTS soft-delete item)
+12. [ ] [M] Restore a backup from inside the app: list the backups folder and restore one after a confirm
+13. [ ] [S] Back up on quit and every N saves, not only once a day on start
+14. [ ] [S] Monthly snapshot reminder at app start when no baseline was snapped this month
+15. [ ] [S] Compare any two baselines, or the current state with any baseline, not only the latest (FUTURE_IMPROVEMENTS open item)
+16. [ ] [S] Export the baseline change log as CSV for the monthly report (after baseline change tracking ships)
+17. [ ] [M] Import deliverables from CSV, the reverse of the CSV export, with a preview before anything is saved
+18. [ ] [S] Duplicate a whole system as a template, with new ids and no baselines
+19. [ ] [M] Cut and paste a WBS branch into another system
+20. [ ] [M] Compare two systems side by side (FUTURE_IMPROVEMENTS open item)
+21. [ ] [M] RACI view: deliverables by person and role (manager, preparer, reviewer, approver), printable
+22. [ ] [S] Export the diagram view as SVG for slides
+23. [ ] [S] Remember window size and position between launches (FUTURE_IMPROVEMENTS open item)
+24. [ ] [M] Keyboard access and ARIA roles for tree rows and diagram nodes (FUTURE_IMPROVEMENTS open item)
+25. [ ] [S] Font size setting for tables and cards, saved per user
