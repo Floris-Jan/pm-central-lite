@@ -10,18 +10,21 @@ in `pmcl.db` (OS app-data folder, `pm-central-lite/`). `store.js` maps them to t
 - **Dev data:** `~/Library/Application Support/pm-central-lite-dev/pmcl.db`. Made once, as a copy of live, on the first dev run. Dev never writes to live. Refresh it by deleting the dev folder and running `npm start` again.
 - `PMCL_DATA=<folder>` overrides either path (the app and `cli.js` both honour it).
 
+## End goal
+The project must work as a finished app on Windows as well as the Mac. Speed and efficiency on Windows are a priority, equal to features: no change is done until it is no slower on Windows than on the Mac (startup, save, redraw on a large system). Keep code portable: `path.join` for paths, no hard-coded `/` or Mac-only folders or APIs, and the OS app-data folder for data on both. Windows builds need a Windows machine; see BACKLOG Priority 0 and Future 3.
+
 ## Shipping rule (read first)
 Two separate permissions. **Merge** (a branch into `main`) needs the user to say "merge" in a message sent after the dev build was ready. **Ship** (tag, update the live folder, migrate live data, install the app) needs the user to say "ship" (or "go ahead and ship") in a message sent after the dev build was ready. A merge is not a ship. Never ship without that explicit word. "Looks good", a test pass, or a previous ship approval do not count. If the user is still testing or changing things, keep working on the branch and do not merge or install. A ship closes the installed app, so tell the user before starting one.
 
 ## Operating the data
 0. Check the live folder first: `git -C ../PM-Central-live log --oneline -1` should show the last tag's commit. If it doesn't, stop and say so.
-1. From the live folder: `cd ../PM-Central-live && node cli.js get > <scratchpad>/state.json` (always read first; the user may have edited in the app). Planned, not yet on `main`: the output ends with a `_base` fingerprint of the data at get time. Keep it.
+1. From the live folder: `cd ../PM-Central-live && node cli.js get > <scratchpad>/state.json` (always read first; the user may have edited in the app). The output ends with a `_base` fingerprint of the data at get time. Keep it.
 2. Edit the JSON (small script or by hand). Leave `_base` as it is.
 3. `node cli.js set < <scratchpad>/state.json`. It refuses, and writes nothing, if `_base` is missing or the data changed after the get (run get again and redo the edit). Otherwise it validates, backs up, strips `_base` and writes. The running app reloads automatically.
 Do not run `cli.js` from the code folder against live data. Its code can be on a different schema.
 - **Migrations on live data:** `PMCL_ALLOW_MIGRATE=1 node cli.js get`, run from the live folder. It migrates an older db, backing up first. Without the flag, cli.js refuses an older db and writes nothing. A dev copy (`PMCL_DATA` set) migrates on open, so never point `PMCL_DATA` at the live folder.
-- The installed app also migrates an older db when it opens it; no flag guards that yet (ERROR_LOG #36). Do not start the app on live data older than the code.
-- Status: `_base` and `PMCL_ALLOW_MIGRATE` are on fix/review-bugs and are **not on `main` yet**. Until that ships, `get` adds no `_base`, `set` checks nothing, and `cli.js` will migrate whatever it opens. Treat the live data with extra care until then.
+- The installed app also refuses to migrate an older db on open unless `PMCL_ALLOW_MIGRATE` is set (ERROR_LOG #36). Do not start the app on live data older than the code.
+- Status: `_base` and `PMCL_ALLOW_MIGRATE` are on `main` and shipped in v0.9.0.
 
 ## State shape
 `{milestones:[{id,name,description?,goal?}], systems:[{id,name,nodes:[Node],baselines:[{rev,date,note,nodes:[Node],changes:[Change]}],changes:[Change]}], panes, tab}`. `changes` on a system is its pending change log (changes since the last baseline); on a baseline it is the changes that baseline approved. Both are worked out from the data (`changesOf`/`pendingOf` in `logic.js`), never typed by hand. A Change is `{at, item, code, name, kind, field, old, new}`. — leave `panes`/`tab` alone. `cli.js get` adds `_base` (see above); `set` removes it.
