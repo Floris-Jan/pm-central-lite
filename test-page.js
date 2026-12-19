@@ -533,6 +533,17 @@ const A = (id, extra = '') => `({dataset:{id:${JSON.stringify(id)}${extra}}, clo
     assert(!p.ev("ovHTML(S.panes[0])").includes('data-kind="creport"'), 'the next report is a month away, outside the 30 days');
     assert.deepEqual(p.ev('validate(S)'), []);
   });
+  await run('opening the app on stored data writes nothing; a fresh db is saved once (#61)', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pmcl-page-')), db = store.open(path.join(dir, 'pmcl.db'));
+    const first = await loadPage({ loaded: null, saveResult: q => store.saveFromPage(db, q.json, q.base) });
+    await new Promise(r => setImmediate(r));
+    assert.equal(first.host.saves.length, 1, 'a fresh db gets System 1 saved');
+    first.ev("add(S.panes[0], '', 'w', null)"); first.ev("add(S.panes[0], '', 'd', null)");
+    await new Promise(r => setImmediate(r)); await new Promise(r => setImmediate(r));
+    const again = await loadPage({ loaded: store.storedText(db), saveResult: q => store.saveFromPage(db, q.json, q.base) });
+    assert.equal(again.host.saves.length, 0, 'no save when startup changed nothing');
+    db.close(); fs.rmSync(dir, { recursive: true, force: true });
+  });
   await run('first change after an outside reload can be undone (#26)', async () => {
     const p = await loadPage({ loaded: sample() });
     p.host.reload(sample());
