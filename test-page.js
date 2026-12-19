@@ -464,16 +464,18 @@ const A = (id, extra = '') => `({dataset:{id:${JSON.stringify(id)}${extra}}, clo
     assert.equal(store.load(db).systems[0].nodes.length, 2, 'both saves reached the db');
     db.close(); fs.rmSync(dir, { recursive: true, force: true });
   });
-  await run('Overview: renders counts, stale and upcoming; a link goes to the item in the WBS with its branch open', async () => {
+  await run('Overview: summary bar, four boxes and the strip; red/yellow/green headings; a row opens its card on the Overview', async () => {
     const p = await loadPage({ loaded: sample() });
-    p.ev("S.tab = 'ov'; S.panes[0].collapsed = { w1: 1 }; S.panes[0].msf = 'm2'");
+    p.ev("S.tab = 'ov'; S.systems[0].nodes.find(n => n.id === 'd1').plannedFinish = addDays(localDay(), -3); S.systems[0].nodes.find(n => n.id === 'd2').plannedFinish = addDays(localDay(), 2)");
     const h = p.ev('ovHTML(S.panes[0])');
-    assert(h.includes('Scope by status') && h.includes('Not updated recently') && h.includes('Upcoming'));
-    assert(h.includes('>3</b>'), 'three deliverables in total');
-    p.ev(`run('goto', {dataset:{sys:'s1', id:'d1'}, closest:()=>({dataset:{pane:'0'}})})`);
-    const st = p.state();
-    assert.equal(st.tab, 'wbs'); assert.equal(st.panes[0].sel, 'd1');
-    assert(!st.panes[0].collapsed.w1 && st.panes[0].msf === '', 'branch opened, filter cleared');
+    for (const t of ['Scope by status', 'WBS deliverables', 'Budget', 'Contracts', 'Not updated recently']) assert(h.includes(t), t);
+    assert(/<div class="R"><span class="t">WBS deliverables<\/span><span class="tot">2<\/span>/.test(h), 'summary: WBS total 2, red');
+    assert(h.includes('1 overdue · 1 due within 7 days'), 'WBS box heading counts');
+    assert(/class="osec r"[^>]*><h4>WBS deliverables/.test(h) && /class="osec g"[^>]*><h4>Contracts/.test(h), 'red WBS heading, green Contracts heading');
+    assert(/class="orow r" data-act="ovcard" data-kind="node" data-sys="s1" data-id="d1"/.test(h), 'the overdue row is red and clickable');
+    p.ev(`run('ovcard', {dataset:{kind:'node', sys:'s1', id:'d2'}, closest:()=>({dataset:{pane:'0'}})})`);
+    assert.equal(p.card().dataset.node, 'd2'); assert.equal(p.card().dataset.kind, 'node');
+    assert.equal(p.state().tab, 'ov', 'the tab stays on the Overview');
   });
   await run('Deliverables status filter applies to the sheet and the CSV', async () => {
     const p = await loadPage({ loaded: sample() });
@@ -518,10 +520,17 @@ const A = (id, extra = '') => `({dataset:{id:${JSON.stringify(id)}${extra}}, clo
     assert(h.includes('after WBS finish'), 'contracted date after the WBS finish is flagged');
     change({ cf: 'lastReport', cid }, p.ev("addDays(localDay(), -40)"));
     const ov = p.ev("S.tab = 'ov'; ovHTML(S.panes[0])");
-    assert(/Contract report<\/span><\/td><td>[\d-]+ <span class="bd od">overdue/.test(ov), 'a report last sent 40 days ago is overdue on the Overview');
-    p.ev(`run('creport', {dataset:{id:'${cid}'}, ${pane}})`);
-    assert.equal(c0().lastReport, p.ev('localDay()'), 'report sent today');
-    assert(!p.ev("ovHTML(S.panes[0])").includes('Contract report'), 'the next report is a month away, outside the 30 days');
+    assert(/class="orow r" data-act="ovcard" data-kind="creport"/.test(ov), 'a report last sent 40 days ago is red on the Overview');
+    p.ev(`run('ovcard', {dataset:{kind:'creport', sys:'s1', cid:'${cid}'}, ${pane}})`);
+    assert.equal(p.card().dataset.kind, 'creport');
+    p.setVal('cr_pm', 'Pat'); p.setVal('cr_freq', 'Monthly'); p.setVal('cr_last', p.ev('localDay()'));
+    p.closeCard('save');
+    assert.equal(c0().lastReport, p.ev('localDay()'), 'report sent today, from the Overview card');
+    p.ev(`run('ovcard', {dataset:{kind:'citem', sys:'s1', cid:'${cid}', iid:'${c0().items[0].id}'}, ${pane}})`);
+    p.setVal('ci_name', 'Monthly report'); p.setVal('ci_due', '2099-01-01'); p.setVal('ci_done', '2098-12-30');
+    p.closeCard('save');
+    assert.equal(c0().items[0].done, '2098-12-30', 'delivered date set from the Overview card');
+    assert(!p.ev("ovHTML(S.panes[0])").includes('data-kind="creport"'), 'the next report is a month away, outside the 30 days');
     assert.deepEqual(p.ev('validate(S)'), []);
   });
   await run('first change after an outside reload can be undone (#26)', async () => {

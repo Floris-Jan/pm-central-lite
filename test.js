@@ -696,7 +696,17 @@ assert.equal(path.dirname(store.dataFolder('pm-central-lite')), path.dirname(sto
   assert.deepEqual(ovCounts(ovItems(S), 'sys').map(r => [r.label, r.total]), [['Alpha', 4], ['Beta', 1]]);
   assert.deepEqual(ovCounts(ovItems(S, { sys: 's1' }), 'l2').map(r => r.label), ['Alpha · 1.1 a1', 'Alpha · 1.2 a2', 'Alpha · (above level 2)']);
   assert.deepEqual(ovCounts([]).map(r => r.total), [0], 'the counts view always has its row');
-  assert.deepEqual(ovStale(ovItems(S)).map(x => x.n.id), ['d4', 'e1', 'd3', 'd2'], 'open only; never stamped first, then oldest');
+  assert.deepEqual(ovStale(ovItems(S)).map(x => x.n.id), ['d3', 'd2', 'd4', 'e1'], 'open only; oldest update first, never stamped last');
+  { // Overview alerts: red and yellow counts per box
+    const { ovAlerts, dueLv, daysSince, ageLv } = require('./logic.js');
+    assert.deepEqual(['2026-01-19', '2026-01-20', '2026-01-27', '2026-01-28', ''].map(d => dueLv(d, '2026-01-20')), ['r', 'y', 'y', '', ''], 'past red, within 7 days yellow');
+    const now = Date.parse('2026-03-31T00:00:00Z');
+    assert.deepEqual([daysSince('2026-01-30T00:00:00Z', now), daysSince(undefined, now)], [60, null]);
+    assert.deepEqual([60, 59, 30, 29, null].map(ageLv), ['r', 'y', 'y', '', ''], '60+ red, 30-59 yellow, never stamped not counted');
+    const con = [{ date: '2026-01-10' }, { date: '2026-01-22' }, { date: '2026-02-15', flag: true }, { date: '2026-02-15' }];
+    assert.deepEqual(ovAlerts(ovItems(S), con, '2026-01-20', now), { wbs: [1, 0], con: [1, 2], stale: [1, 1], scope: [0, 2] },
+      'wbs: d2 overdue; con: one late, one due soon, one after WBS finish; stale: d3 is 89 days (red), d2 is 30 (yellow); scope: d4 on hold, d3 no status');
+  }
   assert.equal(ovStale(ovItems(S), 2).length, 2);
   assert.equal(addDays('2026-01-25', 10), '2026-02-04');
   const up = ovUpcoming(ovItems(S), '2026-01-20');
