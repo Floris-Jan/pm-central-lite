@@ -2,6 +2,9 @@
 
 ## Next (by priority)
 
+### Priority 0: Windows (end goal)
+1. [ ] Windows: run the app on Windows (ci/windows-build), measure startup, save and redraw on a large system against Mac, and fix what is slower
+
 ### Priority 1: baseline change tracking
 1. [ ] Performance: store baselines as changes from the previous baseline, not full copies
 
@@ -21,11 +24,11 @@
 
 ### Other
 1. [ ] Contracts tab: active contracts, deliverable dates and budgets, the WBS each attaches to, and linking contracts to existing deliverables
-2. [ ] MCP server so Claude calls app tools (add_element, move, snap_baseline, ...) and reads milestone criteria and the not-updated query. Tool layer merged (550b2fe); stdio server on fix/open-items, not merged; milestone criteria not started
+2. [ ] MCP server so Claude calls app tools (add_element, move, snap_baseline, ...) and reads milestone criteria and the not-updated query. Tool layer and stdio server shipped in v0.9.0 (550b2fe, fix/open-items); milestone criteria not started
 4. [ ] Allow hiding columns in the deliverable table (an attempt on feature/hide-columns stopped before changing anything; not built)
 6. [ ] Performance: redraw only the changed row in the spreadsheet and tree
-7. [x] Export/import state as JSON from inside the app (built on feature/schema-version, not shipped)
-8. [ ] Decide whether the app should migrate an older database when it opens it (ERROR_LOG #36; the CLI guard is on fix/review-bugs, the app has none)
+7. [x] Export/import state as JSON from inside the app (feature/schema-version, shipped in v0.9.0)
+8. [x] Decide whether the app should migrate an older database when it opens it: it refuses unless PMCL_ALLOW_MIGRATE is set (ERROR_LOG #36, shipped in v0.9.0)
 9. [ ] Ship order: merge fix/review-bugs first, then rebase each feature branch onto the new main before its ship (the feature branches are based on older commits)
 10. [ ] Diagram zoom
 12. [ ] Add new projects at the top level, and log out and log into a different project
@@ -46,11 +49,11 @@
 11. [x] Resizable spreadsheet columns, with widths saved per pane (v0.7.0)
 12. [x] Bug fixes #20 (partly), #21, #22, #23, #24, #29 and #35 (v0.7.0; #20 partly, #24 not yet tried in Electron)
 13. [x] Baseline change tracking: change log of every change since the last baseline; approve, reject, and history per baseline (v0.7.0, schema 6)
-14. [x] WBS view controls: hide/show deliverables toggle and collapse to level N (merged to main 4778b4e, not shipped)
-15. [x] Save only the rows that changed (merged to main f8afc84, not shipped; ERROR_LOG #31)
-16. [x] MCP tool layer: list, read, add, rename, move and snap_baseline, with the guarded write path (merged to main 550b2fe, not shipped)
-17. [x] MCP stdio server with a live-folder guard, and cli.js set recomputes the pending change log (fix/open-items, not merged; ERROR_LOG #58)
-18. [x] Lazymode cleanup (merged and shipped in v0.9.0), branches stacked in this order: docs/lazymode-review (1b4bdaf), feature/lazy-cleanup-1 (e541f1d: one write path, dataFolder, dlg), feature/lazy-guard-2 (58d26ea: commitGuarded, logic.why), feature/lazy-tests-3 (24b57ac: known-bugs harness removed, saveFromPage), feature/lazy-migrations-4 (6ea0a4d: schemas 1-3 and the blob refused, one DDL), feature/lazy-ui-5 (c66e68b: one column list, statuses from logic.js), feature/lazy-tests-baseline-6 (99cef7b, baseline tests). Not shipped.
+14. [x] WBS view controls: hide/show deliverables toggle and collapse to level N (merged to main 4778b4e, shipped in v0.9.0)
+15. [x] Save only the rows that changed (merged to main f8afc84, shipped in v0.9.0; ERROR_LOG #31)
+16. [x] MCP tool layer: list, read, add, rename, move and snap_baseline, with the guarded write path (merged to main 550b2fe, shipped in v0.9.0)
+17. [x] MCP stdio server with a live-folder guard, and cli.js set recomputes the pending change log (fix/open-items, shipped in v0.9.0; ERROR_LOG #58)
+18. [x] Lazymode cleanup (merged and shipped in v0.9.0), branches stacked in this order: docs/lazymode-review (1b4bdaf), feature/lazy-cleanup-1 (e541f1d: one write path, dataFolder, dlg), feature/lazy-guard-2 (58d26ea: commitGuarded, logic.why), feature/lazy-tests-3 (24b57ac: known-bugs harness removed, saveFromPage), feature/lazy-migrations-4 (6ea0a4d: schemas 1-3 and the blob refused, one DDL), feature/lazy-ui-5 (c66e68b: one column list, statuses from logic.js), feature/lazy-tests-baseline-6 (99cef7b, baseline tests).
 
 ## Future / open
 1. [ ] In-app chat panel (app calls the Claude API; needs an API key, billed per token)
@@ -66,7 +69,7 @@
 6. [ ] Other 2: what must the MCP report for milestone criteria, and what is the "not updated" query?
 7. [ ] Other 4: hide columns: per pane, or for the whole app? Which columns?
 8. [ ] Other 6: redraw only the changed row: measure first. Does the page feel slow at 5,000 items? (logic timing is fine: DEC18.)
-9. [ ] Other 8: should the app refuse an older db on open, as cli.js does (recommended), or keep migrating it?
+9. [x] Other 8: the app refuses an older db on open unless PMCL_ALLOW_MIGRATE is set (on main, shipped in v0.9.0).
 10. [ ] Other 10: diagram zoom: buttons, the mouse wheel, or both; what range?
 11. [ ] Other 12: what is a project: a system, or a separate database file?
 12. [ ] Priority 1 #1: store baselines as changes from the previous baseline. This is a schema change (ERROR_LOG #59): approve it?
