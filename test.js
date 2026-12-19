@@ -185,11 +185,82 @@ assert.deepEqual(got5.systems[0].baselines[1].changes, [{ at: '2026-02-01T00:00:
 const pend = got5.systems[0].changes;
 assert.deepEqual(pend.map(c => [c.kind, c.item, c.field, c.old, c.new, c.code]), [['changed', 'd1', 'plannedStart', '2027-01-05', '2027-02-01', '1.1']], 'pending log from the current data');
 assert(pend[0].at >= new Date(before).toISOString(), 'pending entry is timestamped on migration');
-assert.equal(db.prepare("select value from meta where key='schema'").get().value, '6', 'schema is now 6');
-assert.deepEqual(store.load(db), got5, 'opening a schema-6 db again changes nothing');
+assert.equal(db.prepare("select value from meta where key='schema'").get().value, '7', 'schema is now 7');
+assert.deepEqual(store.load(db), got5, 'opening a schema-7 db again changes nothing');
 assert(fs.readdirSync(path.join(dir, 'backups')).some(f => f.endsWith('.db')), 'migration backs up first');
 db.close();
 
+// schema 6 -> 7: contracts and critical path columns; rows, baselines and change log unchanged; contracts round trip
+{
+  const v6 = path.join(dir, 'v6.db');
+  let o = store.open(v6); store.save(o, got5); // a schema-7 db with got5's data...
+  o.exec("alter table systems drop column contracts; alter table systems drop column cp; alter table baselines drop column contracts; alter table baselines drop column cp; update meta set value='6' where key='schema'");
+  o.close(); // ...turned back into the schema-6 layout
+  assert.throws(() => store.open(v6, { allowMigrate: false }), /schema 6; the code expects 7/, 'refused without the flag');
+  o = store.open(v6);
+  assert.equal(o.prepare("select value from meta where key='schema'").get().value, '7');
+  assert.deepEqual(store.load(o), got5, 'schema 6 data reads back the same after the migration');
+  const S7 = structuredClone(got5), sy = S7.systems[0];
+  sy.contracts = [{ id: 'c1', number: 'C-1', name: 'Build', pm: 'Pat', freq: 'Monthly', lastReport: '2026-01-15', wbs: ['w1'], items: [{ id: 'i1', name: 'Report', due: '2026-03-01', links: ['d1'] }] }];
+  sy.cp = { links: [['d1', 'd1']], crit: ['d1'] };
+  sy.baselines[1].contracts = [{ id: 'c1', name: 'Build' }];
+  store.save(o, S7);
+  assert.deepEqual(store.load(o), S7, 'contracts and critical path round trip, current and baseline');
+  sy.contracts = []; delete sy.cp; store.save(o, S7);
+  assert(!('contracts' in store.load(o).systems[0]), 'an empty contracts list reads back as absent');
+  o.close();
+}
+// a failed 5 -> 7 migration leaves the db at schema 5, so it opens (and retries) next time (review of df33bc3)
+{
+  const f = path.join(dir, 'v5bad.db'), o = new DatabaseSync(f);
+  o.exec(`create table meta(key text primary key, value text not null);
+    create table systems(id text primary key, pos integer not null, name text not null);
+    create table nodes(system_id text not null, id text not null, pos integer not null, parent_id text not null, type text not null, name text not null, note text, ms text, props text, primary key(system_id, id));
+    create table baselines(system_id text not null, rev integer not null, pos integer not null, date text not null, note text, primary key(system_id, rev));
+    create table baseline_nodes(system_id text not null, rev integer not null, pos integer not null, id text not null, parent_id text not null, type text not null, name text not null, note text, ms text, props text, primary key(system_id, rev, pos));
+    insert into meta values('schema','5'), ('milestones','[]');
+    insert into systems values('s1',0,'Sys');
+    insert into nodes values('s1','w1',0,'','w','Root',null,null,'{bad');`);
+  o.close();
+  assert.throws(() => store.open(f), /JSON/, 'bad props stop the migration');
+  assert.throws(() => store.open(f, { allowMigrate: false }), /schema 5/, 'still schema 5 afterwards, not a broken schema 7');
+  const fix = new DatabaseSync(f); fix.exec("update nodes set props=null"); fix.close();
+  const ok5 = store.open(f); assert.equal(store.load(ok5).systems[0].nodes.length, 1, 'the retry migrates'); ok5.close();
+}
+{ // a critical path holding only layout (no links yet) is kept
+  const f = path.join(dir, 'cplayout.db'), o = store.open(f), st = structuredClone(got5);
+  st.systems[0].cp = { links: [], crit: [], pos: { d1: [10, 20] } };
+  store.save(o, st);
+  assert.deepEqual(store.load(o).systems[0].cp.pos, { d1: [10, 20] });
+  o.close();
+}
+// contracts and critical path: validation and change log
+{
+  const { extraChanges } = require('./logic.js');
+  const base = () => ({ id: 's', name: 'S', nodes: [N('w', '', 'w'), N('d', 'w', 'd')], baselines: [] });
+  const ok7 = x => validate({ systems: [x], milestones: [] });
+  const s = base(); s.contracts = [{ id: 'c', name: 'K', freq: 'Monthly', wbs: ['w'], items: [{ id: 'i', name: 'R', due: '2026-02-01', links: ['d'] }] }]; s.cp = { links: [['d', 'd']], crit: ['d'] };
+  assert.deepEqual(ok7(s), [], 'a good contract and path pass');
+  const bad = (f, re) => { const x = base(); f(x); assert(ok7(x).some(m => re.test(m)), re + ' ' + JSON.stringify(ok7(x))); };
+  bad(x => x.contracts = [{ id: 'c', freq: 'Daily' }], /bad reporting frequency/);
+  bad(x => x.contracts = [{ id: 'c', start: '2026-13-01' }], /bad date in start/);
+  bad(x => x.contracts = [{ id: 'c', wbs: ['d'] }], /linked WBS element d does not exist/);
+  bad(x => x.contracts = [{ id: 'c', items: [{ id: 'i', links: ['w'] }] }], /links to a deliverable that does not exist/);
+  bad(x => x.contracts = [{ id: 'c', items: [{ id: 'c' }] }], /duplicate id c/);
+  bad(x => x.contracts = [{ id: 'c', value: 5 }], /value is not text/);
+  bad(x => x.cp = { links: [['d', 'zz']] }, /critical path link/);
+  const a = { contracts: [{ id: 'c', number: 'C-1', name: 'K', pm: 'Ann', items: [{ id: 'i', name: 'R', due: '2026-02-01' }] }] };
+  const b = { contracts: [{ id: 'c', number: 'C-1', name: 'K', pm: 'Bo', items: [{ id: 'i', name: 'R', due: '2026-02-01' }, { id: 'j', name: 'New' }] }], cp: { links: [['d', 'e']], crit: [] } };
+  assert.deepEqual(extraChanges(a, b).map(e => [e.item, e.kind, e.field, e.old, e.new]),
+    [['c', 'changed', 'pm', 'Ann', 'Bo'], ['j', 'added', null, null, null], ['cp', 'added', null, null, null]]);
+  assert.deepEqual(extraChanges(b, a).map(e => [e.item, e.kind]), [['c', 'changed'], ['j', 'removed'], ['cp', 'removed']]);
+  assert.deepEqual(extraChanges({ contracts: [{ id: 'c', wbs: [] }] }, { contracts: [{ id: 'c' }] }), [], 'an empty list is the same as none');
+  const sys = { nodes: [], baselines: [{ rev: 1, nodes: [], ...a }], ...b, changes: [] };
+  assert.equal(pendingOf(sys, 'T').length, 3, 'the pending log includes contract and path changes');
+  assert(pendingOf(sys, 'T').every(e => e.at === 'T'));
+  sys.changes = pendingOf(sys, 'T');
+  assert(pendingOf(sys, 'LATER').every(e => e.at === 'T'), 'timestamps kept while the change stays the same');
+}
 // schemas 1-3 and the blob are refused, not migrated (none is kept): the file is byte-for-byte unchanged, no backup is taken
 {
   const refused = (name, build, msg) => {
@@ -587,7 +658,7 @@ assert.equal(path.dirname(store.dataFolder('pm-central-lite')), path.dirname(sto
   assert.deepEqual(readFile(writeFile(st)), st, 'round trip drops schemaVersion');
   assert.equal(JSON.parse(writeFile(st)).schemaVersion, FILE_SCHEMA);
   assert.deepEqual(readFile(JSON.stringify(st)), st, 'a file with no schemaVersion is current');
-  assert.throws(() => readFile(writeFile(st, FILE_SCHEMA + 1)), /schema 7.*up to schema 6/, 'newer file refused, both versions named');
+  assert.throws(() => readFile(writeFile(st, FILE_SCHEMA + 1)), /schema 8.*up to schema 7/, 'newer file refused, both versions named');
   assert.throws(() => readFile('nope'), /not a JSON/);
   assert.throws(() => readFile('[]'), /not PM-Central/);
   assert.throws(() => readFile(writeFile(st, 0)), /bad schemaVersion/);
@@ -606,6 +677,53 @@ assert.equal(path.dirname(store.dataFolder('pm-central-lite')), path.dirname(sto
     assert.equal(lastChangeAt(P), '2026-01-05T00:00:00Z');
     assert.equal(lastChangeAt({ systems: [{ nodes: [] }] }), '', 'no history means no changes seen');
   }
+}
+{ // Overview tab: filters, status counts, not updated recently, upcoming, overdue
+  const { ovItems, ovCounts, ovStale, ovUpcoming, isOverdue, addDays } = require('./logic.js');
+  const D = (id, p, extra) => ({ id, p, t: 'd', name: id, ...extra });
+  const s1 = { id: 's1', name: 'Alpha', baselines: [], nodes: [N('a', '', 'w'), N('a1', 'a', 'w'), N('a2', 'a', 'w'),
+    D('d1', 'a1', { ms: 'm1', status: 'Complete', plannedFinish: '2026-01-01' }), D('d2', 'a1', { ms: 'm1', status: 'In progress', updated: '2026-03-01T00:00:00Z', plannedFinish: '2026-01-10' }),
+    D('d3', 'a2', { updated: '2026-01-01T00:00:00Z', plannedFinish: '2026-02-05' }), D('d4', 'a', { status: 'On hold', plannedFinish: '2026-04-01' })] };
+  const s2 = { id: 's2', name: 'Beta', baselines: [], nodes: [N('b', '', 'w'), D('e1', 'b', { ms: 'm1', status: 'Not started' })] };
+  const S = { systems: [s1, s2], milestones: [{ id: 'm1', name: 'M1' }] };
+  assert.equal(ovItems(S).length, 5, 'all deliverables of all systems');
+  assert.deepEqual(ovItems(S, { ms: 'm1' }).map(x => x.n.id), ['d1', 'd2', 'e1'], 'one milestone');
+  assert.deepEqual(ovItems(S, { ms: 'none' }).map(x => x.n.id), ['d3', 'd4'], 'no milestone');
+  assert.deepEqual(ovItems(S, { sys: 's1', l2: 'a1' }).map(x => x.n.id), ['d1', 'd2'], 'system and level 2');
+  assert.equal(ovItems(S).find(x => x.n.id === 'd4').l2Name, '(above level 2)', 'a deliverable under L1 has no level-2 element');
+  const [all] = ovCounts(ovItems(S));
+  assert.deepEqual([all.counts.Complete, all.counts['In progress'], all.counts['Not started'], all.counts['On hold'], all.counts['Not set'], all.total], [1, 1, 1, 1, 1, 5]);
+  assert.deepEqual(ovCounts(ovItems(S), 'sys').map(r => [r.label, r.total]), [['Alpha', 4], ['Beta', 1]]);
+  assert.deepEqual(ovCounts(ovItems(S, { sys: 's1' }), 'l2').map(r => r.label), ['Alpha · 1.1 a1', 'Alpha · 1.2 a2', 'Alpha · (above level 2)']);
+  assert.deepEqual(ovCounts([]).map(r => r.total), [0], 'the counts view always has its row');
+  assert.deepEqual(ovStale(ovItems(S)).map(x => x.n.id), ['d4', 'e1', 'd3', 'd2'], 'open only; never stamped first, then oldest');
+  assert.equal(ovStale(ovItems(S), 2).length, 2);
+  assert.equal(addDays('2026-01-25', 10), '2026-02-04');
+  const up = ovUpcoming(ovItems(S), '2026-01-20');
+  assert.deepEqual(up.map(e => [e.item.n.id, e.overdue]), [['d2', true], ['d3', false]], 'overdue first; Complete and outside 30 days left out');
+  assert(isOverdue(s1.nodes[4], '2026-01-20') && !isOverdue(s1.nodes[3], '2026-01-20') && !isOverdue(s1.nodes[5], '2026-01-20'), 'overdue: past planned finish and not Complete');
+}
+{ // contracts: next report due, the after-WBS flag, Overview upcoming contract items
+  const { nextReport, contractAfterWbs, ovContractUpcoming } = require('./logic.js');
+  assert.equal(nextReport({ freq: 'Monthly', lastReport: '2026-01-31' }), '2026-02-28', 'month end is clamped');
+  assert.equal(nextReport({ freq: 'Quarterly', start: '2026-01-15' }), '2026-04-15', 'no report yet: from the start date');
+  assert.equal(nextReport({ freq: 'Biweekly', lastReport: '2026-12-25' }), '2027-01-08');
+  assert.equal(nextReport({ freq: 'Annually', lastReport: '2024-02-29' }), '2025-02-28');
+  assert.equal(nextReport({ freq: 'As required', lastReport: '2026-01-01' }), '', 'As required has no due date');
+  assert.equal(nextReport({ freq: 'Monthly' }), '', 'no date known');
+  const byId = { a: { id: 'a', plannedFinish: '2026-03-01' }, b: { id: 'b', plannedFinish: '2026-03-20' }, c: { id: 'c' } };
+  assert.deepEqual(contractAfterWbs({ due: '2026-03-15', links: ['a', 'b', 'c', 'gone'] }, byId).map(n => n.id), ['a'], 'flag only when the contracted date is after the WBS finish');
+  assert.deepEqual(contractAfterWbs({ links: ['a'] }, byId), [], 'no contracted date, no flag');
+  const sys = { id: 's', name: 'S', baselines: [], nodes: [N('w', '', 'w'), { id: 'd', p: 'w', t: 'd', name: 'D', plannedFinish: '2026-01-05' }], contracts: [
+    { id: 'c1', number: 'C-1', name: 'Alpha', pm: 'Pat', freq: 'Monthly', lastReport: '2025-12-25', items: [
+      { id: 'i1', name: 'Due soon', due: '2026-01-10', links: ['d'] }, { id: 'i2', name: 'Late', due: '2026-01-01' }, { id: 'i3', name: 'Done', due: '2026-01-02', done: '2026-01-02' }, { id: 'i4', name: 'Far', due: '2026-06-01' }] },
+    { id: 'c2', name: 'Closed one', status: 'Closed', freq: 'Weekly', lastReport: '2026-01-01', items: [{ id: 'j', due: '2026-01-03' }] }] };
+  const up = ovContractUpcoming({ systems: [sys] }, {}, '2026-01-05');
+  assert.deepEqual(up.map(e => [e.type, e.label, e.overdue, !!e.flag]), [
+    ['contract', 'C-1 Alpha: Due soon', false, true], ['contract', 'C-1 Alpha: Late', true, false], ['report', 'C-1 Alpha: Monthly report', false, false]],
+    'delivered, far-off and closed-contract items are left out; the flag rides along');
+  assert.equal(ovContractUpcoming({ systems: [sys] }, { sys: 'other' }, '2026-01-05').length, 0, 'system filter');
+  assert.deepEqual(validate({ milestones: [], systems: [{ ...sys, contracts: [{ id: 'c', items: [{ id: 'i', done: 'soon' }] }] }] }).filter(m => /delivered date/.test(m)).length, 1);
 }
 // Electron's preload defines window.api; a top-level `const/let/var api` in the page is a SyntaxError next to it and leaves the window blank.
 assert(!/^\s*(const|let|var|function)\s+api\b/m.test(require('fs').readFileSync(require('path').join(__dirname, 'index.html'), 'utf8')), 'index.html must not declare a top-level `api`');
