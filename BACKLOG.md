@@ -24,9 +24,9 @@
 1. [ ] Rules of credit for progress (earned value = budget x credit)
 
 ### Other
-1. [ ] Contracts tab: per-system contracts, contract deliverables with contracted dates, reporting frequency and next report due, links to WBS elements and deliverables (DEV_PLAN_2026-12-19 steps 5-6)
-3. [ ] Overview tab: status summary by milestone/system/Level 2, top 10 not updated, upcoming 30 days (DEV_PLAN_2026-12-19 step 3)
-5. [ ] Critical Path tab: one user-defined path per system from its deliverables; option picked from mockups (DEV_PLAN_2026-12-19 steps 4, 7)
+1. [x] Contracts tab (built on feature/contracts-tab, not shipped): per-system contracts, contract deliverables with contracted dates, reporting frequency and next report due, links to WBS elements and deliverables (DEV_PLAN_2026-12-19 steps 5-6)
+3. [x] Overview tab (built on feature/overview-tab, not shipped): status summary by milestone/system/Level 2, top 10 not updated, upcoming 30 days (DEV_PLAN_2026-12-19 step 3)
+5. [ ] Critical Path tab: one user-defined path per system from its deliverables; data model in schema 7; waiting for the option pick (mockups: https://claude.ai/artifact/T1ApquucBNyG5QgzpDhYXT)
 2. [ ] MCP server so Claude calls app tools (add_element, move, snap_baseline, ...) and reads milestone criteria and the not-updated query. Tool layer and stdio server shipped in v0.9.0 (550b2fe, fix/open-items); milestone criteria not started
 4. [ ] Allow hiding columns in the deliverable table (an attempt on feature/hide-columns stopped before changing anything; not built)
 6. [ ] Performance: redraw only the changed row in the spreadsheet and tree
@@ -91,15 +91,15 @@ Ideas from the Dec 2026 review, not yet approved. Sizes: S = small, M = medium.
 1. [ ] [S] Search box across all systems: find a WBS element or deliverable by name or code and jump to it
 2. [ ] [S] Duplicate the selected element or deliverable with its children and fields (Ctrl+D)
 3. [ ] [M] Multi-select for move, delete and milestone tagging (FUTURE_IMPROVEMENTS open item)
-4. [ ] [S] (in Overview tab, DEV_PLAN step 3) Overdue flag: deliverables whose planned finish has passed and whose status is not Complete
+4. [x] [S] (feature/overview-tab) Overdue flag: deliverables whose planned finish has passed and whose status is not Complete
 5. [ ] [S] Status roll-up on each WBS element: count of deliverables by status
-6. [ ] [S] (in Overview tab, DEV_PLAN step 3) Filter the deliverables by status, manager or preparer, next to the Show filter
+6. [x] [S] (feature/overview-tab: status filter; the search box already covers manager and preparer) Filter the deliverables by status, manager or preparer, next to the Show filter
 7. [ ] [S] Owner workload: deliverables per manager, preparer and reviewer across all systems
 8. [ ] [M] Milestone target date, with a late flag when a tagged deliverable's planned finish is after it
 9. [ ] [S] Data health check panel: validation problems, dangling milestone tags, and leaf WBS elements with no deliverables
 11. [ ] [M] Restore a deleted element or deliverable from the last baseline (FUTURE_IMPROVEMENTS soft-delete item)
 12. [ ] [M] Restore a backup from inside the app: list the backups folder and restore one after a confirm
-13. [ ] [S] (DEV_PLAN step 2) Back up on quit and every N saves, not only once a day on start
+13. [x] [S] (feature/backup-more: every 20 saves and on quit, newest 10 kept apart) Back up on quit and every N saves, not only once a day on start
 14. [ ] [S] Monthly snapshot reminder at app start when no baseline was snapped this month
 15. [ ] [S] Compare any two baselines, or the current state with any baseline, not only the latest (FUTURE_IMPROVEMENTS open item)
 16. [ ] [S] Export the baseline change log as CSV for the monthly report (after baseline change tracking ships)
