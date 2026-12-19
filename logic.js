@@ -293,7 +293,8 @@ const lastChangeAt = S => (S.systems || []).flatMap(s => [...(s.changes || []), 
 const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const addDays = (day, n) => { const t = new Date(day + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 const isOverdue = (n, today) => n.t === 'd' && !!n.plannedFinish && n.plannedFinish < today && n.status !== 'Complete';
-const STATUS_BUCKETS = [...DELIV_STATUSES, 'Not set'];
+// Every deliverable has a status; none set (data typed before 2026-12-19, or cli.js) counts as Not started.
+const STATUS_BUCKETS = [...DELIV_STATUSES], statusOf = n => n.status || 'Not started';
 // Deliverables of every system after the filters f = { ms: '' | 'none' | milestone id, sys: '' | system id, l2: '' | level-2 element id },
 // each with its system, code and level-2 element (deliverables above level 2 have none).
 function ovItems(S, f = {}) {
@@ -319,12 +320,12 @@ function ovCounts(items, by = 'count') {
   for (const x of items) {
     const k = key(x);
     const r = rows.get(k) || { label: k, counts: Object.fromEntries(STATUS_BUCKETS.map(b => [b, 0])), total: 0 };
-    r.counts[x.n.status || 'Not set']++; r.total++; rows.set(k, r);
+    r.counts[statusOf(x.n)]++; r.total++; rows.set(k, r);
   }
   return [...rows.entries()].map(([label, r]) => r || { label, counts: Object.fromEntries(STATUS_BUCKETS.map(b => [b, 0])), total: 0 });
 }
-// What needs a status: the open deliverables not updated in the past week (updates are due weekly), oldest first, never updated first of all.
-const ovStale = (items, now = Date.now(), n = 16) => items.filter(x => x.n.status !== 'Complete' && ageLv(daysSince(x.n.updated, now)))
+// What needs a status: the 16 open deliverables updated longest ago, leaving out any updated in the current calendar week (Monday-Sunday).
+const ovStale = (items, now = Date.now(), n = 16) => items.filter(x => x.n.status !== 'Complete' && notThisWeek(x.n.updated, now))
   .sort((a, b) => { const x = a.n.updated || '', y = b.n.updated || ''; return x < y ? -1 : x > y ? 1 : 0; }).slice(0, n);
 // Due within `days` (and overdue): open WBS deliverables by planned finish. Sorted by date, so overdue items come first.
 const ovUpcoming = (items, today, days = 30) => {
@@ -373,28 +374,28 @@ function ovContractUpcoming(S, f, today, days = 30) {
   return out;
 }
 // ---- Overview alerts: red = act, yellow = watch ----
-// Due dates: red when past, yellow within 7 days. Age since the last update (weekly cadence, decided 2026-12-19): red at 14+ days or
-// never updated, yellow at 7-13 days, nothing within the past week.
+// Due dates: red when past, yellow within 7 days. Updates are due every calendar week (Monday-Sunday, decided 2026-12-19): a deliverable
+// updated this week is not listed; otherwise red when older than 4 weeks (or never updated), yellow at 2-4 weeks, no colour below 2 weeks.
 const dueLv = (date, today) => (!date ? '' : date < today ? 'r' : date <= addDays(today, 7) ? 'y' : '');
 const daysSince = (stamp, now = Date.now()) => (stamp ? Math.floor((now - Date.parse(stamp)) / 864e5) : null);
-const ageLv = days => (days === null || days >= 14 ? 'r' : days >= 7 ? 'y' : '');
-// Red and yellow counts per Overview box. items = ovItems(...), con = ovContractUpcoming(...). A contract item is also yellow when its
-// contracted date is after a linked WBS finish. Stale counts every open deliverable in the filters, not only the top 10.
+const ageLv = days => (days === null || days > 28 ? 'r' : days >= 14 ? 'y' : '');
+const weekStart = (now = Date.now()) => { const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }; // local Monday 00:00
+const notThisWeek = (stamp, now = Date.now()) => !stamp || Date.parse(stamp) < weekStart(now);
+// Red and yellow counts per Overview box. items = ovItems(...), con = ovContractUpcoming(...). WBS deliverables: red = overdue or the same
+// person in two sign-off roles, yellow = due within 7 days or On hold (D has the four counts). A contract item is also yellow when its
+// contracted date is after a linked WBS finish. Stale counts every open deliverable in the filters not updated this week, not only the 16 shown.
 function ovAlerts(items, con, today, now = Date.now()) {
   const n = (list, f, l) => list.filter(x => f(x) === l).length;
-  const wbs = ovUpcoming(items, today), open = items.filter(x => x.n.status !== 'Complete'), cl = e => dueLv(e.date, today) || (e.flag ? 'y' : '');
-  return {
-    wbs: [n(wbs, e => dueLv(e.date, today), 'r'), n(wbs, e => dueLv(e.date, today), 'y')],
-    con: [n(con, cl, 'r'), n(con, cl, 'y')],
-    stale: [n(open, x => ageLv(daysSince(x.n.updated, now)), 'r'), n(open, x => ageLv(daysSince(x.n.updated, now)), 'y')],
-    scope: [items.filter(x => roleClash(x.n)).length, items.filter(x => x.n.status === 'On hold' || !x.n.status).length],
-  };
+  const wbs = ovUpcoming(items, today), cl = e => dueLv(e.date, today) || (e.flag ? 'y' : '');
+  const stale = items.filter(x => x.n.status !== 'Complete' && notThisWeek(x.n.updated, now)), lvS = x => ageLv(daysSince(x.n.updated, now));
+  const D = { overdue: n(wbs, e => dueLv(e.date, today), 'r'), clash: items.filter(x => roleClash(x.n)).length, soon: n(wbs, e => dueLv(e.date, today), 'y'), hold: items.filter(x => x.n.status === 'On hold').length };
+  return { wbs: [D.overdue + D.clash, D.soon + D.hold], D, con: [n(con, cl, 'r'), n(con, cl, 'y')], stale: [n(stale, lvS, 'r'), n(stale, lvS, 'y')] };
 }
 // ---- Resource pool (schema 7): people per system (systems[].people), organizations shared by all systems (S.orgs). ----
 // Person fields hold a person id: deliverable manager, preparer, reviewer, approver; WBS element CAM (node keys below); contract pm.
 // A value that is no person id (typed before the pool, or by cli.js) still shows as text.
 const PERSON_KEYS = ['manager', 'preparer', 'reviewer', 'approver', 'cam'], SIGN_KEYS = ['preparer', 'reviewer', 'approver'];
-const DEFAULT_ORGS = ['Engineering', 'Supply chain', 'Procurement', 'Construction'];
+const DEFAULT_ORGS = ['Project management', 'Engineering', 'Supply chain', 'Procurement', 'Construction', 'Commissioning', 'Operations'];
 const personName = (s, v) => (v ? (s?.people || []).find(p => p.id === v)?.name ?? v : '');
 // Preparer, reviewer and approver must be three different people (decided 2026-12-19: allowed, but flagged red)
 const roleClash = n => { const v = SIGN_KEYS.map(k => n[k]).filter(Boolean); return new Set(v).size < v.length; };
@@ -431,6 +432,15 @@ function namesToPeople(S, mkId) {
     const fixAll = (nodes, contracts) => { for (const n of nodes) PERSON_KEYS.forEach(k => fix(n, k)); for (const c of contracts || []) fix(c, 'pm'); };
     fixAll(s.nodes, s.contracts);
     for (const b of s.baselines || []) fixAll(b.nodes, b.contracts);
+  }
+  return S;
+}
+// Schema-7 defaults (migration): every deliverable gets a status (Not started when none) and an update stamp (now when none), so
+// nothing is 'never updated'. Baseline copies get the same status default, so the migration adds no pending changes.
+function deliverableDefaults(S, now) {
+  for (const s of S.systems) {
+    for (const n of s.nodes) if (n.t === 'd') { n.status ||= 'Not started'; n.updated ||= now; }
+    for (const b of s.baselines || []) for (const n of b.nodes) if (n.t === 'd') n.status ||= 'Not started';
   }
   return S;
 }
@@ -480,4 +490,4 @@ function handoffRows(S, f = {}) {
 }
 // Handoffs whose deliverables are all Complete and that are still open and not yet asked about: the page asks to complete or keep open
 const handoffsToAsk = s => { const byId = Object.fromEntries(s.nodes.map(n => [n.id, n])); return (s.handoffs || []).filter(h => h.status !== 'Complete' && !h.keptOpen && linksDone(h, byId)); };
-if (typeof module !== 'undefined') module.exports = { info, dfs, collapseIds, ok, why, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges, FILE_SCHEMA, readFile, writeFile, exportText, countsOf, lastChangeAt, extraChanges, extrasOf, pruneLinks, FREQS, CONTRACT_STATUSES, nextReport, contractAfterWbs, ovContractUpcoming, localDay, addDays, isOverdue, STATUS_BUCKETS, ovItems, ovCounts, ovStale, ovUpcoming, dueLv, daysSince, ageLv, ovAlerts, PERSON_KEYS, SIGN_KEYS, DEFAULT_ORGS, personName, roleClash, personItems, reassign, namesToPeople, checkPeople, handoffPlanned, linksDone, handoffLv, handoffRows, handoffsToAsk };
+if (typeof module !== 'undefined') module.exports = { info, dfs, collapseIds, ok, why, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges, FILE_SCHEMA, readFile, writeFile, exportText, countsOf, lastChangeAt, extraChanges, extrasOf, pruneLinks, FREQS, CONTRACT_STATUSES, nextReport, contractAfterWbs, ovContractUpcoming, localDay, addDays, isOverdue, STATUS_BUCKETS, statusOf, weekStart, notThisWeek, deliverableDefaults, ovItems, ovCounts, ovStale, ovUpcoming, dueLv, daysSince, ageLv, ovAlerts, PERSON_KEYS, SIGN_KEYS, DEFAULT_ORGS, personName, roleClash, personItems, reassign, namesToPeople, checkPeople, handoffPlanned, linksDone, handoffLv, handoffRows, handoffsToAsk };

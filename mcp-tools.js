@@ -131,7 +131,7 @@ const tools = [
       return write(ctx, S => {
         const s = sysOf(S, text(args.system, 'system'));
         if (parent !== '' && !s.nodes.some(n => n.id === parent)) fail(`No node ${parent} in "${s.name}" (use '' for the root).`);
-        const n = { id: newId(S), p: parent, t, name };
+        const n = { id: newId(S), p: parent, t, name, ...(t === 'd' ? { status: 'Not started' } : {}) }; // every deliverable has a status
         if (args.note) n.note = args.note;
         if (args.ms) n.ms = args.ms;
         const why = L.why(s.nodes, n, parent);

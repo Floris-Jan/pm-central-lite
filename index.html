@@ -90,6 +90,16 @@ td input,td select{width:100%}
 .odc input{color:#b42318;font-weight:600}
 .bd.af{background:#fff4d6;color:#8a6100}
 .ct table{width:auto;min-width:640px;margin-bottom:8px}
+.ctl{width:100%!important;border:1px solid #d5d8e0;border-radius:6px;border-collapse:separate;border-spacing:0;overflow:hidden;background:#fff}
+.ctl th{background:#1f2a44;color:#fff;font-weight:600;font-size:12px;padding:6px 8px}
+.ctl .flt td{background:#eef1f6;padding:4px 6px;border-bottom:1px solid #d5d8e0}
+.ctl .flt input,.ctl .flt select{width:100%;font-size:12px;padding:2px 4px;border:1px solid #c5c9d3;border-radius:3px}
+.ctl tbody tr{cursor:pointer}.ctl tbody tr:nth-child(even) td{background:#fafbfd}.ctl tbody tr:hover td{background:#eef4ff}
+.ctl tbody tr.sel td{background:#dbe7ff}
+.ctl td.odt{background:#fdecea!important;color:#b42318;font-weight:600}
+.pill{font-size:11px;font-weight:600;padding:1px 8px;border-radius:10px;white-space:nowrap}
+.pill.ac{background:#e8ecf8;color:#2f4a8a}.pill.oh{background:#fff7d1;color:#6b5300}.pill.cl{background:#eceef3;color:#667}
+.ctd{margin-top:10px;border:1px solid #d5d8e0;border-top:4px solid #1f2a44;border-radius:6px;padding:4px 12px 10px;background:#fff}
 .ct tr.sel td{background:#dbe7ff}
 .ct .cgrid{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:6px 12px;max-width:980px}
 .ct .cgrid label{display:flex;flex-direction:column;font-size:12px;color:#556}
@@ -98,14 +108,14 @@ td input,td select{width:100%}
 /* Overview: summary bar, four boxes split by navy bars, a full-width strip; fills the pane. Red = act, yellow = watch, green = fine. */
 .ovw{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:8px}
 .ovw .tb{border:0;padding:0}
-.osum{flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1px solid #d5d8e0;border-radius:6px}
+.osum{flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid #d5d8e0;border-radius:6px}
 .osum>div{padding:6px 10px;border-left:1px solid #d5d8e0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;align-items:center}
 .osum>div:first-child{border-left:0}
 .osum .t{grid-column:1/3;font-size:12px;color:#667}
 .osum .tot{font-size:26px;font-weight:700;line-height:1;grid-row:2/4;font-variant-numeric:tabular-nums;color:#889}
 .osum .l{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#889}
 .osum .l.r,.osum .R .tot{color:#b42318;font-weight:600}.osum .l.y,.osum .Y .tot{color:#6b5300;font-weight:600}.osum .l.g,.osum .G .tot{color:#177a37;font-weight:600}
-.oq{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 4px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 4px minmax(0,1fr) 4px minmax(0,.8fr);gap:8px}
+.oq{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 4px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 4px minmax(0,1fr);gap:8px}
 .obar{border-radius:2px;background:#1f2a44}
 .osec{display:flex;flex-direction:column;min-height:0}
 .osec h4{flex:none;margin:0 0 6px;padding:6px 10px;border-radius:5px;font-size:14px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;background:#eef1f6}
@@ -308,7 +318,7 @@ const NO = 'Not allowed: WBS is max 6 levels (use a deliverable for L7), and del
 
 function add(p, parent, t, after, keep) {
   const s = sysOf(p), I = info(s.nodes), n = { id: uid(), p: parent, t, name: t === 'w' ? 'New element' : 'New deliverable' };
-  if (t === 'd') n.note = '';
+  if (t === 'd') { n.note = ''; n.status = 'Not started'; } // every deliverable has a status; stampChanged marks it updated on creation
   if (!ok([...s.nodes, n], n, parent)) return alert(NO);
   s.nodes.splice(after ? s.nodes.findIndex(x => x.id === after) + 1 : s.nodes.length, 0, n);
   if (parent) delete p.collapsed[parent];
@@ -523,7 +533,7 @@ function exportCsv(p, s) {
   return io.exportCsv(`${s.name} deliverables.csv`, toCsv(rows));
 }
 // A deliverable listed on the Deliverables tab (sheet, cards and CSV): Show filter, status filter and search
-const listed = (p, n, I) => showN(p, n) && (!p.dst || (n.status || "Not set") === p.dst) && matchQ(p.dq, n, I, sysOf(p));
+const listed = (p, n, I) => showN(p, n) && (!p.dst || statusOf(n) === p.dst) && matchQ(p.dq, n, I, sysOf(p));
 // Search box on the Deliverables tab: matches the code, name, any card field, and the milestone name (case-insensitive)
 function matchQ(q, n, I, s) {
   if (!q) return true;
@@ -542,7 +552,7 @@ function sheetHTML(I, W, ds, p, s) {
   const colw = i => (p.colw && p.colw[i]) || SHEET_W[i];
   const parents = sel => `<option value="">(system root)</option>` + W.map(w => `<option value="${w.id}" ${w.id === sel ? "selected" : ""}>${I.code[w.id]} ${esc(w.name)}</option>`).join("");
   const msOpts = sel => `<option value="">(none)</option>` + S.milestones.map(m => `<option value="${m.id}" ${m.id === sel ? "selected" : ""}>${esc(m.name)}</option>`).join("");
-  const stOpts = sel => `<option value="">(not set)</option>` + DELIV_STATUSES.map(x => `<option ${x === sel ? "selected" : ""}>${x}</option>`).join("");
+  const stOpts = sel => DELIV_STATUSES.map(x => `<option ${x === (sel || "Not started") ? "selected" : ""}>${x}</option>`).join("");
   const ctx = { I, parents, msOpts, stOpts, s };
   const head = `<tr><th class="rn"></th>${COLUMNS.map((c, i) => `<th><span class="ci">${String.fromCharCode(65 + i)}</span>${c.label}<span class="grip" data-grip="${i + 1}" title="Drag to resize"></span></th>`).join("")}<th></th></tr>`;
   const colgroup = `<colgroup>${SHEET_W.map((_, i) => `<col style="width:${colw(i)}px">`).join("")}</colgroup>`;
@@ -610,7 +620,7 @@ function msHTML() {
 // (scope | WBS deliverables / budget | contracts) and a full-width "not updated" strip. Every row opens its card in place.
 // Filters are per pane: p.ovMs, p.ovSys, p.ovL2, p.ovBy (scope view).
 const ovSel = (key, val, opts) => `<select data-ov="${key}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === val ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
-const ST_GREY = { 'Not started': '#c9ced6', 'In progress': '#9aa1ad', Complete: '#5b6270' }, GAP = s => s === 'On hold' || s === 'Not set';
+const ST_GREY = { 'Not started': '#c9ced6', 'In progress': '#9aa1ad', Complete: '#5b6270' }, GAP = s => s === 'On hold';
 const dueTxt = (date, today) => { const d = Math.round((Date.parse(date) - Date.parse(today)) / 864e5); return d < 0 ? `${-d} d overdue` : d === 0 ? 'today' : `in ${d} d`; };
 function ovHTML(p) {
   const today = localDay(), now = Date.now(), sysPick = S.systems.find(x => x.id === p.ovSys), by = p.ovBy || 'count';
@@ -622,49 +632,47 @@ function ovHTML(p) {
     <label>System ${ovSel('ovSys', f.sys, [['', 'All systems'], ...S.systems.map(x => [x.id, x.name])])}</label>
     <label title="${sysPick ? '' : 'Pick a system first'}">Level 2 <select data-ov="ovL2" ${sysPick ? '' : 'disabled'}><option value="">All</option>${L2.map(n => `<option value="${n.id}" ${n.id === f.l2 ? 'selected' : ''}>${I.code[n.id]} ${esc(n.name)}</option>`).join('')}</select></label>
     <span class="lv">Click any row to edit it</span></div>`;
+  const D = A.D, and = (...parts) => parts.filter(x => x[0]).map(x => `${x[0]} ${x[1]}`).join(', ');
   // per area: [red, yellow, red label, yellow label, all-clear label]
   const C = {
-    wbs: [...A.wbs, 'overdue', 'due within 7 days', 'nothing overdue'],
+    wbs: [...A.wbs, and([D.overdue, 'overdue'], [D.clash, 'sign-off clash']), and([D.soon, 'due within 7 days'], [D.hold, 'on hold']), 'nothing overdue'],
     con: [...A.con, 'overdue', 'due soon or after WBS finish', 'all on track'],
-    stale: [...A.stale, 'not updated in 2+ weeks', 'not updated in 1-2 weeks', 'all updated this week'],
-    scope: [...A.scope, 'same person in two sign-off roles', 'on hold or no status', 'all have a status'],
     ifc: [hand.filter(r => r.lv === 'r').length, hand.filter(r => r.lv === 'y').length, 'planned after need', 'tight or kept open', 'all on track'],
+    stale: [...A.stale, 'over 4 weeks', '2-4 weeks', 'all updated recently'],
   };
   const lv = k => (C[k][0] ? 'r' : C[k][1] ? 'y' : 'g');
-  const cnt = k => [C[k][0] && `${C[k][0]} ${C[k][2]}`, C[k][1] && `${C[k][1]} ${C[k][3]}`].filter(Boolean).join(' · ') || C[k][4];
+  const cnt = k => [C[k][0] && (C[k][2].match(/^\d/) ? C[k][2] : `${C[k][0]} ${C[k][2]}`), C[k][1] && (C[k][3].match(/^\d/) ? C[k][3] : `${C[k][1]} ${C[k][3]}`)].filter(Boolean).join(' · ') || C[k][4];
   const col = (k, title) => {
-    const [r, y, rl, yl, ok] = C[k], t = r + y;
+    const [r, y, rl, yl, ok] = C[k], t = r + y, lab = (n, l) => (/^\d/.test(l) ? l : `${n} ${l}`);
     return `<div class="${lv(k).toUpperCase()}"><span class="t">${title}</span><span class="tot">${t || '✓'}</span>
-      <span class="l ${r ? 'r' : ''}">${rl ? `${r} ${rl}` : ''}</span><span class="l ${y ? 'y' : t ? '' : 'g'}">${y || t ? `${y} ${yl}` : ok}</span></div>`;
+      <span class="l ${r ? 'r' : ''}">${r ? lab(r, rl) : t ? '0 red' : ''}</span><span class="l ${y ? 'y' : t ? '' : 'g'}">${y ? lab(y, yl) : t ? '0 yellow' : ok}</span></div>`;
   };
-  const sum = `<div class="osum">${col('wbs', 'WBS deliverables')}${col('con', 'Contracts')}${col('stale', 'Not updated')}${col('scope', 'Scope')}
-${col('ifc', 'Interfaces')}</div>`;
+  const sum = `<div class="osum">${col('wbs', 'WBS deliverables')}${col('con', 'Contracts')}${col('ifc', 'Interfaces')}${col('stale', 'Not updated')}</div>`;
   const none = t => `<div class="orows"><div class="orow" style="cursor:default"><span></span><span class="n k">${t}</span><span></span></div></div>`;
   const nodeRow = (x, cls, right, extra = '') => `<div class="orow ${cls}" data-act="ovcard" data-kind="node" data-sys="${x.s.id}" data-id="${x.n.id}" title="Click to edit"><span class="c">${esc(x.code)}</span><span class="n">${esc(x.n.name)} <span class="k">· ${esc(x.s.name)}${x.n.manager ? ' · ' + esc(personName(x.s, x.n.manager)) : ''}${extra}</span></span><span class="d">${right}</span></div>`;
-  // scope: one stacked bar (deliverable counts) or one row per Level 2 element / system
+  // status: one stacked bar (all deliverables) or one row per Level 2 element / system; On hold is the only yellow status
   const stack = r => `<div class="ostack" role="img" aria-label="${STATUS_BUCKETS.map(b => `${b} ${r.counts[b]}`).join(', ')}">${STATUS_BUCKETS.map(b => r.counts[b] ? `<i style="width:${(100 * r.counts[b]) / r.total}%;background:${GAP(b) ? '#f0d36a' : ST_GREY[b]}"></i>` : '').join('')}</div>`;
   const rows = ovCounts(items, by), all = rows[0];
-  const views = `<span class="lv">${[['count', 'Counts'], ['l2', 'By Level 2'], ['sys', 'By system']].map(([v, l]) => `<a data-act="ovby" data-v="${v}" style="cursor:pointer;${by === v ? 'font-weight:600;color:#1f2430' : 'color:#2f6df6'}">${l}</a>`).join(' · ')}</span>`;
-  const scope = by === 'count'
+  const views = `${[['count', 'All'], ['l2', 'By Level 2'], ['sys', 'By system']].map(([v, l]) => `<a data-act="ovby" data-v="${v}" style="cursor:pointer;${by === v ? 'font-weight:600;color:#1f2430' : 'color:#2f6df6'}">${l}</a>`).join(' · ')}`;
+  const status = by === 'count'
     ? `${all.total ? stack(all) : ''}<div class="oleg">${STATUS_BUCKETS.map(b => `<span class="${GAP(b) && all.counts[b] ? 'y' : ''}">${b} <b>${all.counts[b]} · ${all.total ? Math.round((100 * all.counts[b]) / all.total) : 0}%</b></span>`).join('')}</div>`
-    : `<table class="otab">${rows.map(r => `<tr><td>${esc(r.label)}</td><td style="width:40%">${stack(r)}</td><td class="${r.counts['On hold'] + r.counts['Not set'] ? 'y' : ''}">${r.counts['On hold'] + r.counts['Not set']} gaps</td><td><b>${r.total}</b></td></tr>`).join('')}</table>`;
-  const wbs = ovUpcoming(items, today), stale = ovStale(items, now);
+    : `<table class="otab">${rows.map(r => `<tr><td>${esc(r.label)}</td><td style="width:40%">${stack(r)}</td><td class="${r.counts['On hold'] ? 'y' : ''}">${r.counts['On hold']} on hold</td><td><b>${r.total}</b></td></tr>`).join('')}</table>`;
+  const due = ovUpcoming(items, today), stale = ovStale(items, now), clash = items.filter(x => roleClash(x.n));
+  const sub = t => `<div class="lv" style="margin:8px 2px 3px">${t}</div>`;
   const B = {
-    scope: ['Scope by status', `${items.length} deliverables · ${views}`, scope + (A.scope[0] ? `<div class="orows" style="margin-top:6px">${items.filter(x => roleClash(x.n)).map(x => nodeRow(x, 'r', 'same person in two roles')).join('')}</div>` : '')],
-    wbs: ['WBS deliverables', 'overdue and next 30 days', wbs.length ? `<div class="orows">${wbs.map(e => nodeRow(e.item, dueLv(e.date, today), dueTxt(e.date, today), ` · ${esc(e.item.n.status || 'Not set')}`)).join('')}</div>` : none('Nothing due in the next 30 days, and nothing overdue.')],
+    wbs: ['WBS deliverables', `${items.length} in the filters · ${views}`, status
+      + (clash.length ? sub('Same person in two of preparer, reviewer, approver') + `<div class="orows">${clash.map(x => nodeRow(x, 'r', 'sign-off clash')).join('')}</div>` : '')
+      + sub('Overdue and due in the next 30 days') + (due.length ? `<div class="orows">${due.map(e => nodeRow(e.item, dueLv(e.date, today), dueTxt(e.date, today), ` · ${esc(statusOf(e.item.n))}`)).join('')}</div>` : none('Nothing due in the next 30 days, and nothing overdue.'))],
     con: ['Contracts', 'deliverables and reports, next 30 days', con.length ? `<div class="orows">${con.map(e => `<div class="orow ${dueLv(e.date, today) || (e.flag ? 'y' : '')}" data-act="ovcard" data-kind="${e.type === 'report' ? 'creport' : 'citem'}" data-sys="${e.sys.id}" data-cid="${e.cid}" data-iid="${e.iid || ''}" title="Click to edit"><span class="c">${e.type === 'report' ? 'Report' : 'Deliverable'}</span><span class="n">${esc(e.label)} <span class="k">· ${esc(e.sys.name)} · ${esc(e.detail || '')}</span></span><span class="d">${dueTxt(e.date, today)}</span></div>`).join('')}</div>` : none('No contract deliverable or report due in the next 30 days.')],
     ifc: ['Interfaces', 'late, tight or kept open · system filter only', hand.length ? `<div class="orows">${hand.map(r => hRow(r, true)).join('')}</div>` : none('No interface is late, tight or kept open.')],
-    stale: ['Not updated recently', `open deliverables not updated in the past week, oldest first${C.stale[0] + C.stale[1] > 16 ? ` (16 of ${C.stale[0] + C.stale[1]} shown)` : ''}`, stale.length ? `<div class="orows cols">${stale.map(x => { const d = daysSince(x.n.updated, now); return nodeRow(x, ageLv(d), d === null ? 'never updated' : `${d} d`); }).join('')}</div>` : none('Every open deliverable was updated in the past week.')],
+    stale: ['Not updated recently', `not updated this week (Mon-Sun), oldest first${stale.length === 16 ? ' · 16 shown' : ''}`, stale.length ? `<div class="orows">${stale.map(x => { const d = daysSince(x.n.updated, now); return nodeRow(x, ageLv(d), d === null ? 'never updated' : `${d} d`); }).join('')}</div>` : none('Every open deliverable was updated this week.')],
   };
   const sec = (k, place) => `<div class="osec ${lv(k)}" style="${place}"><h4>${B[k][0]} <small>${B[k][1]}</small><span class="cnt">${cnt(k)}</span></h4><div class="ob">${B[k][2]}</div></div>`;
   const nav = (c, r) => `<div class="obar" style="grid-column:${c};grid-row:${r}"></div>`;
   return `<div class="ovw">${bar}${sum}<div class="oq">
-    ${sec('scope', 'grid-column:1;grid-row:1')}${nav(2, 1)}${sec('wbs', 'grid-column:3;grid-row:1')}
+    ${sec('wbs', 'grid-column:1;grid-row:1')}${nav(2, 1)}${sec('con', 'grid-column:3;grid-row:1')}
     ${nav(1, 2)}${nav(2, 2)}${nav(3, 2)}
-    ${sec('ifc', 'grid-column:1;grid-row:3')}
-    ${nav(2, 3)}${sec('con', 'grid-column:3;grid-row:3')}
-    ${nav(1, 4)}${nav(2, 4)}${nav(3, 4)}
-    ${sec('stale', 'grid-column:1/4;grid-row:5')}</div></div>`;
+    ${sec('ifc', 'grid-column:1;grid-row:3')}${nav(2, 3)}${sec('stale', 'grid-column:3;grid-row:3')}</div></div>`;
 }
 // Card for a contract deliverable or a contract report, opened from the Overview (the deliverable card is openCard)
 function openCtCard(kind, s, c, it) {
@@ -706,11 +714,26 @@ function ctHTML(p, s) {
   const I = info(s.nodes), byId = Object.fromEntries(s.nodes.map(n => [n.id, n])), today = localDay(), L = s.contracts || [];
   const c = ctOf(s, p.csel), lab = id => (byId[id] ? `${I.code[id]} ${byId[id].name}` : '(deleted)');
   const due = x => { const d = nextReport(x); return d ? `${d}${d < today ? ' <span class="bd od">overdue</span>' : ''}` : '—'; };
-  const list = L.length ? `<table><tr><th>Number</th><th>Name</th><th>Vendor</th><th>PM</th><th>Status</th><th>Reporting</th><th>Next report due</th><th>Deliverables</th></tr>${L.map(x => `<tr class="${x.id === p.csel ? 'sel' : ''}" data-act="csel" data-id="${x.id}" style="cursor:pointer"><td>${esc(x.number || '')}</td><td>${esc(x.name || '(unnamed)')}</td><td>${esc(x.vendor || '')}</td><td>${esc(personName(s, x.pm))}</td><td>${esc(x.status || '')}</td><td>${esc(x.freq || '')}</td><td>${due(x)}</td><td>${(x.items || []).length}</td></tr>`).join('')}</table>` : '<p class="empty">No contracts in this system yet.</p>';
+  // option A (2026-12-19): one filter per column; p.ctf holds them. Next report due: overdue / due in 30 days / later / none.
+  const F = p.ctf || {}, has = (v, q) => !q || String(v || '').toLowerCase().includes(q.toLowerCase());
+  const dueCat = x => { const d = x.status === 'Closed' ? '' : nextReport(x); return !d ? 'none' : d < today ? 'overdue' : d <= addDays(today, 30) ? 'soon' : 'later'; };
+  const nCat = x => { const k = (x.items || []).length; return k === 0 ? '0' : k <= 2 ? '1-2' : '3+'; };
+  const flags = x => (x.items || []).filter(it => !it.done && (contractAfterWbs(it, byId).length || (it.due && it.due < today))).length;
+  const shown = L.filter(x => has(x.number, F.num) && has(x.name, F.name) && has(x.vendor, F.vendor) && has(personName(s, x.pm), F.pm) && (!F.status || (x.status || '') === F.status) && (!F.freq || (x.freq || '') === F.freq) && (!F.due || dueCat(x) === F.due) && (!F.n || nCat(x) === F.n));
+  const fin = k => `<input data-ctf="${k}" value="${esc(F[k])}" placeholder="filter">`, fsel = (k, opts) => `<select data-ctf="${k}"><option value="">all</option>${opts.map(([v, l]) => `<option value="${v}" ${F[k] === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  const PILL = { Active: 'ac', 'On hold': 'oh', Closed: 'cl' };
+  const list = L.length ? `<table class="ctl"><thead><tr><th>Number</th><th>Name</th><th>Vendor</th><th>PM</th><th>Status</th><th>Reporting</th><th>Next report due</th><th>Deliverables</th></tr>
+    <tr class="flt"><td>${fin('num')}</td><td>${fin('name')}</td><td>${fin('vendor')}</td><td>${fin('pm')}</td><td>${fsel('status', CONTRACT_STATUSES.map(v => [v, v]))}</td><td>${fsel('freq', FREQS.map(v => [v, v]))}</td>
+    <td>${fsel('due', [['overdue', 'Overdue'], ['soon', 'Due in 30 days'], ['later', 'Later'], ['none', 'None']])}</td><td>${fsel('n', [['0', '0'], ['1-2', '1-2'], ['3+', '3+']])}</td></tr></thead>
+    <tbody>${shown.map(x => { const d = x.status === 'Closed' ? '' : nextReport(x), late = d && d < today, fl = flags(x);
+      return `<tr class="${x.id === p.csel ? 'sel' : ''}" data-act="csel" data-id="${x.id}" title="Click to show or hide the details"><td>${esc(x.number || '')}</td><td><b>${esc(x.name || '(unnamed)')}</b></td><td>${esc(x.vendor || '')}</td><td>${esc(personName(s, x.pm))}</td>
+      <td>${x.status ? `<span class="pill ${PILL[x.status] || ''}">${esc(x.status)}</span>` : ''}</td><td>${esc(x.freq || '')}</td><td class="${late ? 'odt' : ''}">${d ? `${d}${late ? ` · ${Math.round((Date.parse(today) - Date.parse(d)) / 864e5)} d overdue` : ''}` : '—'}</td>
+      <td>${(x.items || []).length}${fl ? ` <span class="pill oh" title="Contract deliverables overdue or after their WBS finish">${fl} flagged</span>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="8" class="lv">No contract matches the filters.</td></tr>'}</tbody></table>`
+    : '<p class="empty">No contracts in this system yet.</p>';
   const opt = (vals, cur) => `<option value="">(not set)</option>` + vals.map(v => `<option ${v === cur ? 'selected' : ''}>${v}</option>`).join('');
   const chip = (id, act, extra = '') => `<span class="bd wb chip">${esc(lab(id))} <i data-act="${act}" data-v="${id}"${extra} title="Remove link">✕</i></span>`;
   const W = dfs(I).filter(n => n.t === 'w'), D = dfs(I).filter(n => n.t === 'd');
-  const detail = !c ? '<p class="empty">Select a contract to see and edit it.</p>' : `<h3>${esc(c.number || '')} ${esc(c.name || '(unnamed)')} <button data-act="delct" data-id="${c.id}">Delete contract</button></h3>
+  const detail = !c ? '' : `<div class="ctd"><h3>${esc(c.number || '')} ${esc(c.name || '(unnamed)')} <button data-act="csel" data-id="${c.id}">Close</button> <button data-act="delct" data-id="${c.id}">Delete contract</button></h3>
     <div class="cgrid">${CT_FIELDS.map(([k, l, t]) => `<label>${l}${k === 'pm' ? pin(s, `data-cf="pm" data-person data-cid="${c.id}"`, c.pm) : `<input ${t ? `type="${t}"` : ''} data-cf="${k}" data-cid="${c.id}" value="${esc(c[k])}">`}</label>`).join('')}
       <label>Status<select data-cf="status" data-cid="${c.id}">${opt(CONTRACT_STATUSES, c.status)}</select></label>
       <label>Reporting frequency<select data-cf="freq" data-cid="${c.id}">${opt(FREQS, c.freq)}</select></label>
@@ -724,8 +747,8 @@ function ctHTML(p, s) {
       <td>${(it.links || []).map(id => chip(id, 'clinkrm', ` data-iid="${it.id}"`)).join('')}<select data-clink="${it.id}"><option value="">+ link…</option>${D.filter(n => !(it.links || []).includes(n.id)).map(n => `<option value="${n.id}">${I.code[n.id]} ${esc(n.name)}</option>`).join('')}</select></td>
       <td>${after.length ? `<span class="bd af" title="The contracted date is after the planned finish of: ${esc(after.map(n => `${I.code[n.id]} ${n.name} (${n.plannedFinish})`).join(', '))}">after WBS finish</span>` : ''}${it.due && !it.done && it.due < today ? ' <span class="bd od">overdue</span>' : ''}</td>
       <td><button data-act="delci" data-id="${it.id}">✕</button></td></tr>`; }).join('')}
-    <tr><td><input class="newci" placeholder="New contract deliverable"></td><td><input type="date" class="newcidue"></td><td></td><td></td><td></td><td><button data-act="addci" data-id="${c.id}">Add</button></td></tr></table>`;
-  return `${pdl(s)}<div class="pb ct"><h3>Contracts in ${esc(s.name)} <button data-act="addct">+ Contract</button></h3>${list}${detail}</div>`;
+    <tr><td><input class="newci" placeholder="New contract deliverable"></td><td><input type="date" class="newcidue"></td><td></td><td></td><td></td><td><button data-act="addci" data-id="${c.id}">Add</button></td></tr></table></div>`;
+  return `${pdl(s)}<div class="pb ct"><h3>Contracts in ${esc(s.name)} <span class="lv">${shown.length} of ${L.length}</span> <button data-act="addct">+ Contract</button>${Object.values(F).some(Boolean) ? ' <button data-act="ctfclear">Clear filters</button>' : ''}</h3>${list}${detail}</div>`;
 }
 
 // ---- Interfaces tab: one card per organization (option D, 2026-12-19). Owes = handoffs it gives, Needs = handoffs it receives; Both shows
@@ -858,7 +881,7 @@ function openCard(p, n, s = sysOf(p)) {
   $("#cardbody").innerHTML = n.t === "w"
     ? head + `<div class="cgrid">${name}<label>Control Account Manager (CAM)${pin(s, 'id="c_cam"', n.cam)}</label></div>` + notes + pdl(s)
     : head + (roleClash(n) ? '<p class="clash">Preparer, reviewer and approver should be three different people.</p>' : "") + pdl(s) + `<div class="cgrid">${name}${CARD_TEXT.map(([k, l]) => `<label>${l}${pin(s, `id="c_${k}"`, n[k])}</label>`).join("")}${CARD_DATES.map(([k, l]) => `<label>${l}<input type="date" id="c_${k}" value="${esc(n[k])}"></label>`).join("")}
-      <label>Status<select id="c_status"><option value="">(not set)</option>${DELIV_STATUSES.map(x => `<option ${n.status === x ? "selected" : ""}>${x}</option>`).join("")}</select></label></div>
+      <label>Status<select id="c_status">${DELIV_STATUSES.map(x => `<option ${statusOf(n) === x ? "selected" : ""}>${x}</option>`).join("")}</select></label></div>
       <label>Milestone<select id="cms"><option value="">(none)</option>${S.milestones.map(m => `<option value="${m.id}" ${n.ms === m.id ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></label>` + notes + (n.t === "d" ? `<p class="lv" style="margin:6px 0 0">Last updated: ${esc(fmtStamp(n.updated))}</p>` : "");
   card.dataset.kind = 'node'; card.dataset.sys = s.id; card.dataset.node = n.id;
   card.returnValue = ''; // a save from an earlier open must not make this Esc save too (#25)
@@ -914,11 +937,12 @@ async function run(act, a) {
     case 'addd2': {
       const nm = pe.querySelector('.newname').value.trim();
       if (!nm) return;
-      s.nodes.push({ id: uid(), p: pe.querySelector('.newp').value, t: 'd', name: nm, note: '' }); break;
+      s.nodes.push({ id: uid(), p: pe.querySelector('.newp').value, t: 'd', name: nm, note: '', status: 'Not started' }); break;
     }
     case 'dview': p.dview = a.dataset.v; break;
     case 'ovby': p.ovBy = a.dataset.v; break;
-    case 'csel': p.csel = id; break;
+    case 'csel': p.csel = p.csel === id ? null : id; break; // click again (or Close) hides the details
+    case 'ctfclear': p.ctf = {}; break;
     case 'ifmode': p.ifMode = a.dataset.v; break;
     case 'hadd': return openHandCard(s, null);
     case 'hcard': { const x = S.systems.find(q => q.id === a.dataset.sys), h = x && (x.handoffs || []).find(q => q.id === id); return h && openHandCard(x, h); }
@@ -1068,6 +1092,7 @@ document.addEventListener('change', e => {
     }
     return commit();
   }
+  if (t.dataset.ctf) { p.ctf = { ...(p.ctf || {}), [t.dataset.ctf]: t.value.trim() }; return commit(); } // Contracts list filters (view only)
   if (t.dataset.ov) { p[t.dataset.ov] = t.value; if (t.dataset.ov === 'ovSys') p.ovL2 = ''; return commit(); } // Overview filters, and the Deliverables status filter
   if (t.dataset.person !== undefined && t.dataset.k) { // spreadsheet person cell: name -> person id (may ask to add the person)
     const s = sysOf(p), n = s.nodes.find(x => x.id === t.dataset.id), k = t.dataset.k;

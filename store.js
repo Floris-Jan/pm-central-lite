@@ -12,7 +12,7 @@
 // Change log (schema 6): one row per change. rev 0 = the pending changes of a system (since its last baseline);
 // rev n = the changes that baseline n approved. Each entry: at, item (node id), code, name, kind, field, old, new.
 const { DatabaseSync } = require('node:sqlite'), { createHash } = require('node:crypto'), path = require('path'), os = require('os'), fs = require('fs');
-const { validate, changesOf, pendingOf, stampChanged, namesToPeople } = require('./logic.js'), backup = require('./backup.js');
+const { validate, changesOf, pendingOf, stampChanged, namesToPeople, deliverableDefaults } = require('./logic.js'), backup = require('./backup.js');
 // The data folder for a db name: 'pm-central-lite' (live) or 'pm-central-lite-dev' (dev). Used by cli.js and mcp-tools.js. main.js uses Electron's appData.
 const dataFolder = name => path.join({ darwin: path.join(os.homedir(), 'Library/Application Support'), win32: process.env.APPDATA }[process.platform] || path.join(os.homedir(), '.config'), name);
 // The real location of a file: its folder and the file itself with links followed (missing parts stay as written).
@@ -90,11 +90,13 @@ function migrateV6(db, setSchema = true) {
     db.exec('commit');
   } catch (e) { db.exec('rollback'); throw e; }
 }
-// Typed person names become people (logic.namesToPeople); the pending log is then worked out again, as person fields now hold ids.
+// Typed person names become people (logic.namesToPeople), deliverables get their defaults (logic.deliverableDefaults); the pending log is
+// then worked out again, as person fields now hold ids.
 const mkId = () => Math.random().toString(36).slice(2, 9).padEnd(7, '0');
 function toPeople(S) {
   const now = new Date().toISOString();
   namesToPeople(S, mkId);
+  deliverableDefaults(S, now); // status Not started and an update stamp where none
   for (const s of S.systems) s.changes = pendingOf(s, now);
 }
 // Schema 5 -> 6: adds the change log. Each baseline gets the changes it approved (against the baseline before it;
