@@ -30,12 +30,14 @@
 3. [x] Overview tab (built on feature/overview-tab, not shipped): status summary by milestone/system/Level 2, top 10 not updated, upcoming 30 days (DEV_PLAN_2026-12-19 step 3)
 7. [x] Resource pool / org chart (built on feature/resource-pool, not shipped): Resources tab, type-ahead person fields, reassign, sign-off role clash flag; typed names become people in the schema-7 migration
 8. [x] Interface dates (built on feature/interface-dates, not shipped): Interfaces tab, one card per organization with Owes / Needs / Both; Interfaces box on the Overview in place of Budget
-5. [ ] Critical Path tab: one user-defined path per system from its deliverables; data model in schema 7; waiting for the option pick (mockups: https://claude.ai/artifact/T1ApquucBNyG5QgzpDhYXT)
+5. [ ] Critical Path tab, option C (feature/critical-path): durations in working days and predecessor links; the logic works out planned dates, float and the critical path; milestone target vs forecast; actual start/finish stamped from status (mockups: https://claude.ai/artifact/T1ApquucBNyG5QgzpDhYXT)
 2. [ ] MCP server so Claude calls app tools (add_element, move, snap_baseline, ...) and reads milestone criteria and the not-updated query. Tool layer and stdio server shipped in v0.9.0 (550b2fe, fix/open-items); milestone criteria not started
 4. [ ] Allow hiding columns in the deliverable table (an attempt on feature/hide-columns stopped before changing anything; not built)
 6. [ ] Performance: redraw only the changed row in the spreadsheet and tree
 10. [ ] Diagram zoom
 12. [ ] Add new projects at the top level, and log out and log into a different project
+13. [ ] Multiple reviewers per deliverable (reviewer becomes a list of person ids; each must still differ from preparer and approver)
+14. [ ] Project planning guide: walks through what a new system needs before its first baseline (details to be worked out with the user when built)
 
 ## Done
 20. [x] Export/import state as JSON from inside the app (feature/schema-version, v0.9.0)

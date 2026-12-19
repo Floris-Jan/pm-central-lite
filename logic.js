@@ -86,7 +86,7 @@ function recsOf(x) {
     out.push({ id, code: c.number || '', name: `Contract ${c.name || ''}`.trim(), f });
     for (const it of items || []) { const { id: iid, ...g } = it; out.push({ id: iid, code: c.number || '', name: `Contract deliverable ${it.name || ''}`.trim(), f: g }); }
   }
-  if (x.cp && ((x.cp.links || []).length || (x.cp.crit || []).length)) out.push({ id: 'cp', code: '', name: 'Critical path', f: x.cp });
+  if (x.cp && ((x.cp.links || []).length || (x.cp.crit || []).length || x.cp.start)) out.push({ id: 'cp', code: '', name: 'Critical path', f: x.cp });
   for (const h of x.handoffs || []) { const { id, ...f } = h; out.push({ id, code: '', name: `Interface ${h.name || ''}`.trim(), f }); }
   return out;
 }
@@ -106,7 +106,7 @@ function extraChanges(a, b) {
 const pendingOf = (sys, now = '') => { const last = sys.baselines.at(-1); return last ? keepAt([...changesOf(last.nodes, sys.nodes), ...extraChanges(last, sys)], sys.changes || [], now) : []; };
 
 // Schema-5 deliverable fields (#41). Blank or absent is fine; anything else must be a listed status or a real YYYY-MM-DD date.
-const DELIV_STATUSES = ['Not started', 'In progress', 'Complete', 'On hold'], DATE_KEYS = ['evmStart', 'evmFinish', 'plannedStart', 'plannedFinish'];
+const DELIV_STATUSES = ['Not started', 'In progress', 'Complete', 'On hold'], DATE_KEYS = ['evmStart', 'evmFinish', 'plannedStart', 'plannedFinish', 'actualStart', 'actualFinish'];
 const isDate = v => { if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false; const d = new Date(v + 'T00:00:00Z'); return !isNaN(d) && d.toISOString().slice(0, 10) === v; };
 const BASE_KEYS = new Set(['id', 'p', 't', 'name', 'note', 'ms']);
 
@@ -126,6 +126,7 @@ function checkNodes(label, nodes, msIds, bad, current) {
     if (n.t === 'd') {
       if (n.status && !DELIV_STATUSES.includes(n.status)) bad.push(`${label}: "${n.name}" has a bad status "${n.status}"`);
       for (const k of DATE_KEYS) if (n[k] && !(typeof n[k] === 'string' && isDate(n[k]))) bad.push(`${label}: "${n.name}" has a bad date in ${k} (${n[k]})`);
+      if (n.dur && !/^[1-9]\d*$/.test(n.dur)) bad.push(`${label}: "${n.name}" has a bad duration (${n.dur}): whole working days`);
     }
   }
   for (const n of nodes) {
@@ -193,6 +194,7 @@ function checkExtras(label, x, nodes, bad) {
     else {
       for (const l of cp.links || []) if (!Array.isArray(l) || l.length !== 2 || l.some(d => type.get(d) !== 'd')) bad.push(`${label}: critical path link ${JSON.stringify(l)} names a missing deliverable`);
       for (const c of cp.crit || []) if (typeof c !== 'string') bad.push(`${label}: critical path has an entry that is not text`);
+      if (cp.start && !(typeof cp.start === 'string' && isDate(cp.start))) bad.push(`${label}: critical path has a bad project start (${cp.start})`);
     }
   }
 }
@@ -217,6 +219,7 @@ function validate(S) {
   if (!S || !Array.isArray(S.systems)) return ['state needs a systems array'];
   if (!S.systems.length) return ['state needs at least one system'];
   const msIds = new Set(Array.isArray(S.milestones) ? S.milestones.map(m => m && m.id) : []);
+  for (const m of Array.isArray(S.milestones) ? S.milestones : []) if (m?.target && !(typeof m.target === 'string' && isDate(m.target))) bad.push(`milestone "${m.name}" has a bad target date (${m.target})`);
   for (const s of S.systems) {
     if (!s || typeof s !== 'object') { bad.push('a system is not an object'); continue; }
     if (!Array.isArray(s.nodes)) bad.push(`${s.name}: has no nodes list`);
@@ -490,4 +493,77 @@ function handoffRows(S, f = {}) {
 }
 // Handoffs whose deliverables are all Complete and that are still open and not yet asked about: the page asks to complete or keep open
 const handoffsToAsk = s => { const byId = Object.fromEntries(s.nodes.map(n => [n.id, n])); return (s.handoffs || []).filter(h => h.status !== 'Complete' && !h.keptOpen && linksDone(h, byId)); };
-if (typeof module !== 'undefined') module.exports = { info, dfs, collapseIds, ok, why, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges, FILE_SCHEMA, readFile, writeFile, exportText, countsOf, lastChangeAt, extraChanges, extrasOf, pruneLinks, FREQS, CONTRACT_STATUSES, nextReport, contractAfterWbs, ovContractUpcoming, localDay, addDays, isOverdue, STATUS_BUCKETS, statusOf, weekStart, notThisWeek, deliverableDefaults, ovItems, ovCounts, ovStale, ovUpcoming, dueLv, daysSince, ageLv, ovAlerts, PERSON_KEYS, SIGN_KEYS, DEFAULT_ORGS, personName, roleClash, personItems, reassign, namesToPeople, checkPeople, handoffPlanned, linksDone, handoffLv, handoffRows, handoffsToAsk };
+// ---- Critical path (schema 7): s.cp = {links: [[from, to]], start?: project start}. Each deliverable with a duration (node.dur, whole
+// working days, as text) starts the working day after its latest predecessor finishes (finish-to-start), or at the project start when it
+// has none. The latest finish is the project end; float = working days an item can slip without moving the end; float 0 = critical.
+// Fixed: a Complete item keeps its actual (else planned) dates; an In progress item starts at its actual start. An item with no duration
+// but a typed planned finish counts as fixed too. Working days are Mon-Fri. ponytail: no holiday calendar; add one when it matters.
+const isWork = d => { const w = new Date(d + 'T00:00:00Z').getUTCDay(); return w > 0 && w < 6; };
+const onWork = (d, step = 1) => { while (!isWork(d)) d = addDays(d, step); return d; }; // d, or the nearest working day ahead (step -1: back)
+const addWork = (d, n) => { const k = n < 0 ? -1 : 1; d = onWork(d, k); for (let i = 0; i < Math.abs(n); i++) d = onWork(addDays(d, k), k); return d; };
+const workBetween = (a, b) => { let n = 0; for (let d = a; d < b; d = addDays(d, 1)) if (isWork(addDays(d, 1))) n++; return n; }; // after a, up to b
+const durOf = n => (/^[1-9]\d*$/.test(n.dur || '') ? +n.dur : 0);
+function schedule(s) {
+  const D = new Map(s.nodes.filter(n => n.t === 'd').map(n => [n.id, n])), start = s.cp?.start;
+  const links = (s.cp?.links || []).filter(([f, t]) => D.has(f) && D.has(t)), pre = {}, suc = {};
+  for (const [f, t] of links) { (pre[t] ||= []).push(f); (suc[f] ||= []).push(t); }
+  const es = {}, ef = {}, held = {}, busy = new Set();
+  const F = id => {
+    if (id in ef) return ef[id];
+    if (busy.has(id)) return null; // a loop in the links: that link is ignored
+    busy.add(id);
+    const n = D.get(id), dur = durOf(n);
+    let a = null, b = null;
+    if (n.status === 'Complete' && (n.actualFinish || n.plannedFinish)) { b = n.actualFinish || n.plannedFinish; a = n.actualStart || n.plannedStart || b; held[id] = 1; }
+    else if (dur) {
+      if (n.status === 'In progress' && n.actualStart) { a = n.actualStart; held[id] = 1; }
+      else { const p = (pre[id] || []).map(F).filter(Boolean).sort(); a = p.length ? addWork(p.at(-1), 1) : start || n.plannedStart ? onWork(start || n.plannedStart) : null; }
+      if (a) b = addWork(a, dur - 1);
+    } else if (n.plannedFinish) { b = n.plannedFinish; a = n.plannedStart || b; held[id] = 1; }
+    busy.delete(id);
+    es[id] = a; ef[id] = b; return b;
+  };
+  for (const id of D.keys()) F(id);
+  const end = Object.values(ef).filter(Boolean).sort().at(-1) || '', lf = {}, ls = {}, fl = {};
+  const L = id => {
+    if (id in ls) return ls[id];
+    if (busy.has(id)) return null;
+    busy.add(id);
+    const ss = (suc[id] || []).filter(t => ef[t]).map(L).filter(Boolean).sort();
+    lf[id] = ss.length ? addWork(ss[0], -1) : end;
+    busy.delete(id);
+    return (ls[id] = held[id] ? es[id] : addWork(lf[id], 1 - durOf(D.get(id))));
+  };
+  for (const id of D.keys()) if (ef[id]) { L(id); fl[id] = workBetween(ef[id], lf[id]); }
+  const crit = new Set(Object.keys(fl).filter(id => fl[id] === 0 && D.get(id).status !== 'Complete'));
+  return { es, ef, lf, fl, end, crit, pre, links };
+}
+// Writes the scheduled dates into plannedStart/plannedFinish of each deliverable with a duration (not Complete: its planned dates are
+// locked). Returns how many changed. The page runs it on every data change; the dates then feed the Overview, Interfaces and Contracts.
+function applySchedule(s) {
+  const sc = schedule(s);
+  let n = 0;
+  for (const x of s.nodes) if (x.t === 'd' && durOf(x) && x.status !== 'Complete' && sc.ef[x.id] && (x.plannedStart !== sc.es[x.id] || x.plannedFinish !== sc.ef[x.id])) { x.plannedStart = sc.es[x.id]; x.plannedFinish = sc.ef[x.id]; n++; }
+  return n;
+}
+// Actual dates from status changes (old vs new systems, matched by id): In progress or Complete stamps actualStart (Complete straight from
+// Not started uses a past planned start, else today); Complete stamps actualFinish; leaving Complete clears actualFinish. Both stay editable.
+function stampActuals(prevSystems, nextSystems, today) {
+  const was = {};
+  for (const s of prevSystems || []) for (const n of s.nodes) was[s.id + '|' + n.id] = n.status;
+  for (const s of nextSystems) for (const n of s.nodes) {
+    const w = was[s.id + '|' + n.id];
+    if (n.t !== 'd' || w === n.status) continue;
+    if (n.status === 'In progress' || n.status === 'Complete') n.actualStart ||= n.status === 'Complete' && n.plannedStart && n.plannedStart < today ? n.plannedStart : today;
+    if (n.status === 'Complete') n.actualFinish ||= today;
+    else if (w === 'Complete') delete n.actualFinish;
+  }
+}
+// A milestone's forecast: the latest finish (actual when Complete) of its deliverables in every system; late when after its target.
+const finishOf = n => (n.status === 'Complete' && n.actualFinish) || n.plannedFinish || '';
+function msForecast(S, m) {
+  const f = S.systems.flatMap(s => s.nodes.filter(n => n.t === 'd' && n.ms === m.id).map(finishOf)).filter(Boolean).sort().at(-1) || '';
+  return { forecast: f, late: !!(f && m.target && f > m.target), days: f && m.target ? Math.round((Date.parse(f) - Date.parse(m.target)) / 864e5) : null };
+}
+
+if (typeof module !== 'undefined') module.exports = { info, dfs, collapseIds, ok, why, diff, changesOf, pendingOf, validate, toCsv, stampChanged, keepChanges, FILE_SCHEMA, readFile, writeFile, exportText, countsOf, lastChangeAt, extraChanges, extrasOf, pruneLinks, FREQS, CONTRACT_STATUSES, nextReport, contractAfterWbs, ovContractUpcoming, localDay, addDays, isOverdue, STATUS_BUCKETS, statusOf, weekStart, notThisWeek, deliverableDefaults, ovItems, ovCounts, ovStale, ovUpcoming, dueLv, daysSince, ageLv, ovAlerts, PERSON_KEYS, SIGN_KEYS, DEFAULT_ORGS, personName, roleClash, personItems, reassign, namesToPeople, checkPeople, handoffPlanned, linksDone, handoffLv, handoffRows, handoffsToAsk, isWork, addWork, workBetween, durOf, schedule, applySchedule, stampActuals, finishOf, msForecast };

@@ -172,6 +172,16 @@ td input,td select{width:100%}
 #card input,#card select,#card textarea{width:100%;margin-top:3px}
 #card .cgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
 #card fieldset{border:1px solid #e3e6ec;border-radius:4px;margin:8px 0}
+.cpms{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+.cpm{border:1px solid #d5d8e0;border-radius:6px;padding:5px 10px;font-size:12px;background:#fff}.cpm b{display:block;font-size:13px}
+.cpm.late{background:#fdecea;border-color:#f3b8b2}.cpm.ok{background:#e6f4ea;border-color:#b7dfc3}
+.cpr{color:#b42318;font-weight:600}
+.cpg{background:#fff;border:1px solid #d5d8e0;border-radius:6px;overflow:auto;margin-bottom:10px}
+.cpg svg{display:block}
+.cpt td{white-space:nowrap}.cpt td.nm{cursor:pointer;color:#1f2430}.cpt td.nm:hover{color:#2f6df6;text-decoration:underline}
+.cpt input[type=number]{width:60px;text-align:right}
+.cpchip{display:inline-flex;align-items:center;border:1px solid #cddbfb;color:#173a8a;background:#eef3ff;border-radius:10px;padding:0 0 0 7px;margin:1px 3px 1px 0;font-size:11px}
+.cpchip button{border:0;background:none;padding:0 6px;cursor:pointer;color:#173a8a}
 </style>
 <header>
   <b>PM-Central Lite</b>
@@ -183,6 +193,7 @@ td input,td select{width:100%}
   <button data-act="tab" data-v="ct">Contracts</button>
   <button data-act="tab" data-v="rs">Resources</button>
   <button data-act="tab" data-v="if">Interfaces</button>
+  <button data-act="tab" data-v="cp">Critical path</button>
   <span class="sp"></span>
   <button data-act="undo" title="Ctrl/Cmd+Z">Undo</button><button data-act="redo" title="Ctrl/Cmd+Shift+Z">Redo</button>
   <button data-act="split">Side by side</button>
@@ -271,7 +282,10 @@ function refreshChanges() {
 function track() {
   let j = snap(), changed = false;
   if (hist.last !== null && j !== hist.last) {
-    stampChanged(JSON.parse(hist.last)[0], S.systems, new Date().toISOString());
+    const prev = JSON.parse(hist.last)[0];
+    stampActuals(prev, S.systems, localDay()); // status -> actual dates
+    stampChanged(prev, S.systems, new Date().toISOString());
+    S.systems.forEach(applySchedule); // durations and links -> planned dates (after the stamps: a date that moves by the logic alone is not an update)
     refreshChanges();
     j = snap(); changed = true;
     hist.undo.push(hist.last); if (hist.undo.length > 100) hist.undo.shift(); hist.redo = [];
@@ -386,7 +400,7 @@ const addPerson = (s, name) => new Promise(res => {
 // ---- baseline changes: the change log (logic.js changesOf / pendingOf) ----
 const sum = L => { const c = k => L.filter(e => e.kind === k).length; return `+${c('added')} −${c('removed')} ~${c('changed')} ↦${c('moved')} ⇅${c('reordered')}`; };
 const KIND_LABEL = { added: 'Added', removed: 'Removed', moved: 'Moved', reordered: 'Reordered' };
-const FIELD_NAME = k => ({ name: 'Name', note: 'Notes', ms: 'Milestone', t: 'Type', cam: 'CAM', status: 'Status', number: 'Number', vendor: 'Vendor', pm: 'PM', value: 'Value', start: 'Start', end: 'End', freq: 'Reporting frequency', lastReport: 'Last report', notes: 'Notes', wbs: 'WBS elements', due: 'Contracted date', done: 'Delivered on', links: 'Linked deliverables', need: 'Need date', fromOrg: 'From organization', toOrg: 'To organization', fromPerson: 'From person', toPerson: 'To person', keptOpen: 'Kept open', crit: 'Critical items', ...Object.fromEntries([...CARD_TEXT, ...CARD_DATES]) })[k] ?? k;
+const FIELD_NAME = k => ({ name: 'Name', note: 'Notes', ms: 'Milestone', t: 'Type', cam: 'CAM', status: 'Status', number: 'Number', vendor: 'Vendor', pm: 'PM', value: 'Value', start: 'Start', end: 'End', freq: 'Reporting frequency', lastReport: 'Last report', notes: 'Notes', wbs: 'WBS elements', due: 'Contracted date', done: 'Delivered on', links: 'Linked deliverables', need: 'Need date', fromOrg: 'From organization', toOrg: 'To organization', fromPerson: 'From person', toPerson: 'To person', keptOpen: 'Kept open', crit: 'Critical items', dur: 'Duration (working days)', ...Object.fromEntries([...CARD_TEXT, ...CARD_DATES]) })[k] ?? k;
 const chgVal = (e, v) => (v === null ? '<i>(empty)</i>' : e.field === 'ms' ? esc(msName(v)) : PERSON_KEYS.includes(e.field) || ['pm', 'fromPerson', 'toPerson'].includes(e.field) ? esc(anyName(v)) : ['fromOrg', 'toOrg'].includes(e.field) ? esc(orgName(v) || v) : esc(v));
 // One row per change: when, item (code and name), what changed, old and new value
 function changeTable(L) {
@@ -518,8 +532,10 @@ const COLUMNS = [
   { label: "WBS parent", w: 170, get: (n, c) => (n.p ? `${c.I.code[n.p]} ${c.byId[n.p].name}` : "(system root)"), cell: (n, c) => `<td><select data-f="p" data-id="${n.id}">${c.parents(n.p)}</select></td>` },
   { label: "Milestone", w: 130, get: n => (n.ms ? msName(n.ms) : ""), cell: (n, c) => `<td><select data-k="ms" data-id="${n.id}">${c.msOpts(n.ms)}</select></td>` },
   personCol("Manager", "manager"), personCol("Preparer", "preparer"), personCol("Reviewer", "reviewer"), personCol("Approver", "approver"),
-  textCol("EVM start", "evmStart", 120, "date"), textCol("EVM finish", "evmFinish", 120, "date"), textCol("Planned start", "plannedStart", 120, "date"),
-  { ...textCol("Planned finish", "plannedFinish", 120, "date"), cell: n => `<td${isOverdue(n, localDay()) ? ' class="odc" title="Overdue: planned finish has passed and the status is not Complete"' : ""}><input type="date" data-k="plannedFinish" data-id="${n.id}" value="${esc(n.plannedFinish)}"></td>` },
+  textCol("EVM start", "evmStart", 120, "date"), textCol("EVM finish", "evmFinish", 120, "date"), textCol("Days", "dur", 70, "number"),
+  { ...textCol("Planned start", "plannedStart", 120, "date"), cell: n => `<td><input type="date" data-k="plannedStart" data-id="${n.id}" value="${esc(n.plannedStart)}"${lockAttr(n, "plannedStart")}></td>` },
+  { ...textCol("Planned finish", "plannedFinish", 120, "date"), cell: n => `<td${isOverdue(n, localDay()) ? ' class="odc" title="Overdue: planned finish has passed and the status is not Complete"' : ""}><input type="date" data-k="plannedFinish" data-id="${n.id}" value="${esc(n.plannedFinish)}"${lockAttr(n, "plannedFinish")}></td>` },
+  textCol("Actual start", "actualStart", 120, "date"), textCol("Actual finish", "actualFinish", 120, "date"),
   { label: "Status", w: 130, get: n => n.status, cell: (n, c) => `<td><select data-k="status" data-id="${n.id}">${c.stOpts(n.status)}</select></td>` },
   { label: "Notes", w: 260, get: n => n.note, cell: n => `<td><input data-f="note" data-id="${n.id}" value="${esc(n.note)}"></td>` },
   { label: "Last updated", w: 170, get: n => n.updated, cell: n => `<td class="ro">${esc(fmtStamp(n.updated))}</td>` },
@@ -609,10 +625,11 @@ function dcard(n, I, s) {
 function msHTML() {
   const count = m => S.systems.reduce((c, s) => c + s.nodes.filter(n => n.t === 'd' && n.ms === m.id).length, 0);
   const field = (m, k) => `<textarea rows="2" data-ms-field="${k}" data-ms-id="${m.id}" placeholder="${k === 'goal' ? 'What success looks like' : 'What this milestone covers'}">${esc(m[k])}</textarea>`;
+  const fcast = m => { const f = msForecast(S, m); return f.forecast ? `${esc(f.forecast)}${f.days != null ? ` <span class="${f.late ? 'cpr' : 'lv'}" style="margin:0">${f.late ? f.days + ' days late' : -f.days + ' days to spare'}</span>` : ''}` : '<span class="lv" style="margin:0">no planned finish yet</span>'; };
   return `<div class="pb"><h3>Milestones</h3>
-    <table class="mstable"><tr><th>Milestone<th>Description<th>Goal<th>Deliverables tagged<th></tr>
-    ${S.milestones.map(m => `<tr><td><input data-ms-name="${m.id}" value="${esc(m.name)}"><td>${field(m, 'description')}<td>${field(m, 'goal')}<td>${count(m)}<td><button data-act="delms" data-id="${m.id}">Delete</button></tr>`).join('')}
-    <tr><td><input class="newms" placeholder="New milestone name"><td><textarea class="newmsdesc" rows="2" placeholder="Description"></textarea><td><textarea class="newmsgoal" rows="2" placeholder="Goal"></textarea><td><td><button data-act="addms">Add milestone</button></tr></table>
+    <table class="mstable"><tr><th>Milestone<th>Description<th>Goal<th>Target date<th>Forecast<th>Deliverables tagged<th></tr>
+    ${S.milestones.map(m => `<tr><td><input data-ms-name="${m.id}" value="${esc(m.name)}"><td>${field(m, 'description')}<td>${field(m, 'goal')}<td><input type="date" data-ms-target="${m.id}" value="${esc(m.target)}"><td>${fcast(m)}<td>${count(m)}<td><button data-act="delms" data-id="${m.id}">Delete</button></tr>`).join('')}
+    <tr><td><input class="newms" placeholder="New milestone name"><td><textarea class="newmsdesc" rows="2" placeholder="Description"></textarea><td><textarea class="newmsgoal" rows="2" placeholder="Goal"></textarea><td><td><td><td><button data-act="addms">Add milestone</button></tr></table>
     <p class="empty">Tag deliverables in the WBS tab: select a deliverable, then pick its milestone. Use “Show” on the WBS or Deliverables tab to filter by milestone. Tags are not part of baseline diffs.</p></div>`;
 }
 
@@ -842,12 +859,72 @@ function rsHTML(p, s) {
     <h3>Org chart: ${esc(s.name)} <button data-act="padd">+ Person</button></h3>${chart}${detail}<h3>People</h3>${table}${orgs}</div>`;
 }
 
+// ---- Critical path tab (per system): a duration (working days) and the predecessors of each deliverable. schedule() in logic.js works out
+// the dates (written into Planned start/finish on every change), the float and the critical path (float 0, red). Bars are drawn to
+// scale; milestones show the target (outline diamond) and the forecast (filled; red when late). Click a name or bar to open its card.
+function cpHTML(p, s) {
+  const I = info(s.nodes), D = dfs(I).filter(n => n.t === 'd'), sc = schedule(s), links = s.cp?.links || [];
+  const reach = (a, b) => { const st = [a], seen = new Set(); while (st.length) { const x = st.pop(); if (x === b) return true; if (seen.has(x)) continue; seen.add(x); links.forEach(([f, t]) => f === x && st.push(t)); } return false; };
+  const MS = S.milestones.filter(m => D.some(n => n.ms === m.id)).map(m => ({ m, ...msForecast(S, m) }));
+  const msBox = MS.map(x => `<div class="cpm ${x.late ? 'late' : x.forecast && x.m.target ? 'ok' : ''}"><b>${esc(x.m.name)}</b>Target ${esc(x.m.target || '— (set it on the Milestones tab)')} · forecast ${esc(x.forecast || '—')}${x.days != null ? ` · ${x.late ? `<span class="cpr">${x.days} days late</span>` : `${-x.days} days to spare`}` : ''}</div>`).join('');
+  const rows = D.filter(n => sc.ef[n.id]).sort((a, b) => (sc.es[a.id] < sc.es[b.id] ? -1 : sc.es[a.id] > sc.es[b.id] ? 1 : 0));
+  const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+  let chart = '<p class="empty">Nothing to draw yet: set the project start and give deliverables a duration.</p>';
+  if (rows.length) {
+    const ds = [...rows.flatMap(n => [sc.es[n.id], sc.lf[n.id] || sc.ef[n.id]]), ...MS.flatMap(x => [x.m.target, x.forecast])].filter(Boolean).sort();
+    const t0 = ds[0], span = days(t0, ds.at(-1)) + 21, LW = 270, RH = 24, TOP = 30, H = TOP + rows.length * RH + 34;
+    const px = Math.max(1.5, (Math.max((main.clientWidth || 1200) / S.panes.length, 700) - LW - 50) / span), X = d => LW + days(t0, d) * px, W = LW + span * px;
+    const y = {}; rows.forEach((n, i) => (y[n.id] = TOP + i * RH));
+    let g = '';
+    for (let d = t0.slice(0, 8) + '01'; d <= ds.at(-1); d = addDays(d, 32).slice(0, 8) + '01') if (d >= t0)
+      g += `<line x1="${X(d)}" y1="${TOP - 14}" x2="${X(d)}" y2="${H - 26}" stroke="#eceef2"/>` + (px * 30 > 40 ? `<text x="${X(d) + 3}" y="${TOP - 4}" font-size="10" fill="#667085">${d.slice(0, 7)}</text>` : '');
+    for (const [f, t] of links) if (y[f] != null && y[t] != null) {
+      const c = sc.crit.has(f) && sc.crit.has(t), x1 = X(sc.ef[f]) + px, x2 = X(sc.es[t]), mx = Math.max(x1 + 5, x2 - 6);
+      g += `<path d="M${x1} ${y[f] + RH / 2}H${mx}V${y[t] + RH / 2}H${x2 - 1}" fill="none" stroke="${c ? '#b42318' : '#98a2b3'}" stroke-width="${c ? 1.8 : 1}" marker-end="url(#cpa${c ? 'r' : 'g'})"/>`;
+    }
+    for (const x of MS) {
+      const dm = (d, fill, st) => `<path d="M${X(d)} ${H - 24}l6 6l-6 6l-6-6z" fill="${fill}" stroke="${st}" stroke-width="1.5"/>`, c = x.late ? '#b42318' : '#177a37';
+      if (x.m.target) g += `<line x1="${X(x.m.target)}" y1="${TOP - 14}" x2="${X(x.m.target)}" y2="${H - 24}" stroke="#98a2b3" stroke-dasharray="3 3"/>` + dm(x.m.target, '#fff', '#98a2b3');
+      if (x.forecast) g += `<line x1="${X(x.forecast)}" y1="${TOP - 14}" x2="${X(x.forecast)}" y2="${H - 24}" stroke="${c}" stroke-dasharray="2 2"/>` + dm(x.forecast, c, c);
+      const at = [x.m.target, x.forecast].filter(Boolean).sort().at(-1);
+      if (at) g += `<text x="${X(at) + 8}" y="${H - 6}" font-size="10" fill="${x.late ? '#b42318' : '#1f2430'}">${esc(x.m.name)}${x.late ? ' (late)' : ''}<title>${esc(x.m.name)}: target ${esc(x.m.target || '—')}, forecast ${esc(x.forecast || '—')}</title></text>`;
+    }
+    for (const n of rows) {
+      const cr = sc.crit.has(n.id), done = n.status === 'Complete', fl = sc.fl[n.id] || 0, yy = y[n.id], nm = n.name.length > 30 ? n.name.slice(0, 29) + '…' : n.name;
+      const fill = done ? '#9fc5a8' : cr ? '#b42318' : '#8ea3c7', w = Math.max((days(sc.es[n.id], sc.ef[n.id]) + 1) * px, 3);
+      g += `<g data-act="ovcard" data-kind="node" data-sys="${s.id}" data-id="${n.id}" style="cursor:pointer"><title>${esc(I.code[n.id] + ' ' + n.name)}\n${esc(sc.es[n.id])} to ${esc(sc.ef[n.id])}${n.dur ? ` · ${n.dur} working days` : ''}${done ? ' · Complete' : ` · float ${fl} working days`}</title>
+        <text x="6" y="${yy + RH / 2 + 4}" font-size="11" fill="${cr ? '#b42318' : '#1f2430'}" font-weight="${cr ? 700 : 400}">${esc(I.code[n.id])}  ${esc(nm)}</text>
+        ${fl && !done ? `<rect x="${X(sc.ef[n.id]) + px}" y="${yy + 9}" width="${days(sc.ef[n.id], sc.lf[n.id]) * px}" height="6" fill="url(#cph)" stroke="#c9d2e3"/>` : ''}
+        <rect x="${X(sc.es[n.id])}" y="${yy + 5}" width="${w}" height="${RH - 10}" rx="3" fill="${fill}"/>${w > 30 && n.dur ? `<text x="${X(sc.es[n.id]) + 4}" y="${yy + RH / 2 + 4}" font-size="10" fill="#fff">${esc(n.dur)}d</text>` : ''}</g>`;
+    }
+    const mk = (id, c) => `<marker id="cpa${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`;
+    chart = `<div class="cpg"><svg width="${W}" height="${H}"><defs>${mk('g', '#98a2b3')}${mk('r', '#b42318')}<pattern id="cph" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="3" height="6" fill="#c9d2e3"/></pattern></defs>${g}</svg></div>
+      <p class="lv" style="margin:-4px 0 8px">Red: critical (no float) · blue: has float (hatched = how far it can slip) · green: Complete · ◇ target · ◆ forecast</p>`;
+  }
+  const nc = rows.filter(n => sc.crit.has(n.id)).length;
+  const table = `<table class="ctl cpt"><tr><th>Code</th><th>Deliverable</th><th>Milestone</th><th>Status</th><th>Days</th><th>Comes after</th><th>Start</th><th>Finish</th><th>Float</th></tr>
+    ${D.map(n => {
+      const pre = links.filter(l => l[1] === n.id).map(l => l[0]), opts = D.filter(o => o.id !== n.id && !pre.includes(o.id) && !reach(n.id, o.id));
+      const done = n.status === 'Complete', fl = sc.fl[n.id], cr = sc.crit.has(n.id);
+      return `<tr><td class="${cr ? 'cpr' : ''}">${I.code[n.id]}</td><td class="nm" data-act="ovcard" data-kind="node" data-sys="${s.id}" data-id="${n.id}" title="Open the card">${esc(n.name)}</td><td>${n.ms ? esc(msName(n.ms)) : ''}</td><td>${esc(statusOf(n))}</td>
+        <td><input type="number" min="1" step="1" data-k="dur" data-id="${n.id}" value="${esc(n.dur)}" aria-label="Duration in working days"></td>
+        <td>${pre.map(f => `<span class="cpchip">${I.code[f]}<button data-act="cpdel" data-l="${f}>${n.id}" title="Remove the link from ${esc(I.code[f] + ' ' + byIdName(s, f))}">✕</button></span>`).join('')}<select data-cpadd="${n.id}" aria-label="Add a predecessor"><option value="">+ add</option>${opts.map(o => `<option value="${o.id}">${I.code[o.id]} ${esc(o.name)}</option>`).join('')}</select></td>
+        <td>${esc(sc.es[n.id] || '—')}</td><td>${esc(sc.ef[n.id] || '—')}${done ? ' <span class="lv" style="margin:0">actual</span>' : ''}</td>
+        <td class="${cr ? 'cpr' : ''}">${done || fl == null ? '' : fl === 0 ? '0 · critical' : fl + ' d'}</td></tr>`;
+    }).join('')}</table>`;
+  return `<div class="pb"><div class="tb" style="border:0;padding:0 0 6px"><label>Project start <input type="date" data-cpstart value="${esc(s.cp?.start)}"></label>
+    <span>${rows.length ? `Critical path: <span class="cpr">${nc} deliverable(s)</span> · finishes ${esc(sc.end)}` : ''}</span>
+    <span class="lv">Working days (Mon–Fri). Dates with a duration are worked out and written into Planned start/finish.</span></div>
+    ${MS.length ? `<div class="cpms">${msBox}</div>` : ''}${chart}${table}</div>`;
+}
+const byIdName = (s, id) => s.nodes.find(n => n.id === id)?.name || '';
+
 function paneHTML(p) {
   const s = sysOf(p); p.sys = s.id;
   if (p.sel && !s.nodes.some(n => n.id === p.sel)) p.sel = null;
   return `<div class="ph"><select data-act="sys">${S.systems.map(x => `<option value="${x.id}" ${x.id === s.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
     <button data-act="newsys">+ System</button><button data-act="rensys">Rename</button><button data-act="delsys">Delete</button><span class="rev">Rev ${s.baselines.length + 1}</span></div>
-    ${{ ov: ovHTML, wbs: wbsHTML, base: baseHTML, del: delHTML, ms: msHTML, ct: ctHTML, rs: rsHTML, if: ifHTML }[S.tab](p, s)}`;
+    ${{ ov: ovHTML, wbs: wbsHTML, base: baseHTML, del: delHTML, ms: msHTML, ct: ctHTML, rs: rsHTML, if: ifHTML, cp: cpHTML }[S.tab](p, s)}`;
 }
 
 let lastTab;
@@ -870,7 +947,11 @@ function render() {
 const card = $('#card'), dlg = $('#dlg');
 // card fields: text, dates and status are stored on the deliverable (node) only when set
 const CARD_TEXT = [["manager", "Responsible manager"], ["preparer", "Preparer"], ["reviewer", "Reviewer"], ["approver", "Approver"]];
-const CARD_DATES = [["evmStart", "EVM start date"], ["evmFinish", "EVM finish date"], ["plannedStart", "Planned start"], ["plannedFinish", "Planned finish"]];
+const CARD_DATES = [["evmStart", "EVM start date"], ["evmFinish", "EVM finish date"], ["plannedStart", "Planned start"], ["plannedFinish", "Planned finish"], ["actualStart", "Actual start"], ["actualFinish", "Actual finish"]];
+// Planned dates are read-only when the logic sets them (a duration) or the deliverable is Complete (the actual dates then tell)
+const plannedLock = n => (n.status === "Complete" ? "Complete: planned dates are locked; the actual dates show what happened" : durOf(n) ? "Worked out from the duration and links (Critical path tab)" : "");
+const lockAttr = (n, k) => (/^planned/.test(k) && plannedLock(n) ? ` disabled title="${plannedLock(n)}"` : "");
+const cleanDur = v => (parseInt(v, 10) > 0 ? String(parseInt(v, 10)) : "");
 const setOpt = (o, k, v) => { if (v) o[k] = v; else delete o[k]; };
 function openCard(p, n, s = sysOf(p)) {
   const I = info(s.nodes), W = dfs(I).filter(x => x.t === "w" && x.id !== n.id);
@@ -880,7 +961,7 @@ function openCard(p, n, s = sysOf(p)) {
   const notes = `<label>Notes<textarea id="cnote" rows="3">${esc(n.note)}</textarea></label>`;
   $("#cardbody").innerHTML = n.t === "w"
     ? head + `<div class="cgrid">${name}<label>Control Account Manager (CAM)${pin(s, 'id="c_cam"', n.cam)}</label></div>` + notes + pdl(s)
-    : head + (roleClash(n) ? '<p class="clash">Preparer, reviewer and approver should be three different people.</p>' : "") + pdl(s) + `<div class="cgrid">${name}${CARD_TEXT.map(([k, l]) => `<label>${l}${pin(s, `id="c_${k}"`, n[k])}</label>`).join("")}${CARD_DATES.map(([k, l]) => `<label>${l}<input type="date" id="c_${k}" value="${esc(n[k])}"></label>`).join("")}
+    : head + (roleClash(n) ? '<p class="clash">Preparer, reviewer and approver should be three different people.</p>' : "") + pdl(s) + `<div class="cgrid">${name}${CARD_TEXT.map(([k, l]) => `<label>${l}${pin(s, `id="c_${k}"`, n[k])}</label>`).join("")}<label>Duration (working days)<input type="number" min="1" step="1" id="c_dur" value="${esc(n.dur)}"></label>${CARD_DATES.map(([k, l]) => `<label>${l}<input type="date" id="c_${k}" value="${esc(n[k])}"${lockAttr(n, k)}></label>`).join("")}
       <label>Status<select id="c_status">${DELIV_STATUSES.map(x => `<option ${statusOf(n) === x ? "selected" : ""}>${x}</option>`).join("")}</select></label></div>
       <label>Milestone<select id="cms"><option value="">(none)</option>${S.milestones.map(m => `<option value="${m.id}" ${n.ms === m.id ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></label>` + notes + (n.t === "d" ? `<p class="lv" style="margin:6px 0 0">Last updated: ${esc(fmtStamp(n.updated))}</p>` : "");
   card.dataset.kind = 'node'; card.dataset.sys = s.id; card.dataset.node = n.id;
@@ -901,7 +982,9 @@ async function saveCard() {
   const typed = Object.fromEntries((n.t === "w" ? ["cam"] : CARD_TEXT.map(([k]) => k)).map(k => [k, val("c_" + k)])); // read before any add-person dialog
   for (const [k, v] of Object.entries(typed)) { const id = await personFor(s, v, n[k]); if (id !== null) setOpt(n, k, id); }
   if (n.t !== "w") {
-    for (const [k] of CARD_DATES) setOpt(n, k, val("c_" + k));
+    const locked = plannedLock(n);
+    for (const [k] of CARD_DATES) if (!(locked && /^planned/.test(k))) setOpt(n, k, val("c_" + k));
+    setOpt(n, "dur", cleanDur(val("c_dur")));
     setOpt(n, "status", val("c_status"));
     setOpt(n, "ms", val("cms"));
   }
@@ -990,6 +1073,7 @@ async function run(act, a) {
       const c = ctOf(x, a.dataset.cid), it = c && (c.items || []).find(q => q.id === a.dataset.iid);
       return c && (a.dataset.kind === 'creport' || it) && openCtCard(a.dataset.kind, x, c, it);
     }
+    case 'cpdel': if (s.cp) s.cp.links = (s.cp.links || []).filter(l => l.join('>') !== a.dataset.l); break;
     case 'csv': return exportCsv(p, s);
     case 'addms': {
       const nm = pe.querySelector('.newms').value.trim();
@@ -1073,6 +1157,9 @@ document.addEventListener('change', e => {
     if (m) { if (v) m[t.dataset.msField] = v; else delete m[t.dataset.msField]; }
     return commit();
   }
+  if (t.dataset.msTarget !== undefined) { const m = S.milestones.find(x => x.id === t.dataset.msTarget); if (m) setOpt(m, 'target', t.value); return commit(); }
+  if (t.dataset.cpstart !== undefined) { const x = sysOf(p); x.cp = { ...(x.cp || {}) }; setOpt(x.cp, 'start', t.value); return commit(); }
+  if (t.dataset.cpadd && t.value) { const x = sysOf(p); x.cp = { ...(x.cp || {}), links: [...(x.cp?.links || []), [t.value, t.dataset.cpadd]] }; return commit(); }
   if (t.dataset.msName !== undefined) { // rename a milestone
     const m = S.milestones.find(x => x.id === t.dataset.msName);
     if (m && t.value.trim()) m.name = t.value.trim();
@@ -1118,7 +1205,7 @@ document.addEventListener('change', e => {
   if (t.dataset.org !== undefined) { const o = (S.orgs || []).find(q => q.id === t.dataset.org); if (o && t.value.trim()) o.name = t.value.trim(); return commit(); }
   if (t.dataset.k !== undefined) { // spreadsheet cell
     const n = sysOf(p).nodes.find(x => x.id === t.dataset.id), v = t.value.trim();
-    if (n) { if (v) n[t.dataset.k] = v; else delete n[t.dataset.k]; }
+    if (n) setOpt(n, t.dataset.k, t.dataset.k === 'dur' ? cleanDur(v) : v);
     return commit();
   }
   const f = t.dataset.f, n = f && sysOf(p).nodes.find(x => x.id === t.dataset.id);

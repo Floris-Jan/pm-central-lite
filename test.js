@@ -800,6 +800,42 @@ assert.equal(path.dirname(store.dataFolder('pm-central-lite')), path.dirname(sto
   assert.equal(ovContractUpcoming({ systems: [sys] }, { sys: 'other' }, '2026-01-05').length, 0, 'system filter');
   assert.deepEqual(validate({ milestones: [], systems: [{ ...sys, contracts: [{ id: 'c', items: [{ id: 'i', done: 'soon' }] }] }] }).filter(m => /delivered date/.test(m)).length, 1);
 }
+{ // critical path: working days, schedule (finish-to-start), float, fixed items, apply, actual-date stamps, milestone forecast
+  const { addWork, workBetween, schedule, applySchedule, stampActuals, msForecast } = require('./logic.js');
+  assert.equal(addWork('2027-01-08', 1), '2027-01-11', 'Friday + 1 working day = Monday');
+  assert.equal(addWork('2027-01-09', 0), '2027-01-11', 'a Saturday start rolls to Monday');
+  assert.equal(addWork('2027-01-11', -1), '2027-01-08');
+  assert.equal(workBetween('2027-01-08', '2027-01-12'), 2, 'Mon and Tue');
+  const d = (id, x = {}) => ({ id, p: '', t: 'd', name: id, ...x });
+  const mk = () => ({ id: 's', name: 'S', baselines: [], cp: { start: '2027-01-04', links: [['a', 'c'], ['b', 'c'], ['b', 'e']] },
+    nodes: [d('a', { dur: '5' }), d('b', { dur: '3' }), d('c', { dur: '2', ms: 'm' }), d('e', { dur: '2' }), d('x')] });
+  let s = mk(), sc = schedule(s);
+  assert.deepEqual([sc.es.a, sc.ef.a, sc.es.b, sc.ef.b, sc.es.c, sc.ef.c, sc.es.e, sc.ef.e], ['2027-01-04', '2027-01-08', '2027-01-04', '2027-01-06', '2027-01-11', '2027-01-12', '2027-01-07', '2027-01-08']);
+  assert.equal(sc.end, '2027-01-12');
+  assert.deepEqual([sc.fl.a, sc.fl.b, sc.fl.c, sc.fl.e], [0, 2, 0, 2]);
+  assert.deepEqual([...sc.crit].sort(), ['a', 'c']);
+  assert.equal(sc.ef.x, null, 'no duration and no dates: not scheduled');
+  assert.equal(applySchedule(s), 4); assert.equal(s.nodes[2].plannedFinish, '2027-01-12'); assert.equal(applySchedule(s), 0, 'stable');
+  s = mk(); Object.assign(s.nodes[0], { status: 'In progress', actualStart: '2027-01-06' }); sc = schedule(s);
+  assert.deepEqual([sc.ef.a, sc.es.c], ['2027-01-12', '2027-01-13'], 'in progress: holds its actual start');
+  s = mk(); Object.assign(s.nodes[1], { status: 'Complete', plannedStart: '2026-12-01', plannedFinish: '2026-12-02', actualFinish: '2027-01-11' }); applySchedule(s);
+  assert.equal(s.nodes[1].plannedFinish, '2026-12-02', 'Complete: planned dates locked');
+  assert.equal(schedule(s).es.c, '2027-01-12', 'successors chain off the actual finish');
+  s = mk(); s.cp.links.push(['c', 'a']); schedule(s); // a loop does not hang
+  s = mk(); delete s.cp.start; assert.equal(schedule(s).ef.a, null, 'no project start and no typed start: not scheduled');
+  const prev = [mk()], next = [mk()];
+  next[0].nodes[0].status = 'In progress'; Object.assign(next[0].nodes[1], { status: 'Complete', plannedStart: '2026-12-01' }); next[0].nodes[3].status = 'Complete';
+  stampActuals(prev, next, '2027-01-05');
+  assert.deepEqual([next[0].nodes[0].actualStart, next[0].nodes[0].actualFinish], ['2027-01-05', undefined]);
+  assert.deepEqual([next[0].nodes[1].actualStart, next[0].nodes[1].actualFinish], ['2026-12-01', '2027-01-05'], 'straight to Complete: a past planned start');
+  const back = JSON.parse(JSON.stringify(next)); back[0].nodes[1].status = 'In progress'; stampActuals(next, back, '2027-01-06');
+  assert.equal(back[0].nodes[1].actualFinish, undefined, 'reopened: actual finish cleared'); assert.equal(back[0].nodes[1].actualStart, '2026-12-01');
+  s = mk(); applySchedule(s);
+  assert.deepEqual(msForecast({ systems: [s] }, { id: 'm', target: '2027-01-08' }), { forecast: '2027-01-12', late: true, days: 4 });
+  assert.equal(msForecast({ systems: [s] }, { id: 'm' }).late, false, 'no target, never late');
+  const v = validate({ milestones: [{ id: 'm', name: 'M', target: 'soon' }], systems: [{ ...mk(), cp: { start: 'x' }, nodes: [d('a', { dur: '2.5' })] }] }).join('\n');
+  assert(/bad duration/.test(v) && /bad project start/.test(v) && /bad target date/.test(v), v);
+}
 // Electron's preload defines window.api; a top-level `const/let/var api` in the page is a SyntaxError next to it and leaves the window blank.
 assert(!/^\s*(const|let|var|function)\s+api\b/m.test(require('fs').readFileSync(require('path').join(__dirname, 'index.html'), 'utf8')), 'index.html must not declare a top-level `api`');
 console.log('all tests passed');
